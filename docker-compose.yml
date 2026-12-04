@@ -170,7 +170,7 @@ services:
       DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL}
       DSPACE_REST_URL: http://backend:8080/server
       CRON_SECRET_KEY: ${CRON_SECRET_KEY}
-      CRON_SSO_SESSION_HOURS: ${CRON_SSO_SESSION_HOURS:-8}
+      CRON_SSO_SESSION_HOURS: ${CRON_SSO_SESSION_HOURS:-1}
       TZ: ${TZ:-Europe/Warsaw}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8090/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
