@@ -1,0 +1,159 @@
+# Configuration
+
+Everything site-specific is in two places next to `docker-compose.yml`:
+
+- **`.env`** — settings (key = value), created by `make init` from `.env.example`;
+- **`site/`** — content files (logo, texts, licence, CSS), see [Site content](site.md).
+
+Neither needs an image rebuild. After a change:
+
+| Changed | Apply with |
+|---|---|
+| `.env` | `docker compose up -d` (recreates the services whose settings changed) |
+| `site/` frontend files | `docker compose restart frontend` |
+| `site/` licence, `dspace-config/` | `docker compose restart backend cron` |
+
+`make configure` edits `.env` interactively, with every setting described (see
+[Configurator](configurator.md)).
+
+## How `.env` reaches the services
+
+`.env` is used in two ways:
+
+1. **Compose variables** (`${VAR}` in `docker-compose.yml`): image registry, ports,
+   resource limits, the public URL. These are the stack's own settings, all
+   listed with comments in `.env.example`.
+2. **Container environment**: the whole file is passed (`env_file`) to the
+   `backend`, `frontend`, `cron` and `db` containers. This is how any DSpace or UI
+   setting can be set without a file in the image:
+
+### DSpace backend (`dspace.cfg`, `modules/*.cfg`)
+
+Any configuration key, as an environment variable with **dots written as `__P__`
+and dashes as `__D__`**:
+
+| `dspace.cfg` key | `.env` |
+|---|---|
+| `dspace.name` | `dspace__P__name=Repozytorium` |
+| `mail.server.port` | `mail__P__server__P__port=587` |
+| `handle.prefix` | `handle__P__prefix=123456789` |
+| `webui.supported.locales` | `webui__P__supported__P__locales=pl, en` |
+
+Environment variables win over `local.cfg` and `dspace.cfg`. Multi-valued keys take
+a comma-separated list. A `$` in a value must be written `$$` (Compose expands
+`$VAR` in `.env`); the configurator does this for you. The reference of all keys
+with their defaults and descriptions: [settings reference](reference/index.md).
+
+The values that wire the containers together (database URL, Solr URL,
+`dspace.dir`, `dspace.server.url` and `dspace.ui.url` derived from
+`DSPACE_PUBLIC_URL`) are set in `docker-compose.yml` and should not be overridden.
+
+For long or multi-line values, a `local.cfg` can be put in
+`site/dspace-config/local.cfg` ([Site content](site.md#dspace-configuration-files)).
+
+### UI (Angular `config.yml`)
+
+`DSPACE_` + the path in `config.yml`, upper case, levels joined with `_`:
+
+| `config.yml` | `.env` |
+|---|---|
+| `markdown.enabled: true` | `DSPACE_MARKDOWN_ENABLED=true` |
+| `cache.serverSide.anonymousCache.max: 100` | `DSPACE_CACHE_SERVERSIDE_ANONYMOUSCACHE_MAX=100` |
+
+Only single values (text, numbers, true/false) can be set this way; lists (themes,
+languages, ...) go into `site/ui/config.yml`. The REST address of the UI is
+derived from `DSPACE_PUBLIC_URL` and needs nothing else.
+
+## UI languages
+
+    UI_LANGUAGES=pl,en          # languages in the menu, in this order
+    UI_DEFAULT_LANGUAGE=pl      # optional; default = the first one
+
+The language switcher shows exactly these languages, in this order. Visitors get
+the language of their browser if it is in the list, else the default; logged-in
+users get the language of their profile. Unset `UI_LANGUAGES` = all ~35 languages
+of the release. Codes are those of dspace-angular (`pl`, `en`, `de`, `uk`, `cs`,
+`pt-BR`, `sr-lat`, ...); an unknown code is reported in the frontend log and
+skipped. Apply with `docker compose up -d frontend`.
+
+DSpace 10 has no separate "default language": the default is the UI's
+`fallbackLanguage`, which is also used for translations missing in the current
+language. At start the frontend writes `config/config.prod.yml` (read after
+`config.yml`) with the language list and `fallbackLanguage`; `site/ui/config.yml` and `DSPACE_*` variables
+are read after it. (The variable is not called `DSPACE_UI_LANGUAGES` because
+`DSPACE_UI_*` is the UI's own namespace for its `ui:` section.)
+
+Also worth setting for a Polish installation, on the backend side:
+
+    default__P__language=pl                       # e.g. e-mail templates, new accounts
+    webui__P__supported__P__locales=pl, en        # languages users can choose in their profile
+
+## Mail
+
+    mail__P__server=smtp.example.com
+    mail__P__server__P__port=587
+    mail__P__server__P__username=repozytorium@example.edu.pl
+    mail__P__server__P__password=...
+    mail__P__extraproperties=mail.smtp.starttls.enable=true
+    mail__P__from__P__address=repozytorium@example.edu.pl
+    mail__P__admin=admin@example.edu.pl
+    feedback__P__recipient=admin@example.edu.pl
+
+Test: `make dspace ARGS=test-email`. E-mail templates (e.g. Polish versions) go
+into `site/dspace-config/emails/`.
+
+## Public URL and the proxy
+
+`DSPACE_PUBLIC_URL` is the address users see (UI at `/`, REST API at `/server`,
+OAI at `/server/oai`, MCP at `/mcp`, Cronicle at `/cronicle/`). Caddy (the
+`proxy` service) serves it and gets a Let's Encrypt certificate for a real
+domain automatically (ports 80 and 443 must be reachable).
+
+Local test without a domain:
+
+    DSPACE_PUBLIC_URL=http://localhost:8088
+    CADDY_SITE_ADDRESS=:80
+    HTTP_PORT=8088
+    HTTPS_PORT=8443
+
+### Behind an existing reverse proxy (shared server)
+
+When ports 80/443 already belong to another web server (e.g. the nginx of a BPP
+installation on the same machine), Caddy runs without published ports and joins
+that proxy's Docker network:
+
+    COMPOSE_FILE=docker-compose.yml:docker-compose.behind-proxy.yml
+    CADDY_SITE_ADDRESS=:80
+    UPSTREAM_PROXY_NETWORK=bpp_default
+
+The upstream virtual host for the DSpace hostname terminates TLS and proxies
+everything to `http://dspace-proxy:80`, with `Host`, `X-Forwarded-For` and
+`X-Forwarded-Proto` set, and with WebSocket upgrades allowed (needed by the
+Cronicle panel). For nginx:
+
+```nginx
+location / {
+    proxy_pass http://dspace-proxy:80;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;   # map $http_upgrade in http {}
+    client_max_body_size 2g;                           # uploads
+    proxy_read_timeout 600s;
+}
+```
+
+`DSPACE_PUBLIC_URL` stays the public `https://` address.
+
+## Resources
+
+    BACKEND_JAVA_OPTS=-Xmx2g     # REST API heap
+    CLI_JAVA_OPTS=-Xmx1g         # heap of each scheduled DSpace CLI task
+    UI_INSTANCES=2               # UI server processes (each ~300–500 MB)
+    DB_MEM_LIMIT=4g              # PostgreSQL container, see Database
+    DB_CPU_LIMIT=2
+
+Rough sizing for a small repository: 8 GB RAM (backend 2–3 GB, Solr 1–2 GB, UI
+1 GB, PostgreSQL 1–2 GB, cron 1 GB while a task runs).

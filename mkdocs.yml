@@ -1,0 +1,25 @@
+# Documentation site: docker run --rm -it -p 8000:8000 -v "$PWD:/docs" squidfunk/mkdocs-material
+site_name: dspace-iplweb
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - search.suggest
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+nav:
+  - Overview: index.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - Site content: site.md
+  - Configurator: configurator.md
+  - Database: database.md
+  - Scheduled tasks: cronicle.md
+  - MCP server: mcp.md
+  - Operations: operations.md
+  - Settings reference: reference/index.md

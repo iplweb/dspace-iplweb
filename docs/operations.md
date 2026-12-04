@@ -1,0 +1,61 @@
+# Operations
+
+## Everyday commands
+
+    make ps                          # status
+    make logs                        # follow all logs (docker compose logs -f <service>)
+    make dspace ARGS='index-discovery -b'    # DSpace CLI in the backend container
+    docker compose restart frontend  # after changing site/ UI files
+    docker compose up -d             # after changing .env
+
+Container logs go to Docker's log driver (`docker compose logs`). DSpace's own
+logs go to the console as well (`log4j2-container.xml`); Cronicle's job logs are
+in the panel and in the `cronicle_logs` volume.
+
+## Backup
+
+    make backup          # pg_dump -Fc into backups/dspace-<date>.dump
+
+A complete backup also needs:
+
+- the `assetstore` volume (the repository's files), e.g.
+  `docker run --rm -v dspace-iplweb_assetstore:/a:ro -v "$PWD/backups":/b alpine tar -C /a -czf /b/assetstore-$(date +%F).tgz .`
+  or a file-level backup of `docker volume inspect … Mountpoint`;
+- `.env` and `site/`;
+- optionally `solr_data` (search indexes can be rebuilt with
+  `index-discovery -b`, but **usage statistics live only in Solr**), and
+  `cronicle_data` (task history and changes made in the panel), `mcp_data`
+  (MCP grants and the audit log of writes).
+
+Restore: `docker compose stop backend cron`, then
+`docker compose exec -T db pg_restore -U dspace -d dspace --clean --if-exists < backups/….dump`,
+restore the assetstore, `docker compose up -d`, `make dspace ARGS='index-discovery -b'`.
+
+## Importing an existing DSpace
+
+    make import DB=dspace.dump ASSETSTORE=user@oldhost:/dspace/assetstore
+
+See `scripts/import.sh`: it replaces the database, copies the assetstore, lets
+DSpace migrate the schema and rebuilds the search and OAI indexes. Usage
+statistics (Solr `statistics` core) and the handle server are not covered yet.
+
+## Upgrading between stack versions
+
+1. Read the release notes of the new version (DSpace version, `.env` changes).
+2. `make backup` and back up the assetstore.
+3. `git fetch && git checkout <new tag>`; compare `.env.example` and
+   `site.example/` with your `.env` and `site/` (new settings have defaults;
+   `make configure` shows what differs from the defaults).
+4. `make build` (or `docker compose pull`), then `make up`.
+   The backend migrates the database at start (Flyway).
+
+A major DSpace upgrade cannot be rolled back by switching the tag back: DSpace
+does not migrate the database backwards; roll back by restoring the backup.
+
+After an upgrade that changes Solr configsets, rebuild the index:
+`make dspace ARGS='index-discovery -b'`.
+
+## Resource limits
+
+See [Configuration → Resources](configuration.md#resources) and
+[Database](database.md).
