@@ -19,6 +19,7 @@ One version for the whole stack. Every image of a release carries the same tag:
 | `dspace-frontend` | Angular UI with SSR, built from `DSpace/dspace-angular` tag `dspace-<ver>` |
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
+| `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user (`images/mcp`) |
 
 PostgreSQL (`postgres:17`) and Caddy (`caddy:2`) are used as published.
 
@@ -76,6 +77,35 @@ The panel listens on `127.0.0.1:3012` only, so it is reachable through an SSH tu
 (`ssh -L 3012:localhost:3012 host`). The user is `admin`, the password is
 `CRON_ADMIN_PASSWORD` from `.env`.
 
+## MCP server (AI clients)
+
+The `mcp` service lets AI clients (e.g. Claude as a remote MCP connector) use the
+repository at `https://<host>/mcp` (Streamable HTTP). It is never anonymous: every
+DSpace REST call is made with the DSpace token of the user who authorized the client,
+so DSpace itself decides what the client may see.
+
+- **OAuth 2.1**: the service is its own authorization server (metadata, dynamic client
+  registration, PKCE, refresh tokens, revocation), per the MCP authorization spec.
+  Issuer and resource are `https://<host>/mcp`; Caddy routes `/mcp*` and the
+  `/.well-known/oauth-*/mcp` metadata paths to it.
+- **Login**: the consent page recognizes a user logged in to the DSpace UI on the same
+  host (the UI's `dsAuthInfo` cookie). Otherwise it links to the DSpace login page and
+  also offers an e-mail + password form (checked by DSpace).
+- **Sessions**: DSpace tokens last 30 minutes; the service renews each grant's token
+  before it expires, also for idle grants. Refresh tokens last 30 days
+  (`MCP_REFRESH_TOKEN_TTL`), a grant at most 90 days (`MCP_GRANT_MAX_AGE`). A grant ends
+  when the client revokes it, when the user logs out of DSpace (DSpace logout invalidates
+  all of the user's tokens) or when the token could not be renewed in time (e.g. the
+  service was down for 30 minutes); the client then asks the user to log in again.
+  State is kept in SQLite in the `mcp_data` volume.
+- **Tools** (read-only): `search` (Discovery, with filters, scope, sorting, facets),
+  `get_item` (metadata and files), `browse` (communities and collections),
+  `get_full_text` (text extracted by filter-media, TEXT bundle), `whoami`.
+
+`MCP_PUBLIC_URL` (default `${DSPACE_PUBLIC_URL}/mcp`) must be the public address, as
+clients see it. Development: `images/mcp` is a uv project (`uv run pytest`,
+`uv run python scripts/e2e.py --help` for an end-to-end check of the OAuth flow).
+
 ## Importing an existing DSpace
 
     make import DB=dspace.dump ASSETSTORE=user@oldhost:/dspace/assetstore
@@ -99,6 +129,6 @@ up separately (it is the repository's files).
   oauth2-proxy), so that DSpace administrators can manage scheduled tasks.
 - **Import**: Solr statistics, handle server, imports from DSpace 6 (statistics UUID
   migration).
-- **MCP server** with OAuth, acting on behalf of an authenticated DSpace user.
+- **MCP server**: write tools (submissions, edits), an admin view of grants.
 - **CI**: build and push the images to the registry from a git tag.
 - **Ansible role** for the host (Docker, firewall, backups) and deploying a release.

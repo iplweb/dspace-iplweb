@@ -138,6 +138,34 @@ services:
       backend: {condition: service_healthy}
     networks: [dspacenet]
 
+  mcp:
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-mcp:0.1.0-dspace10.1
+    build:
+      context: images/mcp
+      args:
+        <<: *build-args
+        PYTHON_VERSION: "3.13"
+    restart: unless-stopped
+    # Not the whole .env: this service needs no database or cron secrets.
+    environment:
+      DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL}
+      DSPACE_REST_URL: http://backend:8080/server
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-${DSPACE_PUBLIC_URL}/mcp}
+      MCP_ACCESS_TOKEN_TTL: ${MCP_ACCESS_TOKEN_TTL:-3600}
+      MCP_REFRESH_TOKEN_TTL: ${MCP_REFRESH_TOKEN_TTL:-2592000}
+      MCP_GRANT_MAX_AGE: ${MCP_GRANT_MAX_AGE:-7776000}
+      TZ: ${TZ:-Europe/Warsaw}
+    volumes:
+      - mcp_data:/data
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [dspacenet]
+
   proxy:
     image: docker.io/caddy:2
     restart: unless-stopped
@@ -152,7 +180,7 @@ services:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    depends_on: [frontend, backend]
+    depends_on: [frontend, backend, mcp]
     networks: [dspacenet]
 
 networks:
@@ -169,3 +197,4 @@ volumes:
   cronicle_logs:
   caddy_data:
   caddy_config:
+  mcp_data:

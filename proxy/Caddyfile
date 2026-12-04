@@ -14,6 +14,17 @@
 		reverse_proxy backend:8080
 	}
 
+	# MCP server (images/mcp) and its OAuth discovery documents. The issuer and
+	# resource are {site}/mcp, so per RFC 8414 / RFC 9728 the metadata lives at
+	# /.well-known/<type>/mcp at the host root; the bare AS metadata path is for
+	# clients that only look at the root. Paths are passed on unchanged.
+	@mcp path /mcp /mcp/* /.well-known/oauth-protected-resource/mcp /.well-known/oauth-authorization-server/mcp /.well-known/oauth-authorization-server
+	handle @mcp {
+		reverse_proxy mcp:8000 {
+			flush_interval -1
+		}
+	}
+
 	# Angular UI (server-side rendering)
 	handle {
 		reverse_proxy frontend:4000

@@ -1,3 +1,6 @@
 .env
 backups/
 import/
+.venv/
+__pycache__/
+.pytest_cache/
