@@ -98,13 +98,58 @@ so DSpace itself decides what the client may see.
   all of the user's tokens) or when the token could not be renewed in time (e.g. the
   service was down for 30 minutes); the client then asks the user to log in again.
   State is kept in SQLite in the `mcp_data` volume.
-- **Tools** (read-only): `search` (Discovery, with filters, scope, sorting, facets),
-  `get_item` (metadata and files), `browse` (communities and collections),
-  `get_full_text` (text extracted by filter-media, TEXT bundle), `whoami`.
+- **Scopes**: `dspace.read` and `dspace.write` (advertised in both metadata documents).
+  The consent page (Polish or English, from the browser's `Accept-Language`, with a
+  PL/EN switch) lets the user choose *read only* (default) or *read and write*. Write
+  tools refuse a token without `dspace.write`. Tokens issued by version 0.1 (scope
+  `dspace`) count as read only.
+- **Read tools**: `search` (Discovery, with filters, scope, sorting, facets),
+  `get_item` (metadata in all languages and files), `browse` (communities and
+  collections), `get_full_text` (text extracted by filter-media, TEXT bundle), `whoami`,
+  `list_submission_collections`, `describe_submission_form` (fields of a collection's
+  submission form: labels, required, input type, hints, allowed values),
+  `get_history`.
+- **Write tools**, always preview first: a preview tool returns the exact change and a
+  single-use `confirm_token` (bound to the grant, valid 15 minutes, `MCP_CONFIRM_TTL`);
+  the apply tool takes only the token, so what is written is what the user was shown.
+  Tools carry MCP annotations (`readOnlyHint`, `destructiveHint`), so clients ask the user.
+  - `preview_metadata_edit` → `apply_metadata_edit`: add / replace / remove values of
+    fields (value chosen by `old_value` or `position`, optional language), for up to
+    100 items at once (e.g. normalising an author's name). Applied as DSpace JSON Patch
+    on `/api/core/items/{uuid}`; DSpace has no ETag/If-Match for items, so before
+    writing the server re-reads each item and skips it (`conflict`) if the changed
+    fields differ from the preview. Provenance, accession dates, `dc.identifier.uri`,
+    `relation.*` and relationship-derived values are not editable.
+  - `prepare_submission` → `submit_submission`: creates a draft (workspace item) in a
+    collection, sets the metadata (checked against the submission form), attaches the
+    file and returns a preview with DSpace's validation errors and the license excerpt;
+    with `workspace_item` it corrects an existing draft. `submit_submission` accepts the
+    deposit license on the user's behalf and submits: the item goes to the review
+    workflow, or is archived at once if the collection has none. A draft that is never
+    confirmed stays in the user's DSpace workspace (*My DSpace*).
+  - Nothing can be deleted (items, files); removing a single metadata value is an edit.
+- **Files for submissions**, three ways: `file_base64` in the tool call (for agents with
+  file access, e.g. Claude Code; limit `MCP_MAX_BASE64_MB`, 10 MB), `file_url` (http/https,
+  public addresses only — every resolved address is checked, the connection goes to the
+  checked address, redirects are checked too; limit `MCP_MAX_FILE_MB`, 100 MB), or
+  `create_upload_link`: a one-time page `https://<host>/mcp/upload/<token>` (valid 30
+  minutes, `MCP_UPLOAD_LINK_TTL`, bound to the grant) where the user drops the file in the
+  browser — the way for Claude.ai, where the model cannot pass file bytes. The model reads
+  the document itself and proposes the metadata.
+- **History**: DSpace keeps no history of metadata edits (provenance notes cover
+  submission and workflow; versioning makes whole new item versions), so the server logs
+  every write in SQLite (table `audit`): time, DSpace user, OAuth client, tool, item
+  UUID/handle, workspace item, full metadata before and after (JSON), the diff, the
+  patch, result (`ok`/`conflict`/`error`) and error. `get_history` shows it per item or
+  recent changes; administrators see everyone's, other users their own. Export:
+  `docker compose exec mcp dspace-mcp-history [--format jsonl|csv] [--since 2026-12-01] [--item UUID]`.
+  Applied edits also add a `dc.description.provenance` note ("Metadata edited via MCP by
+  … using … on …"), like DSpace's own provenance; `MCP_PROVENANCE=false` turns it off.
 
 `MCP_PUBLIC_URL` (default `${DSPACE_PUBLIC_URL}/mcp`) must be the public address, as
-clients see it. Development: `images/mcp` is a uv project (`uv run pytest`,
-`uv run python scripts/e2e.py --help` for an end-to-end check of the OAuth flow).
+clients see it. Development: `images/mcp` is a uv project (`uv run pytest`;
+`uv run python scripts/e2e.py --help` checks the OAuth flow and read tools,
+`scripts/e2e_write.py` the write tools against a DSpace with the demo data).
 
 ## Importing an existing DSpace
 
