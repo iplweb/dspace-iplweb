@@ -5,3 +5,6 @@ import/
 __pycache__/
 .pytest_cache/
 /site/
+.ruff_cache/
+.configure-apply
+.env.bak

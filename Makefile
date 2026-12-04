@@ -3,11 +3,13 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin backup import
+.PHONY: help init check-version build push up down ps logs dspace create-admin backup import configure configurator-image config-reference
 
 help:
 	@echo "dspace-iplweb $(TAG)"
 	@echo "  make init           create .env from .env.example with generated secrets, site/ from site.example/"
+	@echo "  make configure      edit settings (.env) interactively, then recreate affected services"
+	@echo "  make config-reference  regenerate docs/reference/ from the release"
 	@echo "  make build          build all images ($(TAG))"
 	@echo "  make push           push images to the registry"
 	@echo "  make up / down      start / stop the stack"
@@ -29,8 +31,8 @@ init:
 
 # The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION.
 check-version:
-	@n=$$(grep -c 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml); \
-	 test "$$n" -eq 5 || { echo "docker-compose.yml: expected 5 images tagged $(TAG), found $$n"; exit 1; }
+	@n=$$(grep -o 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml | sort -u | wc -l); \
+	 test "$$n" -eq 6 || { echo "docker-compose.yml: expected 6 images tagged $(TAG), found $$n"; exit 1; }
 	@grep -q 'STACK_VERSION: "$(VERSION)"' docker-compose.yml || { echo "STACK_VERSION build arg != $(VERSION)"; exit 1; }
 	@grep -q 'DSPACE_VERSION: "$(DSPACE_VERSION)"' docker-compose.yml || { echo "DSPACE_VERSION build arg != $(DSPACE_VERSION)"; exit 1; }
 	@echo "OK: $(TAG)"
@@ -38,9 +40,11 @@ check-version:
 build: check-version
 	$(COMPOSE) build solr backend frontend mcp
 	$(COMPOSE) build cron
+	$(COMPOSE) --profile tools build configurator
 
 push: check-version
 	$(COMPOSE) push solr backend frontend cron mcp
+	$(COMPOSE) --profile tools push configurator
 
 up:
 	$(COMPOSE) up -d
@@ -73,3 +77,28 @@ backup:
 
 import:
 	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)"
+
+# The configurator runs with plain "docker run": "docker compose run" would rebuild
+# the backend and frontend images first (they are its build contexts).
+CONFIGURATOR_IMAGE = $(shell $(COMPOSE) --profile tools config --images configurator)
+CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/project"
+
+configurator-image:
+	@docker image inspect $(CONFIGURATOR_IMAGE) >/dev/null 2>&1 || $(COMPOSE) --profile tools build configurator
+
+configure: configurator-image
+	@test -f .env || { echo "No .env yet: run make init first"; exit 1; }
+	@rm -f .configure-apply
+	@$(CONFIGURATOR) -it -e TERM $(CONFIGURATOR_IMAGE) tui
+	@if [ -s .configure-apply ]; then \
+	   svcs="$$(cat .configure-apply)"; rm -f .configure-apply; \
+	   printf 'Recreate services %s now? [y/N] ' "$$svcs"; read ans; \
+	   case "$$ans" in \
+	     [yY]*) $(COMPOSE) up -d --no-deps $$svcs ;; \
+	     *) echo "Not applied. To apply later: docker compose up -d --no-deps $$svcs" ;; \
+	   esac; \
+	 fi
+
+config-reference: configurator-image
+	@$(CONFIGURATOR) $(CONFIGURATOR_IMAGE) reference --out /project/docs/reference
+

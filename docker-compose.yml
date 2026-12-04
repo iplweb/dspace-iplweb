@@ -201,6 +201,24 @@ services:
       retries: 3
     networks: [dspacenet]
 
+  # Settings editor for .env (make configure). Not started by "up": tools profile.
+  configurator:
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-configurator:0.1.0-dspace10.1
+    build:
+      context: images/configurator
+      additional_contexts:
+        backend: service:backend
+        frontend: service:frontend
+      args:
+        <<: *build-args
+        PYTHON_VERSION: "3.13"
+    profiles: [tools]
+    # make configure runs it with "docker run" as the host user (see Makefile).
+    # The whole project directory: saving replaces .env atomically (rename).
+    volumes:
+      - ./:/project
+    network_mode: none
+
   proxy:
     image: docker.io/caddy:2
     restart: unless-stopped
