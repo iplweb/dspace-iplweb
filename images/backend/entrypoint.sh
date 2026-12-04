@@ -1,6 +1,9 @@
 #!/bin/bash
-# Start the DSpace REST API: run pending database migrations, then the runnable jar.
+# Start the DSpace REST API: apply the site/ directory (licence, config files),
+# run pending database migrations, then the runnable jar.
 set -euo pipefail
+
+dspace-apply-site
 
 /dspace/bin/dspace database migrate
 

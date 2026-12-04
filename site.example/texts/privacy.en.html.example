@@ -1,0 +1,25 @@
+<!-- Privacy statement (rename to privacy.en.html and fill in the [brackets]).
+     HTML fragment: the page heading comes from the "info.privacy.head" translation. -->
+<p><em>Last updated: [date]</em></p>
+
+<h2>Data controller</h2>
+<p>The controller of the personal data processed in this repository is [name and address of the institution].
+Data protection officer: <a href="mailto:[address]">[address]</a>.</p>
+
+<h2>What data we process and why</h2>
+<ul>
+  <li>account data (name, e-mail address) — to create an account, log in and handle submissions;</li>
+  <li>names of authors in the descriptions (metadata) of works — to make the works available;</li>
+  <li>IP address and technical browser data — for security and anonymous usage statistics.</li>
+</ul>
+
+<h2>Legal basis and retention</h2>
+<p>[legal basis, e.g. Art. 6(1)(b), (c), (e) or (f) GDPR; how long the data is kept]</p>
+
+<h2>Your rights</h2>
+<p>You have the right to access, rectify or erase your data, to restrict its processing, to object, and to lodge a
+complaint with the supervisory authority (in Poland: the President of the Personal Data Protection Office).</p>
+
+<h2>Cookies</h2>
+<p>The repository uses cookies needed for it to work (e.g. the login session, the chosen language) and — with your
+consent — statistics cookies. You can change your consent in the cookie settings linked in the page footer.</p>

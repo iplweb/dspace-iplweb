@@ -1,6 +1,7 @@
 #!/bin/sh
 # Derive the UI's REST settings from DSPACE_PUBLIC_URL (one URL in .env instead
-# of four variables), then start the SSR server under PM2.
+# of four variables), apply the site/ directory (logo, texts, CSS, languages;
+# see /app/site-tools/apply-site.js), then start the SSR server under PM2.
 # Any variable already set (e.g. DSPACE_REST_HOST in .env) wins.
 set -eu
 
@@ -21,6 +22,16 @@ export DSPACE_REST_HOST="${DSPACE_REST_HOST:-$host}"
 export DSPACE_REST_PORT="${DSPACE_REST_PORT:-$port}"
 export DSPACE_REST_NAMESPACE="${DSPACE_REST_NAMESPACE:-/server}"
 export DSPACE_UI_BASEURL="${DSPACE_UI_BASEURL:-${url%/}}"
+
+# Per-installation content from site/ (mounted at /site) and the language list
+# (UI_LANGUAGES) go into the built files and config/config.prod.yml.
+node /app/site-tools/apply-site.js
+
+# Optional extra UI configuration (YAML, same format as config.yml), read after
+# config.prod.yml; environment variables (DSPACE_*) still win over it.
+if [ -z "${DSPACE_APP_CONFIG_PATH:-}" ] && [ -f /site/ui/config.yml ]; then
+    export DSPACE_APP_CONFIG_PATH=/site/ui/config.yml
+fi
 
 # Upstream uses "instances": "max" (one process per CPU); make it configurable.
 cat > /tmp/dspace-ui.json <<EOF

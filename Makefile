@@ -7,7 +7,7 @@ COMPOSE := docker compose
 
 help:
 	@echo "dspace-iplweb $(TAG)"
-	@echo "  make init           create .env from .env.example with generated secrets"
+	@echo "  make init           create .env from .env.example with generated secrets, site/ from site.example/"
 	@echo "  make build          build all images ($(TAG))"
 	@echo "  make push           push images to the registry"
 	@echo "  make up / down      start / stop the stack"
@@ -24,6 +24,7 @@ init:
 	     -e "s|^CRON_SECRET_KEY=$$|CRON_SECRET_KEY=$$(openssl rand -hex 32)|" \
 	     .env.example > .env
 	@chmod 600 .env
+	@if [ ! -e site ]; then cp -r site.example site && echo "Created site/ from site.example/ (logo, texts, licence: see site/README.md)."; fi
 	@echo "Created .env, now set DSPACE_PUBLIC_URL and ADMIN_EMAIL in it."
 
 # The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION.

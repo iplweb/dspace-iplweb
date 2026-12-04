@@ -1,0 +1,6 @@
+# Optional DSpace local.cfg (rename to local.cfg). Overrides dspace.cfg and
+# modules/*.cfg like environment variables do, but environment variables
+# (.env: dspace__P__name=...) still win. Useful for long or multi-line values.
+#
+# webui.supported.locales = pl, en
+# default.language = pl

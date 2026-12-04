@@ -25,6 +25,16 @@
 		}
 	}
 
+	# UI files that are replaced from site/ at frontend start but keep their
+	# names (translations, logo, favicons, banner): browsers revalidate them
+	# instead of caching them for a week.
+	@site_assets path /assets/i18n/* /assets/images/dspace-logo.svg /assets/dspace/images/*
+	handle @site_assets {
+		reverse_proxy frontend:4000 {
+			header_down Cache-Control "no-cache"
+		}
+	}
+
 	# Angular UI (server-side rendering)
 	handle {
 		reverse_proxy frontend:4000
