@@ -25,6 +25,7 @@ init:
 	@sed -e "s|^POSTGRES_PASSWORD=$$|POSTGRES_PASSWORD=$$(openssl rand -hex 24)|" \
 	     -e "s|^CRON_ADMIN_PASSWORD=$$|CRON_ADMIN_PASSWORD=$$(openssl rand -hex 12)|" \
 	     -e "s|^CRON_SECRET_KEY=$$|CRON_SECRET_KEY=$$(openssl rand -hex 32)|" \
+	     -e "s|^MCP_SECRET_KEY=$$|MCP_SECRET_KEY=$$(openssl rand -hex 32)|" \
 	     .env.example > .env
 	@chmod 600 .env
 	@if [ ! -e site ]; then cp -r site.example site && echo "Created site/ from site.example/ (logo, texts, licence: see site/README.md)."; fi
@@ -33,18 +34,18 @@ init:
 # The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION.
 check-version:
 	@n=$$(grep -o 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml | sort -u | wc -l); \
-	 test "$$n" -eq 6 || { echo "docker-compose.yml: expected 6 images tagged $(TAG), found $$n"; exit 1; }
+	 test "$$n" -eq 5 || { echo "docker-compose.yml: expected 5 images tagged $(TAG), found $$n"; exit 1; }
 	@grep -q 'STACK_VERSION: "$(VERSION)"' docker-compose.yml || { echo "STACK_VERSION build arg != $(VERSION)"; exit 1; }
 	@grep -q 'DSPACE_VERSION: "$(DSPACE_VERSION)"' docker-compose.yml || { echo "DSPACE_VERSION build arg != $(DSPACE_VERSION)"; exit 1; }
 	@echo "OK: $(TAG)"
 
 build: check-version
-	$(COMPOSE) build solr backend frontend mcp
+	$(COMPOSE) build solr backend frontend
 	$(COMPOSE) build cron
 	$(COMPOSE) --profile tools build configurator
 
 push: check-version
-	$(COMPOSE) push solr backend frontend cron mcp
+	$(COMPOSE) push solr backend frontend cron
 	$(COMPOSE) --profile tools push configurator
 
 up:

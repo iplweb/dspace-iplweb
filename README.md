@@ -19,7 +19,7 @@ One version for the whole stack. Every image of a release carries the same tag:
 | `dspace-frontend` | Angular UI with SSR, built from `DSpace/dspace-angular` tag `dspace-<ver>` |
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
-| `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user (`images/mcp`) |
+| `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
 | `dspace-configurator` | `make configure`: interactive editor of `.env` (`images/configurator`) |
 
 PostgreSQL (`postgres:17`) and Caddy (`caddy:2`) are used as published.
@@ -68,6 +68,6 @@ Code-level customisations (a theme, extra Java code) go into `images/*/overlay/`
 which is copied over the upstream source tree before the build, and therefore
 into a new stack version. Everything per-installation stays in `.env` and `site/`.
 
-Development of the MCP server: `images/mcp` is a uv project (`uv run pytest`;
-`scripts/e2e.py`, `scripts/e2e_write.py` against a running stack). The
-configurator: `images/configurator` (`uv run pytest`).
+The MCP server is developed in [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp);
+the stack pins its version (`MCP_VERSION`). The configurator: `images/configurator`
+(`uv run pytest`).

@@ -180,12 +180,8 @@ services:
     networks: [dspacenet]
 
   mcp:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-mcp:0.1.0-dspace10.1
-    build:
-      context: images/mcp
-      args:
-        <<: *build-args
-        PYTHON_VERSION: "3.13"
+    # Separate project with its own releases: https://github.com/iplweb/dspace-mcp
+    image: ghcr.io/iplweb/dspace-mcp:${MCP_VERSION:-0.2.0}
     restart: unless-stopped
     # Not the whole .env: this service needs no database or cron secrets.
     environment:
@@ -200,6 +196,10 @@ services:
       MCP_UPLOAD_LINK_TTL: ${MCP_UPLOAD_LINK_TTL:-1800}
       MCP_CONFIRM_TTL: ${MCP_CONFIRM_TTL:-900}
       MCP_PROVENANCE: ${MCP_PROVENANCE:-true}
+      MCP_SECRET_KEY: ${MCP_SECRET_KEY:?set MCP_SECRET_KEY in .env (make init generates it)}
+      MCP_DEFAULT_LANGUAGE: ${MCP_DEFAULT_LANGUAGE:-pl}
+      # Client addresses (login rate limits) come from the proxy, on the stack's network.
+      MCP_FORWARDED_ALLOW_IPS: ${DSPACE_NET_SUBNET:-172.31.250.0/24}
       TZ: ${TZ:-Europe/Warsaw}
     volumes:
       - mcp_data:/data
