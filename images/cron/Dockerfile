@@ -11,7 +11,10 @@ FROM docker.io/node:${NODE_VERSION}-bookworm-slim AS cronicle
 ARG CRONICLE_VERSION
 ADD https://github.com/jhuckaby/Cronicle.git#v${CRONICLE_VERSION} /opt/cronicle
 WORKDIR /opt/cronicle
-RUN npm install --omit=dev && node bin/build.js dist
+# Serve the web UI under a URL prefix (<site>/cronicle/) as well as on its own port.
+COPY patch-subpath.js /tmp/
+RUN node /tmp/patch-subpath.js . \
+    && npm install --omit=dev && node bin/build.js dist
 COPY jobs.json add-jobs.js /tmp/
 RUN node /tmp/add-jobs.js /tmp/jobs.json conf/setup.json
 
@@ -28,6 +31,8 @@ LABEL org.opencontainers.image.title="dspace-iplweb cron" \
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=cronicle /opt/cronicle /opt/cronicle
 COPY entrypoint.sh /usr/local/bin/cron-entrypoint
+# Login bridge DSpace -> Cronicle (run as the separate cron-auth service).
+COPY sso/cronicle-sso.js /opt/cronicle-sso/cronicle-sso.js
 WORKDIR /opt/cronicle
 # Job runs need the JVM for the DSpace CLI; give it a modest default heap.
 ENV JAVA_OPTS=-Xmx1g \

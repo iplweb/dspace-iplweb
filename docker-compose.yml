@@ -129,18 +129,43 @@ services:
     environment:
       <<: *dspace-env
       JAVA_OPTS: ${CLI_JAVA_OPTS:--Xmx1g}
-      CRONICLE_base_app_url: ${CRON_PUBLIC_URL:-http://localhost:3012}
+      # Public address of the panel (links in e-mails): <site>/cronicle/ via Caddy.
+      CRONICLE_base_app_url: ${CRON_PUBLIC_URL:-${DSPACE_PUBLIC_URL}/cronicle}
       CRONICLE_secret_key: ${CRON_SECRET_KEY:?set CRON_SECRET_KEY in .env}
+      # Under /cronicle/ users log in with DSpace (cron-auth service); the
+      # direct port keeps Cronicle's own login (admin / CRON_ADMIN_PASSWORD).
+      CRONICLE_User__external_user_api: http://cron-auth:8090/cronicle/_auth/user
     volumes:
       - assetstore:/dspace/assetstore
       - cronicle_data:/opt/cronicle/data
       - cronicle_logs:/opt/cronicle/logs
       - ${SITE_DIR:-./site}:/site:ro
-    # Until SSO lands the panel is reachable only from the host (SSH tunnel).
+    # Emergency access with Cronicle's own login, independent of DSpace:
+    # host only by default (SSH tunnel). The normal way is <site>/cronicle/.
     ports:
-      - "127.0.0.1:${CRON_PORT:-3012}:3012"
+      - "${CRON_BIND:-127.0.0.1}:${CRON_PORT:-3012}:3012"
     depends_on:
       backend: {condition: service_healthy}
+    networks: [dspacenet]
+
+  # Lets DSpace administrators into the Cronicle panel at <site>/cronicle/:
+  # checks the DSpace UI session (Caddy forward_auth) and logs them in to
+  # Cronicle (its external_user_api). Same image as cron, only Node is used.
+  cron-auth:
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.1.0-dspace10.1
+    restart: unless-stopped
+    entrypoint: ["node", "/opt/cronicle-sso/cronicle-sso.js"]
+    environment:
+      DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL}
+      DSPACE_REST_URL: http://backend:8080/server
+      CRON_SECRET_KEY: ${CRON_SECRET_KEY}
+      CRON_SSO_SESSION_HOURS: ${CRON_SSO_SESSION_HOURS:-8}
+      TZ: ${TZ:-Europe/Warsaw}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8090/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks: [dspacenet]
 
   mcp:
