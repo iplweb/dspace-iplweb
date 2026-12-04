@@ -12,6 +12,9 @@ ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
 COPY overlay/ /app/
 RUN --mount=type=cache,target=/root/.npm npm ci
+# Translation fixes (i18n/<lang>.overrides.json5) on top of upstream files.
+COPY i18n/ /tmp/i18n/
+RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod

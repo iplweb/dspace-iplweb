@@ -1,3 +1,11 @@
+{
+	servers {
+		# Keep the client address from an upstream proxy (e.g. the BPP nginx
+		# when DSpace runs behind it). Private ranges = Docker networks.
+		trusted_proxies static {$CADDY_TRUSTED_PROXIES:private_ranges}
+	}
+}
+
 {$CADDY_SITE_ADDRESS} {
 	encode zstd gzip
 

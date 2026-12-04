@@ -1,0 +1,22 @@
+# Run behind an existing reverse proxy that terminates TLS, e.g. the nginx of
+# bpp-deploy when DSpace shares a server with BPP (ports 80/443 are taken).
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.behind-proxy.yml   (in .env)
+#   CADDY_SITE_ADDRESS=:80
+#   UPSTREAM_PROXY_NETWORK=<docker network of the upstream proxy>
+#
+# Caddy then publishes no ports; it joins the upstream proxy's network under
+# the alias "dspace-proxy", and the upstream vhost for the DSpace hostname
+# proxies to http://dspace-proxy:80 (with X-Forwarded-For / -Proto set).
+services:
+  proxy:
+    ports: !reset []
+    networks:
+      dspacenet: {}
+      upstream:
+        aliases: [dspace-proxy]
+
+networks:
+  upstream:
+    name: ${UPSTREAM_PROXY_NETWORK:?set UPSTREAM_PROXY_NETWORK in .env}
+    external: true
