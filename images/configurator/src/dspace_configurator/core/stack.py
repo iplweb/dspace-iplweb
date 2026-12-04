@@ -143,7 +143,8 @@ class Compose:
 
     @property
     def env_file_services(self) -> list[str]:
-        return [name for name in self.default_services if self.services[name].get("env_file")]
+        """Services that read the whole .env (env_file: .env); db reads its own files."""
+        return [name for name in self.default_services if _reads_dotenv(self.services[name].get("env_file"))]
 
     def fixed_env(self, service: str) -> dict[str, str]:
         """Variables a service gets from its "environment:" block, which wins over env_file.
@@ -186,10 +187,19 @@ _ALL = {"DSPACE_PUBLIC_URL", "DSPACE_NET_SUBNET", "COMPOSE_FILE", "COMPOSE_PROFI
 _PREFIX_RULES = (
     (("CRON_",), ("cron", "cron-auth")),
     (("MCP_",), ("mcp",)),
-    (("POSTGRESQL_CONF_", "DB_", "POSTGRES_"), ("db",)),
+    # POSTGRESQL_CONF_* live in postgres/postgresql*.env, not in .env.
+    (("DB_", "POSTGRES_"), ("db",)),
     (("CADDY_", "HTTP_PORT", "HTTPS_PORT"), ("proxy",)),
     (("DSPACE_", "UI_"), ("frontend",)),
 )
+
+
+def _reads_dotenv(env_file) -> bool:
+    if not env_file:
+        return False
+    entries = env_file if isinstance(env_file, list) else [env_file]
+    paths = [e.get("path") if isinstance(e, dict) else e for e in entries]
+    return any(str(p).strip().removeprefix("./") == ".env" for p in paths if p)
 
 
 def services_for_key(key: str, compose: Compose) -> set[str]:

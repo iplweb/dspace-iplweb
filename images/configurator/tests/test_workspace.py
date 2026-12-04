@@ -59,6 +59,7 @@ def test_repository_compose_parses():
         compose = Compose.load([path])
         assert "backend" in compose.default_services
         assert affected_services(["dspace__P__name"], compose) == ["backend", "cron"]
+        assert "db" not in compose.env_file_services  # db reads postgres/postgresql*.env only
 
 
 def test_workspace(project, catalog):

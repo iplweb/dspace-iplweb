@@ -2,8 +2,18 @@
 
 The `db` service is the published `postgres:17` image with a small wrapper
 entrypoint (`postgres/entrypoint.sh`, bind-mounted) that turns
-`POSTGRESQL_CONF_<parameter>=<value>` variables from `.env` into a configuration
-file. Without such variables PostgreSQL runs with its defaults, as before.
+`POSTGRESQL_CONF_<parameter>=<value>` variables into a configuration file.
+They come from two optional, git-ignored files that only the db service reads:
+
+| File | Written by | |
+|---|---|---|
+| `postgres/postgresql.env` | `make db-autotune` | rewritten **whole** on every run |
+| `postgres/postgresql.local.env` | you | never touched by the tooling; wins |
+
+Without them PostgreSQL runs with its defaults. The db service does **not** read
+`.env` (it gets only `POSTGRES_PASSWORD` and the resource limits from it), so it
+does not see the other secrets and is not recreated when unrelated `.env`
+settings change. `POSTGRESQL_CONF_*` lines in `.env` have no effect.
 
 ## Resources
 
@@ -17,15 +27,14 @@ values, so set them first.
 
 The stock image starts with 128 MB `shared_buffers` and `random_page_cost` 4.0
 (spinning disks). `make db-autotune` computes better settings on the host and
-stores them in `.env`; the db container only applies them.
+stores them in `postgres/postgresql.env`; the db container only applies them.
 
 1. Set `DB_MEM_LIMIT` / `DB_CPU_LIMIT` in `.env`. Unset = the whole host, which
    the script warns about: Solr, the backend and the UI need RAM too.
 2. Stop the database and measure: `docker compose stop db && make db-autotune`
    (`make db-autotune DRY_RUN=1` only shows the diff; `DIR=/path` measures the disk
    elsewhere; `FORCE=1` runs even if the database is up).
-3. Apply: `docker compose up -d` (recreates db, and the other services that read
-   `.env`).
+3. Apply: `docker compose up -d db` (recreates only the db container).
 
 What it computes:
 
@@ -40,19 +49,28 @@ What it computes:
   (4.0 / 2). Without fio (or with `--no-disk`) the disk settings stay at the
   PostgreSQL defaults.
 
-The result is a block between `# >>> make db-autotune` and `# <<< make db-autotune`
-in `.env`; running it again replaces only the block.
+Don't edit `postgres/postgresql.env`: the next run overwrites it. To go back to
+the defaults, delete it and run `docker compose up -d db`.
 
 ## Setting parameters by hand
 
-Add `POSTGRESQL_CONF_<parameter>=<value>` to `.env` **outside** the block, e.g.
+Put `POSTGRESQL_CONF_<parameter>=<value>` lines in `postgres/postgresql.local.env`
+(create it), e.g.
 
     POSTGRESQL_CONF_log_min_duration_statement=1000
+    POSTGRESQL_CONF_shared_buffers=2GB
 
-It wins over the block, and `make db-autotune` then leaves that parameter out of
-the block. To go back to the defaults, delete the block. Precedence, lowest
-first: the `postgresql.conf` in the data directory, `POSTGRESQL_CONF_*`,
+and run `docker compose up -d db`. This file is read after `postgresql.env`, so
+it wins, and `make db-autotune` leaves the parameters set there out of
+`postgresql.env`. Precedence, lowest first: the `postgresql.conf` in the data
+directory, `postgres/postgresql.env`, `postgres/postgresql.local.env`,
 `ALTER SYSTEM`. Nothing is written into the data directory.
+
+Upgrading from a version that kept the tuning in `.env`: `make db-autotune`
+warns about leftover `POSTGRESQL_CONF_*` lines there. Move your own ones to
+`postgres/postgresql.local.env`, delete the old `# >>> make db-autotune` block,
+and run `make db-autotune` again (or move the block's lines to
+`postgres/postgresql.env`).
 
 Check: `docker compose exec db psql -U dspace -c 'SHOW shared_buffers'`.
 
