@@ -49,6 +49,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends host curl \
     && rm -rf /var/lib/apt/lists/*
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
+COPY site-env.sh /usr/local/lib/dspace-site-env.sh
 COPY entrypoint.sh /usr/local/bin/dspace-entrypoint
 EXPOSE 8080 8000
 ENTRYPOINT ["/usr/local/bin/dspace-entrypoint"]
