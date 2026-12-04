@@ -1,0 +1,53 @@
+# DSpace backend (REST API), built from an upstream release tag.
+#
+# Based on upstream DSpace/Dockerfile, which says its published images are
+# "not production ready" and recommends building your own. Differences:
+#   - source comes from the upstream git tag (no fork needed),
+#   - overlay/ is copied over the source tree before the build, for local
+#     customisations (config, modules/additions, ...),
+#   - our entrypoint waits for the database, runs migrations, honours JAVA_OPTS.
+
+ARG JDK_VERSION=21
+
+# Step 1 - Maven build
+FROM docker.io/maven:3-eclipse-temurin-${JDK_VERSION} AS build
+ARG DSPACE_VERSION
+ADD https://github.com/DSpace/DSpace.git#dspace-${DSPACE_VERSION} /app
+WORKDIR /app
+COPY overlay/ /app/
+ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn --no-transfer-progress package ${MAVEN_FLAGS} \
+    && mkdir /install \
+    && mv /app/dspace/target/dspace-installer/* /install \
+    && rm -rf /install/webapps/server/
+
+# Step 2 - Ant deploy into /dspace
+FROM docker.io/eclipse-temurin:${JDK_VERSION} AS ant_build
+COPY --from=build /install /dspace-src
+WORKDIR /dspace-src
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ant \
+    && rm -rf /var/lib/apt/lists/*
+RUN ant init_installation update_configs update_code update_webapps
+
+# Step 3 - runtime
+FROM docker.io/eclipse-temurin:${JDK_VERSION}
+ARG DSPACE_VERSION
+ARG STACK_VERSION
+LABEL org.opencontainers.image.title="dspace-iplweb backend" \
+      org.opencontainers.image.version="${STACK_VERSION}-dspace${DSPACE_VERSION}" \
+      org.opencontainers.image.source="https://github.com/iplweb/dspace-iplweb" \
+      pl.iplweb.dspace.version="${DSPACE_VERSION}"
+# "dspace__P__dir" overrides the "dspace.dir" setting (dots are written as __P__).
+ENV dspace__P__dir=/dspace \
+    JAVA_OPTS=-Xmx2g
+COPY --from=ant_build /dspace /dspace
+WORKDIR /dspace
+# host: needed by bin/make-handle-config; curl: healthcheck
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends host curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY entrypoint.sh /usr/local/bin/dspace-entrypoint
+EXPOSE 8080 8000
+ENTRYPOINT ["/usr/local/bin/dspace-entrypoint"]

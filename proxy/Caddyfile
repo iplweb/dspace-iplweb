@@ -1,0 +1,13 @@
+{$CADDY_SITE_ADDRESS} {
+	encode zstd gzip
+
+	# REST API, OAI-PMH, sitemaps, signposting
+	handle /server* {
+		reverse_proxy backend:8080
+	}
+
+	# Angular UI (server-side rendering)
+	handle {
+		reverse_proxy frontend:4000
+	}
+}

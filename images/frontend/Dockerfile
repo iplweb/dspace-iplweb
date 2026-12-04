@@ -1,0 +1,34 @@
+# DSpace Angular UI (server-side rendered), built from an upstream release tag.
+# Based on upstream dspace-angular/Dockerfile.dist. overlay/ is copied over the
+# source tree before the build (themes, config, translations).
+
+ARG NODE_VERSION=22
+
+FROM docker.io/node:${NODE_VERSION}-alpine AS build
+ARG DSPACE_VERSION
+# Needed to build some node modules
+RUN apk --no-cache add python3 make g++
+ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
+WORKDIR /app
+COPY overlay/ /app/
+RUN --mount=type=cache,target=/root/.npm npm ci
+# Around 4 GB of memory is needed for the production build.
+ENV NODE_OPTIONS="--max_old_space_size=4096"
+RUN npm run build:prod
+
+FROM docker.io/node:${NODE_VERSION}-alpine
+ARG DSPACE_VERSION
+ARG STACK_VERSION
+ARG PM2_VERSION=6
+LABEL org.opencontainers.image.title="dspace-iplweb frontend" \
+      org.opencontainers.image.version="${STACK_VERSION}-dspace${DSPACE_VERSION}" \
+      pl.iplweb.dspace.version="${DSPACE_VERSION}"
+RUN npm install --global pm2@${PM2_VERSION}
+COPY --chown=node:node --from=build /app/dist /app/dist
+COPY --chown=node:node --from=build /app/config /app/config
+COPY entrypoint.sh /usr/local/bin/dspace-ui-entrypoint
+WORKDIR /app
+USER node
+ENV NODE_ENV=production
+EXPOSE 4000
+ENTRYPOINT ["/usr/local/bin/dspace-ui-entrypoint"]

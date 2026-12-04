@@ -1,0 +1,90 @@
+[
+  {
+    "id": "dspace_filter_media",
+    "title": "filter-media (miniatury, ekstrakcja tekstu)",
+    "enabled": 1,
+    "timing": {"hours": [1], "minutes": [0]},
+    "notes": "Generates thumbnails and extracts full text for search. Needed for full-text search in Discovery.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace filter-media\n"}
+  },
+  {
+    "id": "dspace_oai_import",
+    "title": "oai import (indeks OAI-PMH)",
+    "enabled": 1,
+    "timing": {"hours": [3], "minutes": [0]},
+    "notes": "Refreshes the OAI-PMH index from the database. Run manually with -c to rebuild from scratch.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace oai import\n"}
+  },
+  {
+    "id": "dspace_subscription_daily",
+    "title": "subscription-send D (powiadomienia dzienne)",
+    "enabled": 1,
+    "timing": {"hours": [5], "minutes": [0]},
+    "notes": "Sends daily subscription e-mails. Needs mail settings.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace subscription-send -f D\n"}
+  },
+  {
+    "id": "dspace_subscription_weekly",
+    "title": "subscription-send W (powiadomienia tygodniowe)",
+    "enabled": 1,
+    "timing": {"weekdays": [0], "hours": [5], "minutes": [10]},
+    "notes": "Sends weekly subscription e-mails on Sunday. Needs mail settings.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace subscription-send -f W\n"}
+  },
+  {
+    "id": "dspace_subscription_monthly",
+    "title": "subscription-send M (powiadomienia miesięczne)",
+    "enabled": 1,
+    "timing": {"days": [1], "hours": [5], "minutes": [20]},
+    "notes": "Sends monthly subscription e-mails on the 1st. Needs mail settings.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace subscription-send -f M\n"}
+  },
+  {
+    "id": "dspace_cleanup",
+    "title": "cleanup (usuwanie skasowanych plików z assetstore)",
+    "enabled": 1,
+    "timing": {"weekdays": [6], "hours": [4], "minutes": [0]},
+    "notes": "Removes bitstreams marked as deleted from the assetstore. Weekly, Saturday.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace cleanup\n"}
+  },
+  {
+    "id": "dspace_process_cleaner",
+    "title": "process-cleaner (stare procesy w panelu)",
+    "enabled": 1,
+    "timing": {"weekdays": [6], "hours": [4], "minutes": [30]},
+    "notes": "Deletes old completed processes (and their logs) from the Processes admin page.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace process-cleaner\n"}
+  },
+  {
+    "id": "dspace_checker",
+    "title": "checker (sumy kontrolne plików)",
+    "enabled": 1,
+    "timing": {"weekdays": [0], "hours": [2], "minutes": [0]},
+    "notes": "Verifies checksums of bitstreams (bounded run: -l loops once over the assetstore, -p prunes old results).",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace checker -l -p\n"}
+  },
+  {
+    "id": "dspace_checker_emailer",
+    "title": "checker-emailer (raport sum kontrolnych)",
+    "enabled": 0,
+    "timing": {"weekdays": [0], "hours": [6], "minutes": [0]},
+    "notes": "Mails the checksum report to mail.admin. Disabled until mail is configured.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace checker-emailer -a\n"}
+  },
+  {
+    "id": "dspace_healthcheck",
+    "title": "healthcheck (raport stanu na e-mail)",
+    "enabled": 0,
+    "timing": {"weekdays": [1], "hours": [6], "minutes": [0]},
+    "notes": "Mails the DSpace health report. Disabled until mail is configured.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace healthcheck\n"}
+  },
+  {
+    "id": "dspace_index_discovery_rebuild",
+    "title": "index-discovery -b (pełna przebudowa wyszukiwarki, RĘCZNIE)",
+    "enabled": 0,
+    "timing": {"hours": [0], "minutes": [0]},
+    "notes": "Full rebuild of the search index. Run manually (Run Now) after an import or a Solr schema change.",
+    "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace index-discovery -b\n"}
+  }
+]
