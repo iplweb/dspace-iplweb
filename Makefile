@@ -29,17 +29,17 @@ init:
 # The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION.
 check-version:
 	@n=$$(grep -c 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml); \
-	 test "$$n" -eq 4 || { echo "docker-compose.yml: expected 4 images tagged $(TAG), found $$n"; exit 1; }
+	 test "$$n" -eq 5 || { echo "docker-compose.yml: expected 5 images tagged $(TAG), found $$n"; exit 1; }
 	@grep -q 'STACK_VERSION: "$(VERSION)"' docker-compose.yml || { echo "STACK_VERSION build arg != $(VERSION)"; exit 1; }
 	@grep -q 'DSPACE_VERSION: "$(DSPACE_VERSION)"' docker-compose.yml || { echo "DSPACE_VERSION build arg != $(DSPACE_VERSION)"; exit 1; }
 	@echo "OK: $(TAG)"
 
 build: check-version
-	$(COMPOSE) build solr backend frontend
+	$(COMPOSE) build solr backend frontend mcp
 	$(COMPOSE) build cron
 
 push: check-version
-	$(COMPOSE) push solr backend frontend cron
+	$(COMPOSE) push solr backend frontend cron mcp
 
 up:
 	$(COMPOSE) up -d
