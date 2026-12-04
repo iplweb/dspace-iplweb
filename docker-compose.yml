@@ -29,14 +29,25 @@ services:
   db:
     image: docker.io/postgres:${POSTGRES_VERSION:-17}
     restart: unless-stopped
+    # POSTGRESQL_CONF_* (make db-autotune) reach postgres/entrypoint.sh this way.
+    # `environment:` below wins over .env, so the POSTGRES_* wiring stays pinned.
+    env_file: [.env]
     environment:
       POSTGRES_DB: dspace
       POSTGRES_USER: dspace
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       PGDATA: /var/lib/postgresql/data/pgdata
+    # Unset = 0 = no limit. make db-autotune tunes PostgreSQL for these values.
+    mem_limit: ${DB_MEM_LIMIT:-0}
+    cpus: ${DB_CPU_LIMIT:-0}
+    # Renders POSTGRESQL_CONF_* into /tmp/postgresql-env.conf, then runs the stock
+    # docker-entrypoint.sh. Setting entrypoint clears the image CMD, hence command.
+    entrypoint: ["bash", "/usr/local/bin/dspace-db-entrypoint.sh"]
+    command: ["postgres"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - ./postgres/entrypoint.sh:/usr/local/bin/dspace-db-entrypoint.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dspace -d dspace"]
       interval: 5s

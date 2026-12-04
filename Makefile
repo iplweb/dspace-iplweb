@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin backup import configure configurator-image config-reference
+.PHONY: help init check-version build push up down ps logs dspace create-admin backup import configure configurator-image config-reference db-autotune
 
 help:
 	@echo "dspace-iplweb $(TAG)"
@@ -18,6 +18,7 @@ help:
 	@echo "  make create-admin   create the first administrator from ADMIN_* in .env"
 	@echo "  make backup         pg_dump into backups/"
 	@echo "  make import DB=… ASSETSTORE=…   import an existing DSpace (see scripts/import.sh)"
+	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
 
 init:
 	@test ! -e .env || { echo ".env already exists, not touching it"; exit 1; }
@@ -102,3 +103,8 @@ configure: configurator-image
 config-reference: configurator-image
 	@$(CONFIGURATOR) $(CONFIGURATOR_IMAGE) reference --out /project/docs/reference
 
+# PostgreSQL tuning: DB_MEM_LIMIT / DB_CPU_LIMIT + fio disk measurement ->
+# POSTGRESQL_CONF_* block in .env. Run with the db container stopped.
+#   make db-autotune [DRY_RUN=1] [DIR=/path] [FORCE=1]
+db-autotune:
+	@scripts/db-autotune.sh $(if $(DRY_RUN),--dry-run) $(if $(DIR),--dir "$(DIR)") $(if $(FORCE),--force)
