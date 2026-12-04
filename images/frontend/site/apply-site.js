@@ -9,6 +9,7 @@
 //   site/i18n/<lang>.json                           translation overrides
 //   site/texts/privacy.<lang>.html                  privacy statement
 //   site/texts/end-user-agreement.<lang>.html       end user agreement
+//   UI_LANGUAGES / UI_DEFAULT_LANGUAGE (env)        languages in the menu
 //
 // Files ending in .example are ignored. Documentation: docs/site.md.
 //
@@ -315,6 +316,32 @@ function applyI18n() {
 /** config/config.prod.yml: read by the UI server after config.yml. JSON is valid YAML. */
 function applyConfig() {
   const config = {};
+  const raw = (process.env.UI_LANGUAGES || '').trim();
+  if (raw) {
+    const known = DEFAULTS.languages;
+    const codes = raw.split(/[\s,]+/).filter(Boolean);
+    const languages = [];
+    for (const code of codes) {
+      const lang = known.find((l) => l.code.toLowerCase() === code.toLowerCase());
+      if (!lang) {
+        error(`UI_LANGUAGES: unknown language "${code}" (known: ${known.map((l) => l.code).join(', ')})`);
+        continue;
+      }
+      languages.push({ code: lang.code, label: lang.label, active: true });
+    }
+    if (languages.length) {
+      config.languages = languages;
+      const wanted = (process.env.UI_DEFAULT_LANGUAGE || '').trim();
+      const def = wanted ? languages.find((l) => l.code.toLowerCase() === wanted.toLowerCase()) : languages[0];
+      if (!def) error(`UI_DEFAULT_LANGUAGE "${wanted}" is not one of UI_LANGUAGES`);
+      config.defaultLanguage = (def || languages[0]).code;
+      log(`languages: ${languages.map((l) => l.code).join(', ')} (default ${config.defaultLanguage})`);
+      const envDefault = process.env.DSPACE_DEFAULTLANGUAGE;
+      if (envDefault && !languages.some((l) => l.code === envDefault)) {
+        warn(`DSPACE_DEFAULTLANGUAGE=${envDefault} overrides the default but is not in UI_LANGUAGES`);
+      }
+    }
+  }
   // Let administrators edit the end user agreement (Site dc.rights) in
   // "Edit CMS metadata", next to the upstream home page and footer texts.
   config.cms = { metadataList: [...new Set([...DEFAULTS.cmsMetadataList, 'dc.rights'])] };
