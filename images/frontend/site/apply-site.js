@@ -334,11 +334,14 @@ function applyConfig() {
       const wanted = (process.env.UI_DEFAULT_LANGUAGE || '').trim();
       const def = wanted ? languages.find((l) => l.code.toLowerCase() === wanted.toLowerCase()) : languages[0];
       if (!def) error(`UI_DEFAULT_LANGUAGE "${wanted}" is not one of UI_LANGUAGES`);
-      config.defaultLanguage = (def || languages[0]).code;
-      log(`languages: ${languages.map((l) => l.code).join(', ')} (default ${config.defaultLanguage})`);
-      const envDefault = process.env.DSPACE_DEFAULTLANGUAGE;
+      // DSpace 10 has no separate default language: fallbackLanguage is used
+      // when the browser asks for none of the active languages, and for
+      // translation keys missing in the current language.
+      config.fallbackLanguage = (def || languages[0]).code;
+      log(`languages: ${languages.map((l) => l.code).join(', ')} (default ${config.fallbackLanguage})`);
+      const envDefault = process.env.DSPACE_FALLBACKLANGUAGE;
       if (envDefault && !languages.some((l) => l.code === envDefault)) {
-        warn(`DSPACE_DEFAULTLANGUAGE=${envDefault} overrides the default but is not in UI_LANGUAGES`);
+        warn(`DSPACE_FALLBACKLANGUAGE=${envDefault} overrides the default but is not in UI_LANGUAGES`);
       }
     }
   }
