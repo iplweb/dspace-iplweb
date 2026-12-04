@@ -71,3 +71,9 @@ into a new stack version. Everything per-installation stays in `.env` and `site/
 The MCP server is developed in [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp);
 the stack pins its version (`MCP_VERSION`). The configurator: `images/configurator`
 (`uv run pytest`).
+
+## License
+
+BSD-3-Clause, see [LICENSE](LICENSE). DSpace itself is BSD-licensed; this repository
+contains only the build and deployment around it. Independent project, not affiliated
+with or endorsed by LYRASIS or the DSpace project.
