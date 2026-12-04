@@ -3,11 +3,13 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin backup import
+.PHONY: help init check-version build push up down ps logs dspace create-admin backup import configure configurator-image config-reference db-autotune
 
 help:
 	@echo "dspace-iplweb $(TAG)"
-	@echo "  make init           create .env from .env.example with generated secrets"
+	@echo "  make init           create .env from .env.example with generated secrets, site/ from site.example/"
+	@echo "  make configure      edit settings (.env) interactively, then recreate affected services"
+	@echo "  make config-reference  regenerate docs/reference/ from the release"
 	@echo "  make build          build all images ($(TAG))"
 	@echo "  make push           push images to the registry"
 	@echo "  make up / down      start / stop the stack"
@@ -16,6 +18,7 @@ help:
 	@echo "  make create-admin   create the first administrator from ADMIN_* in .env"
 	@echo "  make backup         pg_dump into backups/"
 	@echo "  make import DB=… ASSETSTORE=…   import an existing DSpace (see scripts/import.sh)"
+	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
 
 init:
 	@test ! -e .env || { echo ".env already exists, not touching it"; exit 1; }
@@ -24,12 +27,13 @@ init:
 	     -e "s|^CRON_SECRET_KEY=$$|CRON_SECRET_KEY=$$(openssl rand -hex 32)|" \
 	     .env.example > .env
 	@chmod 600 .env
+	@if [ ! -e site ]; then cp -r site.example site && echo "Created site/ from site.example/ (logo, texts, licence: see site/README.md)."; fi
 	@echo "Created .env, now set DSPACE_PUBLIC_URL and ADMIN_EMAIL in it."
 
 # The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION.
 check-version:
-	@n=$$(grep -c 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml); \
-	 test "$$n" -eq 5 || { echo "docker-compose.yml: expected 5 images tagged $(TAG), found $$n"; exit 1; }
+	@n=$$(grep -o 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml | sort -u | wc -l); \
+	 test "$$n" -eq 6 || { echo "docker-compose.yml: expected 6 images tagged $(TAG), found $$n"; exit 1; }
 	@grep -q 'STACK_VERSION: "$(VERSION)"' docker-compose.yml || { echo "STACK_VERSION build arg != $(VERSION)"; exit 1; }
 	@grep -q 'DSPACE_VERSION: "$(DSPACE_VERSION)"' docker-compose.yml || { echo "DSPACE_VERSION build arg != $(DSPACE_VERSION)"; exit 1; }
 	@echo "OK: $(TAG)"
@@ -37,9 +41,11 @@ check-version:
 build: check-version
 	$(COMPOSE) build solr backend frontend mcp
 	$(COMPOSE) build cron
+	$(COMPOSE) --profile tools build configurator
 
 push: check-version
 	$(COMPOSE) push solr backend frontend cron mcp
+	$(COMPOSE) --profile tools push configurator
 
 up:
 	$(COMPOSE) up -d
@@ -72,3 +78,33 @@ backup:
 
 import:
 	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)"
+
+# The configurator runs with plain "docker run": "docker compose run" would rebuild
+# the backend and frontend images first (they are its build contexts).
+CONFIGURATOR_IMAGE = $(shell $(COMPOSE) --profile tools config --images configurator)
+CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/project"
+
+configurator-image:
+	@docker image inspect $(CONFIGURATOR_IMAGE) >/dev/null 2>&1 || $(COMPOSE) --profile tools build configurator
+
+configure: configurator-image
+	@test -f .env || { echo "No .env yet: run make init first"; exit 1; }
+	@rm -f .configure-apply
+	@$(CONFIGURATOR) -it -e TERM $(CONFIGURATOR_IMAGE) tui
+	@if [ -s .configure-apply ]; then \
+	   svcs="$$(cat .configure-apply)"; rm -f .configure-apply; \
+	   printf 'Recreate services %s now? [y/N] ' "$$svcs"; read ans; \
+	   case "$$ans" in \
+	     [yY]*) $(COMPOSE) up -d --no-deps $$svcs ;; \
+	     *) echo "Not applied. To apply later: docker compose up -d --no-deps $$svcs" ;; \
+	   esac; \
+	 fi
+
+config-reference: configurator-image
+	@$(CONFIGURATOR) $(CONFIGURATOR_IMAGE) reference --out /project/docs/reference
+
+# PostgreSQL tuning: DB_MEM_LIMIT / DB_CPU_LIMIT + fio disk measurement ->
+# POSTGRESQL_CONF_* block in .env. Run with the db container stopped.
+#   make db-autotune [DRY_RUN=1] [DIR=/path] [FORCE=1]
+db-autotune:
+	@scripts/db-autotune.sh $(if $(DRY_RUN),--dry-run) $(if $(DIR),--dir "$(DIR)") $(if $(FORCE),--force)

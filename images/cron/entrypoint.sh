@@ -4,6 +4,9 @@
 # Later starts keep whatever was changed in the web UI.
 set -euo pipefail
 
+# Same site/ files (licence, config) as the backend; jobs run the DSpace CLI here.
+dspace-apply-site
+
 cd /opt/cronicle
 if [ ! -e data/.dspace-iplweb-setup-done ]; then
     bin/control.sh setup

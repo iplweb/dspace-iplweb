@@ -1,0 +1,25 @@
+<!-- Polityka prywatności (zmień nazwę na privacy.pl.html i uzupełnij miejsca w [nawiasach]).
+     Fragment HTML: nagłówek strony pochodzi z tłumaczenia "info.privacy.head". -->
+<p><em>Ostatnia aktualizacja: [data]</em></p>
+
+<h2>Administrator danych</h2>
+<p>Administratorem danych osobowych przetwarzanych w repozytorium jest [nazwa i adres instytucji].
+Kontakt z inspektorem ochrony danych: <a href="mailto:[adres]">[adres]</a>.</p>
+
+<h2>Jakie dane przetwarzamy i w jakim celu</h2>
+<ul>
+  <li>dane konta (imię, nazwisko, adres e-mail) — w celu założenia konta, logowania i obsługi zgłoszeń utworów;</li>
+  <li>dane autorów w opisach (metadanych) utworów — w celu udostępniania utworów;</li>
+  <li>adres IP i dane techniczne przeglądarki — w celu zapewnienia bezpieczeństwa i prowadzenia anonimowych statystyk.</li>
+</ul>
+
+<h2>Podstawa prawna i okres przechowywania</h2>
+<p>[podstawa prawna, np. art. 6 ust. 1 lit. b, c, e lub f RODO; jak długo dane są przechowywane]</p>
+
+<h2>Prawa osób, których dane dotyczą</h2>
+<p>Przysługuje Pani/Panu prawo dostępu do danych, ich sprostowania, usunięcia lub ograniczenia przetwarzania,
+prawo sprzeciwu oraz prawo wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych.</p>
+
+<h2>Pliki cookie</h2>
+<p>Repozytorium używa plików cookie niezbędnych do działania (np. sesja zalogowanego użytkownika, wybrany język)
+oraz — za zgodą — plików cookie statystycznych. Zgodę można zmienić w ustawieniach plików cookie w stopce strony.</p>

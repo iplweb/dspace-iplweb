@@ -1,0 +1,16 @@
+# Extra UI configuration (rename to config.yml). Same format as the Angular
+# config.yml of DSpace (see config.example.yml of dspace-angular); merged over
+# the built-in defaults. DSPACE_* variables in .env still win over this file.
+# Arrays (e.g. themes, languages) replace the default list as a whole.
+
+# markdown:
+#   enabled: true
+
+# themes:
+#   - name: dspace
+#     headTags:
+#       - tagName: link
+#         attributes:
+#           rel: icon
+#           href: assets/dspace/images/favicons/favicon.svg
+#           type: image/svg+xml

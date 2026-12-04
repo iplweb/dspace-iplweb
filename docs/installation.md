@@ -1,0 +1,47 @@
+# Installation
+
+Requirements: a Linux host with Docker (with the Compose plugin) and `make`;
+8 GB RAM or more; ports 80 and 443 reachable for a public domain (or see
+[behind an existing reverse proxy](configuration.md#behind-an-existing-reverse-proxy-shared-server)).
+
+    git clone https://github.com/iplweb/dspace-iplweb.git
+    cd dspace-iplweb
+    git checkout <release tag>
+    make init            # .env with generated secrets, site/ from site.example/
+    $EDITOR .env         # DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, UI_LANGUAGES
+    make configure       # optional: the same, interactively, with descriptions
+    make build           # or pull the images from the registry: docker compose pull
+    make up
+    make create-admin    # asks for the password
+
+The first backend start creates the database schema; it takes a few minutes
+(`docker compose ps` shows `backend` as `healthy` when done). Then open
+`DSPACE_PUBLIC_URL`, log in as the administrator and:
+
+1. adapt `site/` — logo, favicon, licence, privacy statement ([Site content](site.md));
+2. edit the home page text: *Edit CMS metadata* → `dspace.cms.home-news`;
+3. create the communities and collections;
+4. check the scheduled tasks at `DSPACE_PUBLIC_URL/cronicle/` ([Cronicle](cronicle.md));
+5. tune PostgreSQL: `docker compose stop db && make db-autotune && docker compose up -d`
+   ([Database](database.md)).
+
+## Local test without a domain
+
+In `.env`:
+
+    DSPACE_PUBLIC_URL=http://localhost:8088
+    CADDY_SITE_ADDRESS=:80
+    HTTP_PORT=8088
+    HTTPS_PORT=8443
+
+## Files of an installation
+
+| Path | Content | In git |
+|---|---|---|
+| `.env` | settings and secrets (mode 600) | no |
+| `site/` | logo, texts, licence, CSS, config files | no |
+| `backups/` | `make backup` dumps | no |
+| Docker volumes `pgdata`, `assetstore`, `solr_data`, `cronicle_data`, `mcp_data`, `caddy_data` | data | — |
+
+`.env`, `site/`, the database and the assetstore are what a backup must contain
+(see [Operations](operations.md)).

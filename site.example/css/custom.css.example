@@ -1,0 +1,17 @@
+/* Appended to the theme stylesheet at frontend start (rename to custom.css).
+   DSpace and Bootstrap 5 read most colours from CSS variables, so simple
+   changes are made in :root. Variables: src/styles/_custom_variables.scss
+   and src/themes/dspace/styles/_theme_css_variable_overrides.scss upstream. */
+:root {
+  --ds-header-bg: #ffffff;
+  --ds-header-logo-height: 60px;
+  --ds-navbar-bg: #ffffff;
+  --ds-footer-bg: #1f4e79;
+  --bs-link-color-rgb: 31, 78, 121;
+  --bs-link-hover-color-rgb: 15, 39, 61;
+}
+
+/* Hide the photo credit under the home page banner when using your own banner. */
+.background-image-container .credits {
+  display: none;
+}

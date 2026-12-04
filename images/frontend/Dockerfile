@@ -15,6 +15,12 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 # Translation fixes (i18n/<lang>.overrides.json5) on top of upstream files.
 COPY i18n/ /tmp/i18n/
 RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
+# Runtime site content (site/ directory, see site/apply-site.js): templates of
+# the privacy statement / end user agreement take text from translation keys,
+# and the upstream defaults the runtime script needs are extracted.
+COPY site/ /tmp/site/
+RUN node /tmp/site/patch-templates.js /app \
+    && node /tmp/site/extract-defaults.js src/config/default-app-config.ts > /tmp/site/defaults.json
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod
@@ -29,6 +35,7 @@ LABEL org.opencontainers.image.title="dspace-iplweb frontend" \
 RUN npm install --global pm2@${PM2_VERSION}
 COPY --chown=node:node --from=build /app/dist /app/dist
 COPY --chown=node:node --from=build /app/config /app/config
+COPY --from=build /tmp/site/apply-site.js /tmp/site/defaults.json /app/site-tools/
 COPY entrypoint.sh /usr/local/bin/dspace-ui-entrypoint
 WORKDIR /app
 USER node

@@ -1,0 +1,82 @@
+"""Type inference and validation of setting values."""
+
+import re
+from urllib.parse import urlsplit
+
+_INT = re.compile(r"^-?\d+$")
+_NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
+_EMAIL = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
+_URL_KEY = re.compile(r"(^|[._])(url|uri)$", re.IGNORECASE)
+_EMAIL_KEY = re.compile(r"(email|e-mail|mail\.admin|mail\.from\.address|recipient)$", re.IGNORECASE)
+_INT_KEY = re.compile(r"(_PORT|_TTL|_MB|_AGE|_INSTANCES)$")
+
+
+def infer_type(key: str, default: str | None) -> str:
+    """Guess the type of a setting from its default value and its name."""
+    value = (default or "").strip()
+    if value.lower() in ("true", "false"):
+        return "boolean"
+    if value and "${" not in value:
+        if _INT.match(value):
+            return "integer"
+        if value.startswith(("http://", "https://")) and "," not in value:
+            return "url"
+        if _EMAIL.match(value):
+            return "email"
+    if not value:
+        if _URL_KEY.search(key):
+            return "url"
+        if _EMAIL_KEY.search(key):
+            return "email"
+        if _INT_KEY.search(key):
+            return "integer"
+    return "string"
+
+
+def validate(type_: str, value: str) -> str | None:
+    """Return an error message, or None if the value is acceptable.
+
+    An empty value is always accepted (it means "empty", e.g. no mail server).
+    Values with variable references (${...}) are not checked.
+    """
+    if value == "" or "${" in value:
+        return None
+    if type_ == "boolean":
+        if value.lower() not in ("true", "false"):
+            return "expected true or false"
+    elif type_ == "integer":
+        if not _INT.match(value.strip()):
+            return "expected an integer"
+    elif type_ == "number":
+        if not _NUMBER.match(value.strip()):
+            return "expected a number"
+    elif type_ == "url":
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            return "expected an http:// or https:// URL"
+    elif type_ == "email":
+        if not _EMAIL.match(value):
+            return "expected an e-mail address"
+    elif type_ == "array":
+        return "arrays cannot be set through environment variables"
+    return None
+
+
+def normalize(type_: str, value: str | None) -> str | None:
+    """Canonical form for comparing a value with the default."""
+    if value is None:
+        return None
+    value = value.strip()
+    if type_ == "boolean":
+        return value.lower()
+    # Multi-valued cfg keys: "a, b" == "a,b"
+    if "," in value:
+        return ",".join(part.strip() for part in value.split(","))
+    return value
+
+
+def differs(type_: str, value: str | None, default: str | None) -> bool:
+    """True if value is set and different from the default."""
+    if value is None:
+        return False
+    return normalize(type_, value) != normalize(type_, default)
