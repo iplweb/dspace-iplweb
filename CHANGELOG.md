@@ -8,6 +8,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Documentation site at <https://iplweb.github.io/dspace-iplweb/> (MkDocs
+  Material, published by `.github/workflows/docs.yml`), with a three-step
+  [quick start](docs/quick-start.md), a [feature tour](docs/features.md) with
+  screenshots, and `scripts/docs-screenshots.py`, which takes them in any of the
+  ready-made looks without publishing anything.
 - Upstream fixes applied to the DSpace 10.1 sources as patch files
   (`images/*/patches/`, the build fails if they stop applying):
   - UI retries REST requests that get HTTP 429 (Too Many Requests), with a

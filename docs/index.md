@@ -1,10 +1,34 @@
 # dspace-iplweb
 
-A versioned Docker stack for running [DSpace](https://dspace.org/) 10 in
-production: REST API, Angular UI with server-side rendering, Solr, PostgreSQL,
-a scheduler with a web panel (Cronicle), an MCP server for AI clients and Caddy
-as the HTTPS front, built from upstream release tags and released as a whole.
+**The simplest way to run a complete, ready-made DSpace 10**, and to run it
+comfortably for years.
 
+dspace-iplweb is standard [DSpace](https://dspace.org/) with two aims:
+
+1. **Stay compatible with DSpace.** It is built from the official release
+   tags, keeps the upstream database, REST API and OAI-PMH, and can be handed
+   back to a plain DSpace at any time. No fork, no lock-in.
+2. **Add simple, convenient features** that institutions running a repository
+   need every day: an appearance designer with ready-made looks, light and
+   dark mode, quick search, citation export, share and follow buttons, news,
+   and a configurator instead of hand-edited configuration files.
+
+It is a versioned Docker stack: REST API, Angular UI with server-side
+rendering, Solr, PostgreSQL, a scheduler with a web panel (Cronicle), an MCP
+server for AI clients and Caddy as the HTTPS front, released as a whole.
+
+![Home page in the University look](img/home-university.webp)
+
+**Start here:** [Quick start in three steps](quick-start.md) ·
+[Feature tour](features.md) · [Appearance designer](appearance.md)
+
+## Documentation
+
+- [Quick start](quick-start.md) — download, configure in the browser, start
+- [Feature tour](features.md) — what it adds to standard DSpace, with pictures
+- [Appearance designer](appearance.md) — the look of the site, in the browser
+- [News](news.md) — announcements on the home page and at `/news`
+- [Quick search](quick-search.md) — `/` or the magnifier, results as you type
 - [Installation](installation.md) — first start on a new server
 - [Configuration](configuration.md) — `.env`: DSpace and UI settings, languages,
   mail, public URL, running behind another reverse proxy
@@ -47,9 +71,8 @@ per-installation stays outside the images, in `.env` and `site/`.
 Not done yet:
 
 - the configurator for administrators of a running site, behind the DSpace login;
-- a theme editor on top of `site/css/` (colours, fonts) without rebuilding;
+- reading PDFs aloud with highlighting;
 - OIDC single sign-on for DSpace itself;
 - import of Solr usage statistics; imports from DSpace 6;
 - MCP: an admin view of grants;
-- CI: build and push the images from a git tag;
 - an Ansible role for the host (Docker, firewall, backups).

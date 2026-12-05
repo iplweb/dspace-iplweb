@@ -1,34 +1,70 @@
-# Documentation site: docker run --rm -it -p 8000:8000 -v "$PWD:/docs" squidfunk/mkdocs-material
+# Documentation site, published at https://iplweb.github.io/dspace-iplweb/
+# by .github/workflows/docs.yml. Locally:
+#   docker run --rm -it -p 8000:8000 -v "$PWD:/docs" squidfunk/mkdocs-material
 site_name: dspace-iplweb
+site_description: >-
+  The simplest way to run a complete, ready-made DSpace 10: compatible with
+  standard DSpace, with an appearance designer and convenient features.
+site_url: https://iplweb.github.io/dspace-iplweb/
+repo_url: https://github.com/iplweb/dspace-iplweb
+repo_name: iplweb/dspace-iplweb
+edit_uri: edit/main/docs/
 docs_dir: docs
+site_dir: site-build
+exclude_docs: |
+  img/demo-logo.svg
 theme:
   name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
   features:
     - navigation.sections
+    - navigation.top
+    - navigation.instant
     - search.suggest
     - content.code.copy
+    - content.action.edit
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
   - tables
   - toc:
       permalink: true
 nav:
   - Overview: index.md
-  - Installation: installation.md
-  - Configuration: configuration.md
-  - Site content: site.md
-  - News: news.md
-  - Share button: share.md
-  - Quick search: quick-search.md
-  - Follow and RSS: follow.md
-  - Citation export: citation.md
-  - Configurator: configurator.md
-  - Database: database.md
-  - Scheduled tasks: cronicle.md
-  - MCP server: mcp.md
-  - Handle server: handle-server.md
-  - Error reporting: error-reporting.md
-  - Operations: operations.md
-  - Taking over an existing DSpace: adopt.md
-  - Releasing: releasing.md
+  - Quick start: quick-start.md
+  - Feature tour: features.md
+  - For visitors and staff:
+      - Appearance designer: appearance.md
+      - News: news.md
+      - Quick search: quick-search.md
+      - Citation export: citation.md
+      - Share button: share.md
+      - Follow and RSS: follow.md
+  - Installation and configuration:
+      - Installation: installation.md
+      - Configuration: configuration.md
+      - Configurator: configurator.md
+      - Site content: site.md
+      - Taking over an existing DSpace: adopt.md
+  - Operations:
+      - Operations: operations.md
+      - Database: database.md
+      - Scheduled tasks: cronicle.md
+      - MCP server: mcp.md
+      - Handle server: handle-server.md
+      - Error reporting: error-reporting.md
+      - Releasing: releasing.md
   - Settings reference: reference/index.md
