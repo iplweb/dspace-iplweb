@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify
+.PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify
 
 help:
 	@echo "dspace-iplweb $(TAG)"
@@ -14,6 +14,7 @@ help:
 	@echo "  make config-reference  regenerate docs/reference/ from the release"
 	@echo "  make build          build all images ($(TAG))"
 	@echo "  make push           push images to the registry"
+	@echo "  make pull           pull the published images of this release (instead of make build)"
 	@echo "  make up / down      start / stop the stack"
 	@echo "  make ps / logs      status / follow logs"
 	@echo "  make dspace ARGS=…  run the DSpace CLI, e.g. ARGS='index-discovery -b'"
@@ -55,6 +56,11 @@ build: check-version
 push: check-version
 	$(COMPOSE) push solr backend frontend cron
 	$(COMPOSE) --profile tools push configurator
+
+# Published images (ghcr.io, linux/amd64 + linux/arm64, see docs/releasing.md),
+# the configurator included.
+pull: check-version
+	$(COMPOSE) --profile tools pull
 
 up:
 	$(COMPOSE) up -d
@@ -104,7 +110,9 @@ CONFIGURATOR_IMAGE = $(shell $(COMPOSE) --profile tools config --images configur
 CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/project"
 
 configurator-image:
-	@docker image inspect $(CONFIGURATOR_IMAGE) >/dev/null 2>&1 || $(COMPOSE) --profile tools build configurator
+	@docker image inspect $(CONFIGURATOR_IMAGE) >/dev/null 2>&1 \
+	 || docker pull $(CONFIGURATOR_IMAGE) \
+	 || $(COMPOSE) --profile tools build configurator
 
 # Web version: a container on 127.0.0.1 (random port, token in the URL), see
 # scripts/web-configure.sh. Both ask afterwards what to recreate or restart

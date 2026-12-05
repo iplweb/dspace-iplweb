@@ -23,4 +23,5 @@ nav:
   - MCP server: mcp.md
   - Operations: operations.md
   - Taking over an existing DSpace: adopt.md
+  - Releasing: releasing.md
   - Settings reference: reference/index.md

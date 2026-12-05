@@ -8,12 +8,19 @@ Requirements: a Linux host with Docker (with the Compose plugin) and `make`;
     cd dspace-iplweb
     git checkout <release tag>
     make init            # .env with generated secrets, site/ from site.example/
+    make pull            # the published images of this release (or: make build)
     $EDITOR .env         # DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, UI_LANGUAGES
     make web-configure   # optional: the same in the browser, with descriptions; logo, texts
                          # (make configure: in the terminal)
-    make build           # or pull the images from the registry: docker compose pull
     make up
     make create-admin    # asks for the password
+
+Each release publishes its images on `ghcr.io/iplweb` for `linux/amd64` and
+`linux/arm64` (`dspace-backend`, `dspace-frontend`, `dspace-solr`, `dspace-cron`,
+`dspace-configurator`, tagged `<version>-dspace<DSpace version>`, see
+[Releasing](releasing.md)); `make pull` fetches exactly the tags
+`docker-compose.yml` names. `make build` builds them locally instead (needed only
+for code changes in `images/`; the frontend build takes several GB of memory).
 
 The first backend start creates the database schema; it takes a few minutes
 (`docker compose ps` shows `backend` as `healthy` when done). Then open
