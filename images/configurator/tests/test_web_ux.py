@@ -6,18 +6,19 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from dspace_configurator import i18n
 from dspace_configurator.core.essentials import checklist
 from dspace_configurator.core.groups import GROUPS
 from dspace_configurator.core.site import SLOTS, SiteDir
 from dspace_configurator.core.stack import Compose
 from dspace_configurator.core.workspace import Workspace
-from dspace_configurator.web import i18n
 from dspace_configurator.web.app import CHECK_ANCHORS, ESSENTIALS, FILTERS, SITE_GROUPS, create_app
 
 from .conftest import REPO
 from .test_web import BASE, TOKEN, csrf
 
-TEMPLATES = Path(i18n.__file__).parent / "templates"
+WEB = Path(create_app.__code__.co_filename).parent
+TEMPLATES = WEB / "templates"
 
 
 @pytest.fixture
@@ -49,10 +50,10 @@ def test_polish_by_default_english_on_request(app):
 
 
 def test_accept_language(app):
-    with TestClient(app, base_url=BASE, headers={"accept-language": "de-DE,en;q=0.8"}) as c:
+    with TestClient(app, base_url=BASE, headers={"accept-language": "ko-KR,en;q=0.8"}) as c:
         assert "Essential settings" in c.get(f"/start?token={TOKEN}").text
-    with TestClient(app, base_url=BASE, headers={"accept-language": "fr"}) as c:
-        assert "Najważniejsze" in c.get(f"/start?token={TOKEN}").text
+    with TestClient(app, base_url=BASE, headers={"accept-language": "ko"}) as c:
+        assert "Najważniejsze" in c.get(f"/start?token={TOKEN}").text  # nothing matches: Polish
 
 
 def test_guard_messages_in_polish(app):
@@ -64,18 +65,9 @@ def test_guard_messages_in_polish(app):
 # --- i18n completeness ------------------------------------------------------------------
 
 
-def test_catalogs_have_the_same_keys():
-    assert set(i18n.MESSAGES["pl"]) == set(i18n.MESSAGES["en"])
-    assert set(i18n.SERVICES["pl"]) == set(i18n.SERVICES["en"])
-    for lang in i18n.LANGUAGES:
-        assert all(i18n.MESSAGES[lang].values()) or lang  # no empty strings except hint.array
-        empty = [k for k, v in i18n.MESSAGES[lang].items() if not v]
-        assert empty == ["hint.array"]
-
-
 def test_every_key_used_exists():
     used = set()
-    for path in list(TEMPLATES.glob("*.html")) + [Path(i18n.__file__).parent / "app.py"]:
+    for path in list(TEMPLATES.glob("*.html")) + [WEB / "app.py"]:
         used |= set(re.findall(r"""\bt\(\s*["']([a-z][a-z0-9_.-]+)["']""", path.read_text()))
         used |= set(re.findall(r'i18n\.text\(lang, "([a-z0-9_.]+)"', path.read_text()))
     # keys built in templates: prefix ~ value
@@ -91,9 +83,8 @@ def test_every_key_used_exists():
     used |= {f"site.no_file.{s.kind}" for s in SLOTS if s.param == "lang"}
     used |= {f"site.not_set.{s.id}" for s in SLOTS if not s.param and s.kind != "image"}
     used |= {"summary.action.written", "summary.action.removed"}
-    for lang in i18n.LANGUAGES:
-        missing = sorted(used - set(i18n.MESSAGES[lang]))
-        assert missing == [], (lang, missing)
+    missing = sorted(used - set(i18n.CATALOGS[i18n.FALLBACK]))
+    assert missing == []
 
 
 def test_checklist_items_have_anchors_and_texts(project, catalog):
@@ -103,9 +94,10 @@ def test_checklist_items_have_anchors_and_texts(project, catalog):
 
 
 def test_slots_and_services_translated():
-    assert {s.id for s in SLOTS} == set(i18n.SLOTS_PL)
+    en = i18n.CATALOGS[i18n.FALLBACK]
+    assert {f"slot.{s.id}.title" for s in SLOTS} | {f"slot.{s.id}.help" for s in SLOTS} <= set(en)
     compose = Compose.load([REPO / "docker-compose.yml"])
-    assert set(compose.default_services) <= set(i18n.SERVICES["pl"])
+    assert {f"service.{name}" for name in compose.default_services} <= set(en)
 
 
 def test_core_messages_translated():
@@ -132,7 +124,7 @@ def test_sidebar_lists_every_group(pl):
     page = pl.get("/start").text
     for g in GROUPS:
         assert f'href="/group/{g.id}"' in page
-        assert g.name["pl"] in page
+        assert i18n.text("pl", f"groups.{g.id}.name") in page
     assert pl.get("/group/nope").status_code == 404
 
 

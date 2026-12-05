@@ -22,9 +22,19 @@ code { overflow-wrap: anywhere; }
 .topsearch { flex: 1; display: flex; gap: 0.4rem; max-width: 34rem; margin-left: auto; }
 .topsearch input { flex: 1; border-color: transparent; }
 .topsearch button { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
-.langs { display: flex; gap: 0.25rem; }
-.langs a { color: #dbe6f2; text-decoration: none; padding: 0.15rem 0.45rem; border-radius: 6px; font-size: 0.85em; font-weight: 600; }
-.langs a.active { background: #fff; color: var(--accent); }
+.top { flex-wrap: wrap; }
+.langs { display: flex; align-items: center; gap: 0.3rem; }
+.langs label { display: flex; color: #dbe6f2; }
+.langs select { padding: 0.25rem 0.4rem; font-size: 0.9em; max-width: 11rem; }
+.langs button { padding: 0.25rem 0.55rem; font-size: 0.85em; background: var(--accent-2); color: #fff; border-color: #7fa6cc; }
+.mt-note { margin: 0; padding: 0.35rem 1.25rem; font-size: 0.85em; background: var(--warn-bg); color: #5c4300; border-bottom: 1px solid #f0dca8; }
+.mt-note a { color: inherit; }
+
+/* CJK: fonts with Chinese/Japanese glyphs first (no fallback to mismatched Han forms), no Latin-style hyphenation. */
+:lang(zh-Hans) { font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif; }
+:lang(ja) { font-family: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", sans-serif; }
+:lang(zh-Hans) body, :lang(ja) body { line-height: 1.65; line-break: strict; overflow-wrap: anywhere; }
+:lang(zh-Hans) .side-head, :lang(ja) .side-head { letter-spacing: 0; }
 
 /* layout */
 .layout { display: grid; grid-template-columns: 16.5rem 1fr; min-height: calc(100vh - 3rem); }

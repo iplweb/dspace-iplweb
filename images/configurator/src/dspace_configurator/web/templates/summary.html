@@ -38,13 +38,13 @@
   <p>{{ t("summary.next_intro") }}</p>
   <ul class="services">
     {% for svc in recreate %}
-    <li><strong>{{ service_info.get(svc, (svc, ""))[0] }}</strong> <code>{{ svc }}</code> – {{ t("summary.recreated") }}.
-      {% if service_info.get(svc) %}<span class="muted">{{ service_info[svc][1] }}</span>{% endif %}
+    <li><strong>{{ t.service_name(svc) }}</strong> <code>{{ svc }}</code> – {{ t("summary.recreated") }}.
+      {% if t.service_impact(svc) %}<span class="muted">{{ t.service_impact(svc) }}</span>{% endif %}
       {% if why.get(svc) %}<div class="small">{{ t("summary.because", items=why[svc]|join(", ")) }}</div>{% endif %}</li>
     {% endfor %}
     {% for svc in restart %}
-    <li><strong>{{ service_info.get(svc, (svc, ""))[0] }}</strong> <code>{{ svc }}</code> – {{ t("summary.restarted") }}.
-      {% if service_info.get(svc) %}<span class="muted">{{ service_info[svc][1] }}</span>{% endif %}
+    <li><strong>{{ t.service_name(svc) }}</strong> <code>{{ svc }}</code> – {{ t("summary.restarted") }}.
+      {% if t.service_impact(svc) %}<span class="muted">{{ t.service_impact(svc) }}</span>{% endif %}
       {% if why.get(svc) %}<div class="small">{{ t("summary.because", items=why[svc]|join(", ")) }}</div>{% endif %}</li>
     {% endfor %}
   </ul>

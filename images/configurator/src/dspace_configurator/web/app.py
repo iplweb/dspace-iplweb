@@ -11,7 +11,7 @@ applied to running containers: "Finish" writes .configure-apply /
 Pages: a start page with the essentials (and what is still missing), one page
 per topic group (core.groups) with its commonly changed settings first and the
 rest on demand, a global search, the page of one setting, and the summary.
-The UI is Polish by default, English on request (web.i18n).
+The UI is Polish by default; other languages on request or by Accept-Language (dspace_configurator.i18n).
 """
 
 import contextlib
@@ -38,6 +38,7 @@ from starlette.responses import HTMLResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from .. import i18n
 from ..core.catalog import Catalog
 from ..core.essentials import OK, TODO, checklist
 from ..core.groups import ADVANCED, GROUPS, GROUPS_BY_ID, Featured, Index, is_secret, source
@@ -45,7 +46,6 @@ from ..core.model import SCOPES, STACK, Setting
 from ..core.pgconf import LOCAL_FILE, PgLocal, parameters
 from ..core.site import CONTENT_TYPES, IMAGE, SLOTS, SLOTS_BY_ID, SiteDir, SiteError, Slot, site_root
 from ..core.workspace import APPLY_FILE, BACKUP_FILE, CHANGED, DEFAULT, RESTART_FILE, Workspace
-from . import i18n
 
 log = logging.getLogger("dspace_configurator.web")
 
@@ -223,19 +223,21 @@ def _secure(response: Response) -> Response:
     return response
 
 
+def _asked_language(request: Request) -> str | None:
+    """The language of ?lang= if there is a file for it (zh-hans, fr-CA work too)."""
+    wanted = request.query_params.get("lang")
+    return i18n.match(wanted) if wanted else None
+
+
 def pick_language(request: Request) -> str:
     """?lang= (remembered in a cookie), then the cookie, then Accept-Language; Polish by default."""
-    wanted = request.query_params.get("lang")
-    if wanted in i18n.LANGUAGES:
-        return wanted
+    asked = _asked_language(request)
+    if asked:
+        return asked
     cookie = request.cookies.get(LANG_COOKIE)
-    if cookie in i18n.LANGUAGES:
+    if cookie in i18n.CATALOGS:
         return cookie
-    for part in request.headers.get("accept-language", "").split(","):
-        code = part.split(";", 1)[0].strip().lower()[:2]
-        if code in i18n.LANGUAGES:
-            return code
-    return i18n.DEFAULT
+    return i18n.negotiate(request.headers.get("accept-language", "")) or i18n.DEFAULT
 
 
 # --- field views ----------------------------------------------------------------------
@@ -317,7 +319,7 @@ def field_view(
         value = current or ""  # not set: every language, nothing ticked
     choices: list[tuple[str, str]] = []
     if widget == "select" and f is not None:
-        choices = [(c.value, c.label[t.lang]) for c in f.choices]
+        choices = [(c, t.choice_label(f, c)) for c in f.choices]
         if value not in [c[0] for c in choices]:
             label = t("field.not_set") if value == "" else t("field.other_value", value=value)
             choices.insert(0, (value, label))
@@ -327,8 +329,8 @@ def field_view(
             choices.append((value, t("field.other_value", value=value)))
     return FieldView(
         s=s,
-        label=f.label[t.lang] if f else s.key,
-        help=f.help.get(t.lang, "") if f else "",
+        label=t.featured_label(f) if f else s.key,
+        help=t.featured_help(f) if f else "",
         name=name or f"v:{s.scope}:{s.key}",
         widget=widget,
         value=value.lower() if widget in ("toggle", "tristate") and value.lower() in ("true", "false") else value,
@@ -364,7 +366,7 @@ def rows(session: Session, t: i18n.Translator, settings: list[Setting]) -> list[
     for s in settings:
         f = index.featured_of.get((s.scope, s.key))
         result.append(
-            Row(s, f.label[t.lang] if f else "", ws.current(s), ws.status(s), is_secret(s), index.group(s).id)
+            Row(s, t.featured_label(f) if f else "", ws.current(s), ws.status(s), is_secret(s), index.group(s).id)
         )
     return result
 
@@ -388,7 +390,7 @@ def render(request: Request, template: str, status: int = 200, **context) -> HTM
         if ws.status(s) == CHANGED:
             changed_by_group[index.group(s).id] += 1
     todo = sum(1 for item in checklist(ws, session.site, session.ui_languages) if item.status == TODO)
-    lang_links = {code: _with_query(request, lang=code) for code in i18n.LANGUAGES}
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("lang", "token")]
     html = templates.get_template(template).render(
         request=request,
         session=session,
@@ -399,23 +401,17 @@ def render(request: Request, template: str, status: int = 200, **context) -> HTM
         catalog=session.catalog,
         t=t,
         lang=lang,
-        lang_links=lang_links,
+        languages=[(code, i18n.NAMES[code]) for code in i18n.LANGUAGES],
+        lang_keep=keep,
         groups=GROUPS,
         changed_by_group=changed_by_group,
         todo_count=todo,
-        services=i18n.service_names(lang),
         **context,
     )
     response = HTMLResponse(html, status)
-    if request.query_params.get("lang") in i18n.LANGUAGES:
+    if _asked_language(request):
         response.set_cookie(LANG_COOKIE, lang, samesite="strict", path="/", max_age=365 * 86400)
     return response
-
-
-def _with_query(request: Request, **changes) -> str:
-    params = dict(request.query_params)
-    params.update(changes)
-    return request.url.path + "?" + urlencode(params)
 
 
 async def read_form(request: Request, max_fields: int = 20) -> FormData:
@@ -536,7 +532,7 @@ def _save(session: Session, t: i18n.Translator, settings: list[Setting]) -> None
     for s in settings:
         f = session.index.featured_of.get((s.scope, s.key))
         if s.env in saved:
-            names.append(f.label[t.lang] if f else s.key)
+            names.append(t.featured_label(f) if f else s.key)
     services = ws.services_to_recreate(saved)
     session.flash("ok", t("flash.saved", names=", ".join(names), services=_services_text(t, services)))
 
@@ -1031,7 +1027,7 @@ async def summary(request: Request) -> Response:
     for env in sorted(ws.saved_changes):
         setting = session.index.by_env(env)
         f = session.index.featured_of.get((setting.scope, setting.key)) if setting else None
-        label = f.label[t.lang] if f else (setting.key if setting else env)
+        label = t.featured_label(f) if f else (setting.key if setting else env)
         before, after = session.initial.get(env), ws.env.get(env)
         if before == after:
             continue  # changed and changed back
@@ -1062,7 +1058,6 @@ async def summary(request: Request) -> Response:
         apply_file=APPLY_FILE,
         restart_file=RESTART_FILE,
         why={k: list(dict.fromkeys(v)) for k, v in why.items()},
-        service_info=i18n.service_info(t.lang),
         recreate=recreate,
         restart=restart,
     )

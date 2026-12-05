@@ -39,12 +39,21 @@ CSRF token, and requests whose `Host` is not `127.0.0.1`/`localhost` are
 refused (no DNS rebinding). The token is valid until the session ends, so you
 can open the address in a second browser too.
 
-The interface is in **Polish** by default and in English on request: the
-*PL / EN* switch in the top bar (remembered in a cookie), `?lang=en` in the
-address, or a browser that prefers English over Polish (`Accept-Language`).
-Names and help of the commonly changed settings and of the groups are in both
-languages; the full descriptions of the other settings are the English comments
-of DSpace's configuration files.
+The interface is in **Polish** by default and available in English, French,
+Spanish, German, Ukrainian, Czech, Simplified Chinese and Japanese. Choose the
+language in the drop-down in the top bar (it is a plain form, so it works
+without JavaScript; the choice is remembered in a cookie), or with `?lang=fr` in
+the address. Without a choice, the language your browser asks for
+(`Accept-Language`) is used if there is one for it: regional variants map to
+their language (`fr-CA` → French, `zh-CN` / `zh-SG` → Simplified Chinese,
+`ja-JP` → Japanese; `zh-TW` / `zh-HK` are not mapped to Simplified Chinese);
+if none matches, Polish. Names and help of the commonly changed settings and of
+the groups, validation messages and the `site/` file descriptions are
+translated; the full descriptions of the other settings are the English
+comments of DSpace's configuration files. Any string missing in a language is
+shown in English. The languages other than Polish and English are machine
+translations (terminology after DSpace's own UI translations); their pages say
+so and ask for corrections: see [Translations](#translations).
 
 Pages:
 
@@ -96,7 +105,7 @@ are masked with *Pokaż / Show*. A value equal to what the form showed (the
 current value, or the default when unset) is not written, so defaults stay out
 of `.env`; *Przywróć domyślne* next to a set value removes it. Changed fields
 are marked and the save bar warns about unsaved changes (and so does the
-browser when you leave the page). Errors are shown at the field, in Polish;
+browser when you leave the page). Errors are shown at the field, in the UI language;
 the valid fields of the same form are saved.
 
 The `site/` files: upload or replace the logo, favicons and banner (with a
@@ -184,13 +193,12 @@ setting" sections, anything else under `# --- Set by make configure ---`.
 `images/configurator` is a uv project: `uv run pytest`. The parsing, `.env`
 round-tripping, validation, service mapping and the `site/` rules live in
 `dspace_configurator.core` (no UI imports): `core.workspace.Workspace` (settings),
-`core.groups` (topic groups, their rules and the commonly changed settings with
-Polish/English names; a new release's keys fall into *Zaawansowane* until a rule
-covers them), `core.essentials` (the start page checklist),
+`core.groups` (topic groups, their rules and the commonly changed settings; a
+new release's keys fall into *Zaawansowane* until a rule covers them), `core.essentials` (the start page checklist),
 `core.site` (the known `site/` files, content checks, safe writes),
 `core.pgconf` (`postgresql.local.env`). The TUI (`tui.py`, Textual) and the web
-version (`web/`, Starlette + Jinja templates, no JavaScript build; UI strings in
-`web/i18n.py`, Polish and English, tests check both are complete) are thin
+version (`web/`, Starlette + Jinja templates, no JavaScript build; all texts in
+`dspace_configurator/i18n/<code>.json`, see below) are thin
 layers over it. `CONFIGURATOR_TEST_CATALOG=catalog.json uv run pytest` also
 checks the featured keys against a real release catalog (`docker run --rm
 --entrypoint cat <configurator image> /app/catalog.json > catalog.json`). Subcommands of the image: `tui` (default), `web`,
@@ -198,6 +206,43 @@ checks the featured keys against a real release catalog (`docker run --rm
 `scripts/web-configure.sh` starts the web container; `scripts/configure-apply.sh`
 asks and applies after both editors (`.configure-apply`: services to recreate,
 `.configure-restart`: services to restart).
+
+### Translations
+
+Every text of the web version (UI strings, group names and descriptions,
+labels, help and choices of the commonly changed settings, service names,
+`site/` file descriptions, validation messages) is in one JSON file per
+language: `images/configurator/src/dspace_configurator/i18n/<code>.json`.
+**Adding a language is adding one file** — contributions and corrections are
+welcome (a pull request on github.com/iplweb/dspace-iplweb):
+
+1. Copy `en.json` (the reference: it has every key) to `<code>.json`, where
+   `<code>` is a BCP 47 tag: `it`, `pt-BR`, `zh-Hant`. The drop-down lists the
+   files it finds; `Accept-Language` maps regional variants to it.
+2. Set the metadata at the top: `"_language"` — the language's own name, as
+   shown in the drop-down (`"Italiano"`); `"_english_name"`; and
+   `"_machine_translated"` — `true` for a machine translation (every page then
+   shows the `app.machine_translated` note asking for corrections), `false`
+   once a speaker has reviewed it.
+3. Translate the values; keep the keys, and keep every `{placeholder}` (`{n}`,
+   `{name}`, `{services}` …) — they are filled in by the program. Do not
+   translate DSpace keys, variable names, file names, `make` commands. Keys
+   ending in `.choice:<value>` are the labels of a select's options; `core.*`
+   are the validation messages of the core (it works in English, the patterns
+   are `CORE_MESSAGES` in `i18n/__init__.py`). For DSpace terms (item,
+   collection, community, bitstream, submission, workflow) use the words of
+   DSpace's own UI translation for the language
+   (`src/assets/i18n/<lang>.json5` in dspace-angular).
+4. `uv run pytest tests/test_i18n.py` (in `images/configurator`) checks the file:
+   same keys as `en.json` (none missing, none extra), placeholders preserved,
+   no empty strings. A key missing at run time falls back to English, never to
+   a blank or the key's name.
+5. Rebuild the image (`docker compose --profile tools build configurator`).
+
+A new UI string or featured setting must be added to every file (the tests
+list what is missing where); a machine translation is fine for the languages
+nobody on the team speaks. Should a key still be missing at run time, the
+English text is shown.
 
 **Roadmap:** a web version for administrators of a running site, behind the
 DSpace login like the Cronicle panel, reusing the same core.

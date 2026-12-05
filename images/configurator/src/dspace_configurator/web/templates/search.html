@@ -14,11 +14,11 @@
 {% else %}
   <p class="muted">{{ t("search.summary", n=total, groups=results|length) }}</p>
   <nav class="result-groups" aria-label="{{ t('search.groups') }}">
-    {% for group, items, count in results %}<a href="#r-{{ group.id }}">{{ group.name[lang] }} <span class="badge">{{ count }}</span></a>{% endfor %}
+    {% for group, items, count in results %}<a href="#r-{{ group.id }}">{{ t.group_name(group) }} <span class="badge">{{ count }}</span></a>{% endfor %}
   </nav>
   {% for group, items, count in results %}
   <section class="card" id="r-{{ group.id }}" aria-labelledby="rh-{{ group.id }}">
-    <h2 id="rh-{{ group.id }}" class="card-title"><a href="/group/{{ group.id }}">{{ group.name[lang] }}</a> <span class="muted small">{{ t("search.in_group", n=count) }}</span></h2>
+    <h2 id="rh-{{ group.id }}" class="card-title"><a href="/group/{{ group.id }}">{{ t.group_name(group) }}</a> <span class="muted small">{{ t("search.in_group", n=count) }}</span></h2>
     {% include "rows.html" %}
     {% if count > items|length %}<p><a href="/group/{{ group.id }}?{{ {'all': '1', 'q': q}|urlencode }}#all">{{ t("search.more_in_group", n=count) }}</a></p>{% endif %}
   </section>
