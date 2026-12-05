@@ -13,6 +13,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 - [Database](database.md) — PostgreSQL resources and tuning (`make db-autotune`)
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`
 - [MCP server](mcp.md) — AI clients acting as a DSpace user
+- [Handle server](handle-server.md) — hdl.handle.net resolution for a registered prefix (optional)
 - [Operations](operations.md) — backup, import, upgrades, logs
 - [Taking over an existing DSpace 7/8/9](adopt.md) — `make adopt` on a server with a classic installation
 - Reference: [settings reference](reference/index.md) (all DSpace and UI settings,
@@ -30,6 +31,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 | `cron` | `dspace-cron` | Cronicle + DSpace CLI for scheduled tasks |
 | `cron-auth` | `dspace-cron` | DSpace login for the Cronicle panel |
 | `mcp` | `dspace-mcp` | MCP server with OAuth on behalf of DSpace users |
+| `handle` | `dspace-backend` | CNRI handle server, optional (`HANDLE_SERVER_ENABLED=1`) |
 | `configurator` | `dspace-configurator` | `make web-configure` / `make configure` only (profile `tools`) |
 
 All images of a release carry the same tag, `<stack version>-dspace<DSpace
@@ -44,7 +46,7 @@ Not done yet:
 - the configurator for administrators of a running site, behind the DSpace login;
 - a theme editor on top of `site/css/` (colours, fonts) without rebuilding;
 - OIDC single sign-on for DSpace itself;
-- import of Solr usage statistics and the handle server; imports from DSpace 6;
+- import of Solr usage statistics; imports from DSpace 6;
 - MCP: an admin view of grants;
 - CI: build and push the images from a git tag;
 - an Ansible role for the host (Docker, firewall, backups).

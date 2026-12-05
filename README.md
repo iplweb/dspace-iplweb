@@ -89,6 +89,9 @@ renders it as a site):
 - [Scheduled tasks](docs/cronicle.md) — Cronicle at `<site>/cronicle/` for DSpace
   administrators
 - [MCP server](docs/mcp.md) — AI clients acting as the logged-in DSpace user
+- [Handle server](docs/handle-server.md) — optional CNRI handle server for a prefix
+  registered at handle.net (`HANDLE_SERVER_ENABLED=1`): keys, registration,
+  firewall, testing, taking over an old one
 - [Operations](docs/operations.md) — backup, import of an existing DSpace,
   upgrades, logs
 - [Releasing](docs/releasing.md) — tagging a version, CI, published images
