@@ -34,9 +34,7 @@ from playwright.sync_api import sync_playwright
 MODES = ("light", "dark")
 COOKIE = "dsColorScheme"
 # Headless Chrome's own user agent gets DSpace's bot cache (stale pages).
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 # Runs in the page: list text elements with their colour, the colour painted
 # behind them and the contrast ratio.
@@ -133,18 +131,33 @@ def first_item(site: str) -> str | None:
     except (urllib.error.URLError, json.JSONDecodeError) as exc:
         print(f"no item for the statistics page: {exc}", file=sys.stderr)
         return None
-    objects = data.get("_embedded", {}).get("searchResult", {}).get("_embedded", {}).get("objects", [])
+    objects = (
+        data.get("_embedded", {})
+        .get("searchResult", {})
+        .get("_embedded", {})
+        .get("objects", [])
+    )
     if not objects:
         return None
     return objects[0]["_embedded"]["indexableObject"]["uuid"]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("site", help="frontend base URL, e.g. http://localhost:8088")
-    parser.add_argument("paths", nargs="*", help="pages to check (default: home and statistics)")
-    parser.add_argument("--modes", default=",".join(MODES), help="comma separated: light,dark")
-    parser.add_argument("--screenshots", metavar="DIR", help="save a full-page screenshot of each page here")
+    parser.add_argument(
+        "paths", nargs="*", help="pages to check (default: home and statistics)"
+    )
+    parser.add_argument(
+        "--modes", default=",".join(MODES), help="comma separated: light,dark"
+    )
+    parser.add_argument(
+        "--screenshots",
+        metavar="DIR",
+        help="save a full-page screenshot of each page here",
+    )
     parser.add_argument("--show", type=int, default=8, help="failures to list per page")
     args = parser.parse_args()
 
@@ -164,8 +177,12 @@ def main() -> int:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         for mode in modes:
-            context = browser.new_context(viewport={"width": 1280, "height": 900}, user_agent=USER_AGENT)
-            context.add_cookies([{"name": COOKIE, "value": mode, "domain": host, "path": "/"}])
+            context = browser.new_context(
+                viewport={"width": 1280, "height": 900}, user_agent=USER_AGENT
+            )
+            context.add_cookies(
+                [{"name": COOKIE, "value": mode, "domain": host, "path": "/"}]
+            )
             page = context.new_page()
             for path in paths:
                 try:
@@ -176,21 +193,38 @@ def main() -> int:
                     continue
                 page.wait_for_timeout(1000)
                 result = page.evaluate(PROBE)
-                bad = [r for r in result["rows"] if r["ratio"] < r["min"] and not r["image"]]
+                bad = [
+                    r
+                    for r in result["rows"]
+                    if r["ratio"] < r["min"] and not r["image"]
+                ]
                 over_images = sum(1 for r in result["rows"] if r["image"])
                 shown = result["mode"]
                 label = f"{path} [cookie {mode}, shown {shown}]"
                 if args.screenshots:
-                    name = (path.strip("/").replace("/", "_") or "root") + f"-{mode}.png"
-                    page.screenshot(path=f"{args.screenshots.rstrip('/')}/{name}", full_page=True)
+                    name = (
+                        path.strip("/").replace("/", "_") or "root"
+                    ) + f"-{mode}.png"
+                    page.screenshot(
+                        path=f"{args.screenshots.rstrip('/')}/{name}", full_page=True
+                    )
                 if not bad:
-                    worst = min((r["ratio"] for r in result["rows"] if not r["image"]), default=0)
-                    print(f"ok   {label}: {len(result['rows'])} texts ({over_images} over pictures, not measured), lowest {worst}")
+                    worst = min(
+                        (r["ratio"] for r in result["rows"] if not r["image"]),
+                        default=0,
+                    )
+                    print(
+                        f"ok   {label}: {len(result['rows'])} texts ({over_images} over pictures, not measured), lowest {worst}"
+                    )
                     continue
                 failed += 1
-                print(f"FAIL {label}: {len(bad)} of {len(result['rows'])} texts below the minimum")
+                print(
+                    f"FAIL {label}: {len(bad)} of {len(result['rows'])} texts below the minimum"
+                )
                 for r in sorted(bad, key=lambda r: r["ratio"])[: args.show]:
-                    print(f"     {r['ratio']:>5} {r['tag']:<32} {r['color']} on {r['background']}  {r['text']!r}")
+                    print(
+                        f"     {r['ratio']:>5} {r['tag']:<32} {r['color']} on {r['background']}  {r['text']!r}"
+                    )
             context.close()
         browser.close()
     return 1 if failed else 0
