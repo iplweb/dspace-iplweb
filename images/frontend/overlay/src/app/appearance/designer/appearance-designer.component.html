@@ -1,0 +1,403 @@
+<div class="ap-designer" data-bs-theme="light">
+  <header class="ap-topbar">
+    <a class="ap-back btn btn-sm btn-link" routerLink="/home">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ 'appearance.back' | translate }}
+    </a>
+    <h1 class="ap-title">
+      <i class="fas fa-palette" aria-hidden="true"></i> {{ 'appearance.title' | translate }}
+      <span class="ap-theme-name">{{ draft.name }}</span>
+      @if (dirty) {
+        <span class="badge ap-badge-draft">{{ 'appearance.draft' | translate }}</span>
+      } @else {
+        <span class="badge ap-badge-live">{{ 'appearance.published' | translate }}</span>
+      }
+    </h1>
+    <div class="ap-devices btn-group" role="group" [attr.aria-label]="'appearance.device' | translate">
+      @for (d of devices; track d) {
+        <button type="button" class="btn btn-sm" [class.active]="device === d" (click)="device = d"
+          [title]="'appearance.device.' + d | translate">
+          <i class="fas" [class.fa-desktop]="d === 'desktop'" [class.fa-tablet-screen-button]="d === 'tablet'"
+            [class.fa-mobile-screen-button]="d === 'mobile'" aria-hidden="true"></i>
+          <span class="visually-hidden">{{ 'appearance.device.' + d | translate }}</span>
+        </button>
+      }
+    </div>
+    <div class="ap-actions">
+      <button type="button" class="btn btn-sm btn-light" (click)="undo()" [disabled]="!canUndo" [title]="'appearance.undo' | translate">
+        <i class="fas fa-rotate-left" aria-hidden="true"></i><span class="visually-hidden">{{ 'appearance.undo' | translate }}</span>
+      </button>
+      <button type="button" class="btn btn-sm btn-light" (click)="redo()" [disabled]="!canRedo" [title]="'appearance.redo' | translate">
+        <i class="fas fa-rotate-right" aria-hidden="true"></i><span class="visually-hidden">{{ 'appearance.redo' | translate }}</span>
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-light" (click)="discard()" [disabled]="!dirty || busy">
+        {{ 'appearance.discard' | translate }}
+      </button>
+      <button type="button" class="btn btn-sm ap-btn-publish" (click)="publishOpen = !publishOpen" [disabled]="busy || loading">
+        <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> {{ 'appearance.publish' | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (publishOpen) {
+    <div class="ap-publish-bar">
+      <span>{{ 'appearance.publish.question' | translate }}</span>
+      <input type="text" class="form-control form-control-sm" maxlength="200" [(ngModel)]="publishNote"
+        [placeholder]="'appearance.publish.note' | translate" [attr.aria-label]="'appearance.publish.note' | translate">
+      <button type="button" class="btn btn-sm btn-success" (click)="publish()" [disabled]="busy">
+        {{ 'appearance.publish.confirm' | translate }}
+      </button>
+      <button type="button" class="btn btn-sm btn-link" (click)="publishOpen = false">{{ 'appearance.cancel' | translate }}</button>
+    </div>
+  }
+
+  <div class="ap-body">
+    <nav class="ap-rail" [attr.aria-label]="'appearance.steps' | translate">
+      @for (s of steps; track s.id; let i = $index) {
+        <button type="button" class="ap-rail-item" [class.active]="step === s" (click)="openStep(s)"
+          [attr.aria-current]="step === s ? 'step' : null">
+          <i class="fas {{ s.icon }}" aria-hidden="true"></i>
+          <span>{{ 'appearance.step.' + s.id | translate }}</span>
+        </button>
+      }
+    </nav>
+
+    <section class="ap-panel" [attr.aria-busy]="loading">
+      <div class="ap-panel-head">
+        <span class="ap-step-no">{{ steps.indexOf(step) + 1 }}/{{ steps.length }}</span>
+        <h2>{{ 'appearance.step.' + step.id | translate }}</h2>
+        <p class="ap-help">{{ 'appearance.step.' + step.id + '.help' | translate }}</p>
+      </div>
+
+      <div class="ap-panel-body">
+        @if (restoredDraft) {
+          <div class="alert alert-info py-2 small">
+            {{ 'appearance.draft.restored' | translate }}
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="discard()">{{ 'appearance.discard' | translate }}</button>
+          </div>
+        }
+
+        @switch (step.id) {
+          @case ('style') {
+            <div class="ap-presets">
+              @for (p of presets; track p.id) {
+                <button type="button" class="ap-preset" [class.active]="draft.preset === p.id" (click)="applyPreset(p)">
+                  <span class="ap-mock" [style.background]="p.theme.colors.background" [style.borderColor]="p.theme.colors.border">
+                    <span class="ap-mock-header" [style.background]="p.theme.colors.headerBg"
+                      [style.borderBottomColor]="p.theme.colors.accent"
+                      [class.ap-mock-header--side]="p.theme.header.variant === 'side'"
+                      [class.ap-mock-header--bottom]="p.theme.header.variant === 'bottom'">
+                      <span class="ap-mock-logo" [style.background]="p.theme.colors.headerText"></span>
+                    </span>
+                    <span class="ap-mock-banner" [style.background]="p.theme.colors.bannerOverlay"></span>
+                    <span class="ap-mock-tiles">
+                      <span [style.background]="p.theme.colors.primary"></span>
+                      <span [style.background]="p.theme.colors.surface"></span>
+                      <span [style.background]="p.theme.colors.accent"></span>
+                    </span>
+                  </span>
+                  <span class="ap-preset-name" [style.fontFamily]="fontFamily(p.theme.typography.headings)">{{ presetName(p) }}</span>
+                  <span class="ap-preset-desc">{{ 'appearance.preset.' + p.id + '.description' | translate }}</span>
+                </button>
+              }
+            </div>
+            <label class="form-label mt-3" for="ap-name">{{ 'appearance.name' | translate }}</label>
+            <input id="ap-name" type="text" class="form-control form-control-sm" maxlength="120"
+              [ngModel]="draft.name" (ngModelChange)="set('name', $event)">
+          }
+
+          @case ('colors') {
+            <div class="ap-row">
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary" [class.active]="draft.mode === 'light'" (click)="setMode('light')">
+                  <i class="fas fa-sun" aria-hidden="true"></i> {{ 'appearance.mode.light' | translate }}
+                </button>
+                <button type="button" class="btn btn-outline-secondary" [class.active]="draft.mode === 'dark'" (click)="setMode('dark')">
+                  <i class="fas fa-moon" aria-hidden="true"></i> {{ 'appearance.mode.dark' | translate }}
+                </button>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="derive()">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> {{ 'appearance.colors.derive' | translate }}
+              </button>
+            </div>
+            @if (warnings.length) {
+              <ul class="ap-warnings">
+                @for (w of warnings; track w) {
+                  <li><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ w }}</li>
+                }
+              </ul>
+            }
+            <div class="ap-colors">
+              @for (key of colorKeys; track key) {
+                <div class="ap-color">
+                  <input type="color" class="form-control form-control-color" [id]="'ap-c-' + key"
+                    [ngModel]="hex(key)" (ngModelChange)="setColor(key, $event)">
+                  <label [for]="'ap-c-' + key">
+                    <span class="ap-color-name">{{ 'appearance.color.' + key | translate }}</span>
+                    <span class="ap-color-desc">{{ 'appearance.color.' + key + '.desc' | translate }}</span>
+                  </label>
+                  <input type="text" class="form-control form-control-sm font-monospace" [class.is-invalid]="!isColorValid(key)"
+                    [ngModel]="colorText[key]" (ngModelChange)="typeColor(key, $event)" [attr.aria-label]="'appearance.color.' + key | translate">
+                  @if (key === 'bannerOverlay') {
+                    <input type="range" class="form-range ap-alpha" min="0" max="100" [ngModel]="alpha(key)"
+                      (ngModelChange)="setAlpha(key, $event)" [attr.aria-label]="'appearance.color.opacity' | translate">
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @case ('fonts') {
+            @for (which of ['body', 'headings']; track which) {
+              <label class="form-label" [for]="'ap-font-' + which">{{ 'appearance.fonts.' + which | translate }}</label>
+              <select class="form-select form-select-sm" [id]="'ap-font-' + which"
+                [ngModel]="get('typography.' + which)" (ngModelChange)="set('typography.' + which, $event)">
+                @for (cat of ['sans', 'serif', 'slab', 'display', 'mono']; track cat) {
+                  <optgroup [label]="'appearance.fonts.category.' + cat | translate">
+                    @for (f of fontsIn(cat); track f.id) {
+                      <option [value]="f.id">{{ f.label }}</option>
+                    }
+                  </optgroup>
+                }
+              </select>
+              <p class="ap-font-sample" [style.fontFamily]="fontFamily($any(get('typography.' + which)))"
+                [style.fontWeight]="which === 'headings' ? draft.typography.headingWeight : 400"
+                [class.ap-font-sample--heading]="which === 'headings'">
+                {{ 'appearance.fonts.sample' | translate }}
+              </p>
+            }
+            <ng-container *ngTemplateOutlet="range; context: { path: 'typography.baseSize', min: 13, max: 21, step: 1, unit: 'px' }"></ng-container>
+            <ng-container *ngTemplateOutlet="range; context: { path: 'typography.headingWeight', min: 300, max: 900, step: 100, unit: '' }"></ng-container>
+            <ng-container *ngTemplateOutlet="range; context: { path: 'typography.headingSpacing', min: -0.05, max: 0.2, step: 0.01, unit: 'em' }"></ng-container>
+            <ng-container *ngTemplateOutlet="range; context: { path: 'typography.lineHeight', min: 1.2, max: 2, step: 0.05, unit: '' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'headingCase', path: 'typography.headingCase' }"></ng-container>
+          }
+
+          @case ('shape') {
+            <ng-container *ngTemplateOutlet="range; context: { path: 'shape.radius', min: 0, max: 32, step: 1, unit: 'px' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'buttons', path: 'shape.buttons' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'shadow', path: 'shape.shadow' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'density', path: 'shape.density' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'width', path: 'layout.width' }"></ng-container>
+          }
+
+          @case ('header') {
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'header', path: 'header.variant', large: true }"></ng-container>
+            <ng-container *ngTemplateOutlet="range; context: { path: 'header.logoHeight', min: 20, max: 120, step: 2, unit: 'px' }"></ng-container>
+            <ng-container *ngTemplateOutlet="toggle; context: { path: 'header.sticky', disabled: draft.header.variant === 'side' || draft.header.variant === 'bottom' }"></ng-container>
+            <ng-container *ngTemplateOutlet="toggle; context: { path: 'header.megaMenu', disabled: draft.header.variant === 'side' || draft.header.variant === 'bottom' }"></ng-container>
+            <ng-container *ngTemplateOutlet="toggle; context: { path: 'header.accentBar' }"></ng-container>
+          }
+
+          @case ('home') {
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'banner', path: 'home.banner', large: true }"></ng-container>
+            <h3 class="ap-subhead">{{ 'appearance.home.sections' | translate }}</h3>
+            <ol class="ap-sections">
+              @for (s of sections; track s.id; let i = $index; let first = $first; let last = $last) {
+                <li [class.ap-hidden-section]="!s.visible">
+                  <input type="checkbox" class="form-check-input" [id]="'ap-sec-' + s.id" [checked]="s.visible" (change)="toggleSection(i)">
+                  <label [for]="'ap-sec-' + s.id">{{ 'appearance.home.section.' + s.id | translate }}</label>
+                  <button type="button" class="btn btn-sm btn-light" [disabled]="first" (click)="moveSection(i, -1)"
+                    [title]="'appearance.up' | translate"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+                  <button type="button" class="btn btn-sm btn-light" [disabled]="last" (click)="moveSection(i, 1)"
+                    [title]="'appearance.down' | translate"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
+                </li>
+              }
+            </ol>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'recent', path: 'home.recent' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'communities', path: 'home.communities' }"></ng-container>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'search', path: 'home.search' }"></ng-container>
+          }
+
+          @case ('results') {
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'results', path: 'results.layout', large: true }"></ng-container>
+            @if (draft.results.layout === 'cards' || draft.results.layout === 'gallery') {
+              <ng-container *ngTemplateOutlet="range; context: { path: 'results.columns', min: 2, max: 5, step: 1, unit: '' }"></ng-container>
+            }
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'filters', path: 'results.filters', large: true }"></ng-container>
+            <ng-container *ngTemplateOutlet="toggle; context: { path: 'results.thumbnails', disabled: draft.results.layout === 'gallery' }"></ng-container>
+          }
+
+          @case ('item') {
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'item', path: 'item.layout', large: true }"></ng-container>
+            @if (!itemUrl) {
+              <p class="small text-muted">{{ 'appearance.item.no-item' | translate }}</p>
+            }
+          }
+
+          @case ('footer') {
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'footer', path: 'footer.variant', large: true }"></ng-container>
+            <p class="small text-muted mt-2">{{ 'appearance.footer.texts' | translate }}
+              <a routerLink="/admin/edit-cms-metadata">{{ 'menu.section.edit-cms-metadata' | translate }}</a>
+            </p>
+          }
+
+          @case ('css') {
+            <ds-appearance-css-editor [value]="draft.customCss" (valueChange)="set('customCss', $event)"
+              [label]="'appearance.step.css' | translate"></ds-appearance-css-editor>
+            @if (cssErrors.length) {
+              <ul class="ap-warnings">
+                @for (e of cssErrors; track e) {
+                  <li><i class="fas fa-ban" aria-hidden="true"></i> {{ e }}</li>
+                }
+              </ul>
+            }
+            <ng-container *ngTemplateOutlet="toggle; context: { path: 'customCssExternal' }"></ng-container>
+            <details class="ap-hints">
+              <summary>{{ 'appearance.css.hints' | translate }}</summary>
+              <pre>/* {{ 'appearance.css.hint.vars' | translate }} */
+html:root {{ '{' }} --ap-primary; --ap-accent; --ap-link; --ap-surface; --ds-header-bg; {{ '}' }}
+
+/* {{ 'appearance.css.hint.variant' | translate }} */
+html[data-ap-header="side"] #main-site-header {{ '{' }} … {{ '}' }}
+html[data-ap-results="gallery"] ds-search-results {{ '{' }} … {{ '}' }}</pre>
+            </details>
+          }
+
+          @case ('imitate') {
+            <form class="ap-row" (ngSubmit)="runImitate()">
+              <input type="text" class="form-control form-control-sm" name="url" [(ngModel)]="imitateUrl"
+                placeholder="https://www.example.org" [attr.aria-label]="'appearance.imitate.url' | translate" inputmode="url">
+              <button type="submit" class="btn btn-sm btn-primary text-nowrap" [disabled]="busy || !imitateUrl.trim()">
+                @if (busy) {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                }
+                {{ 'appearance.imitate.run' | translate }}
+              </button>
+            </form>
+            <p class="small text-muted">{{ 'appearance.imitate.privacy' | translate }}</p>
+            @if (imitate) {
+              @if (!imitate.ok) {
+                <div class="alert alert-warning py-2 small">{{ imitate.error }}</div>
+              } @else {
+                <div class="ap-imitate-result">
+                  <p class="small mb-1"><strong>{{ imitate.found?.title || imitate.url }}</strong></p>
+                  <div class="ap-swatches">
+                    @for (c of imitate.found?.colors; track c.color) {
+                      <span class="ap-swatch" [style.background]="c.color" [title]="c.color + ' ×' + c.count"></span>
+                    }
+                  </div>
+                  @if (imitate.found?.fonts?.length) {
+                    <p class="small mb-1">{{ 'appearance.imitate.fonts' | translate }}: {{ imitate.found.fonts.join(', ') }}</p>
+                  }
+                  @for (n of imitate.notes; track n) {
+                    <p class="small text-muted mb-1">{{ n }}</p>
+                  }
+                  <div class="ap-row mt-2">
+                    <button type="button" class="btn btn-sm btn-primary" (click)="applyImitation('all')">{{ 'appearance.imitate.apply.all' | translate }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="applyImitation('colors')">{{ 'appearance.imitate.apply.colors' | translate }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="applyImitation('fonts')">{{ 'appearance.imitate.apply.fonts' | translate }}</button>
+                  </div>
+                </div>
+              }
+            }
+          }
+
+          @case ('history') {
+            <div class="ap-row">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="exportTheme()">
+                <i class="fas fa-download" aria-hidden="true"></i> {{ 'appearance.history.export' | translate }}
+              </button>
+              <label class="btn btn-sm btn-outline-primary mb-0">
+                <i class="fas fa-upload" aria-hidden="true"></i> {{ 'appearance.history.import' | translate }}
+                <input #importInput type="file" accept="application/json,.json" class="d-none" (change)="importTheme(importInput)">
+              </label>
+            </div>
+            @if (importErrors.length) {
+              <ul class="ap-warnings">
+                @for (e of importErrors; track e) {
+                  <li>{{ e }}</li>
+                }
+              </ul>
+            }
+            <h3 class="ap-subhead">{{ 'appearance.history.title' | translate }}</h3>
+            @if (historyError) {
+              <p class="small text-danger">{{ 'appearance.history.error' | translate }} {{ historyError }}</p>
+            }
+            @if (!history.length && !historyError) {
+              <p class="small text-muted">{{ 'appearance.history.empty' | translate }}</p>
+            }
+            <ul class="ap-history">
+              @for (h of history; track h.json; let i = $index) {
+                <li>
+                  <div>
+                    <strong>{{ h.name || '—' }}</strong>
+                    <span class="small text-muted d-block">{{ when(h.savedAt) }} {{ h.savedBy || '' }}</span>
+                    @if (h.note) {
+                      <span class="small d-block">{{ h.note }}</span>
+                    }
+                  </div>
+                  <button type="button" class="btn btn-sm btn-light" (click)="restore(h)">{{ 'appearance.history.restore' | translate }}</button>
+                </li>
+              }
+            </ul>
+            <hr>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeTheme()" [disabled]="busy || !publishedJson">
+              {{ 'appearance.history.remove' | translate }}
+            </button>
+            <p class="small text-muted mt-2">{{ 'appearance.history.safe' | translate }}</p>
+          }
+        }
+      </div>
+
+      <div class="ap-panel-foot">
+        <button type="button" class="btn btn-sm btn-light" (click)="nextStep(-1)" [disabled]="steps.indexOf(step) === 0">
+          <i class="fas fa-chevron-left" aria-hidden="true"></i> {{ 'appearance.prev' | translate }}
+        </button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="nextStep(1)" [disabled]="steps.indexOf(step) === steps.length - 1">
+          {{ 'appearance.next' | translate }} <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    </section>
+
+    <section class="ap-stage">
+      <div class="ap-urlbar">
+        <span class="ap-url"><i class="fas fa-globe" aria-hidden="true"></i> {{ frameUrl }}</span>
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn btn-light" (click)="navigate('home')">{{ 'appearance.goto.home' | translate }}</button>
+          <button type="button" class="btn btn-light" (click)="navigate('search')">{{ 'appearance.goto.search' | translate }}</button>
+          <button type="button" class="btn btn-light" (click)="navigate('browse')">{{ 'appearance.goto.browse' | translate }}</button>
+          <button type="button" class="btn btn-light" (click)="navigate('item')" [disabled]="!itemUrl">{{ 'appearance.goto.item' | translate }}</button>
+        </div>
+      </div>
+      <div class="ap-frame-wrap" [class.ap-frame-wrap--device]="device !== 'desktop'">
+        <iframe #frame class="ap-frame" [src]="frameSrc" [style.width]="deviceWidth" (load)="frameLoaded()"
+          [title]="'appearance.preview' | translate"></iframe>
+      </div>
+    </section>
+  </div>
+</div>
+
+<ng-template #choice let-group="group" let-path="path" let-large="large">
+  <fieldset class="ap-field">
+    <legend>{{ 'appearance.' + group | translate }}</legend>
+    <div class="ap-choices" [class.ap-choices--large]="large">
+      @for (opt of $any(options)[group]; track opt.value) {
+        <button type="button" class="ap-choice" [class.active]="get(path) === opt.value" (click)="set(path, opt.value)"
+          [attr.aria-pressed]="get(path) === opt.value">
+          <i class="fas {{ opt.icon }}" aria-hidden="true"></i>
+          <span class="ap-choice-title">{{ 'appearance.' + group + '.' + opt.value | translate }}</span>
+          @if (large) {
+            <span class="ap-choice-desc">{{ 'appearance.' + group + '.' + opt.value + '.desc' | translate }}</span>
+          }
+        </button>
+      }
+    </div>
+  </fieldset>
+</ng-template>
+
+<ng-template #range let-path="path" let-min="min" let-max="max" let-step="step" let-unit="unit">
+  <div class="ap-field ap-range">
+    <label [for]="'ap-r-' + path">{{ 'appearance.field.' + path | translate }}</label>
+    <input type="range" class="form-range" [id]="'ap-r-' + path" [min]="min" [max]="max" [step]="step"
+      [ngModel]="get(path)" (ngModelChange)="setNumber(path, $event)">
+    <output>{{ get(path) }}{{ unit }}</output>
+  </div>
+</ng-template>
+
+<ng-template #toggle let-path="path" let-disabled="disabled">
+  <div class="form-check form-switch ap-field">
+    <input class="form-check-input" type="checkbox" role="switch" [id]="'ap-t-' + path" [disabled]="disabled"
+      [ngModel]="get(path)" (ngModelChange)="set(path, $event)">
+    <label class="form-check-label" [for]="'ap-t-' + path">{{ 'appearance.field.' + path | translate }}</label>
+  </div>
+</ng-template>

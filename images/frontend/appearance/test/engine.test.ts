@@ -214,3 +214,17 @@ describe('fonts', () => {
     }
   });
 });
+
+describe('derived palettes', () => {
+  it('derives readable light and dark palettes from one colour', async () => {
+    const { derivePalette } = await import('../../overlay/src/app/appearance/engine/palette');
+    for (const primary of ['#1f3a5f', '#ffcc00', '#e91e63', '#00897b', '#777777']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const colors = derivePalette(primary, mode);
+        const { theme, errors } = validateTheme({ mode, colors });
+        assert.deepEqual(errors, [], `${primary} ${mode}`);
+        assert.deepEqual(renderTheme(theme).warnings, [], `${primary} ${mode}`);
+      }
+    }
+  });
+});

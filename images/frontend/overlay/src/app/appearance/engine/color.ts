@@ -163,3 +163,30 @@ export function saturation(color: string): number {
   if (max === min) return 0;
   return l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
 }
+
+/** Rotate the hue of a colour by deg degrees (keeps saturation and lightness). */
+export function rotateHue(color: string, deg: number): string {
+  const c = parseColor(color);
+  if (!c) return color;
+  const r = c.r / 255;
+  const g = c.g / 255;
+  const b = c.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return color;
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+  const [nr, ng, nb] = hslToRgb(h + deg, s, l);
+  return toHex({ r: nr, g: ng, b: nb, a: c.a });
+}
+
+/** Darken or lighten a colour until it reaches the contrast ratio on the background. */
+export function readableOn(color: string, background: string, min = 4.5): string {
+  let c = color;
+  for (let i = 0; i < 14 && contrast(c, background) < min; i++) {
+    c = isDark(background) ? lighten(c, 0.12) : darken(c, 0.12);
+  }
+  return c;
+}
