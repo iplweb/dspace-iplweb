@@ -17,13 +17,20 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthorizationDataService } from '@dspace/core/data/feature-authorization/authorization-data.service';
+import { FeatureID } from '@dspace/core/data/feature-authorization/feature-id';
 import { NotificationsService } from '@dspace/core/notification-system/notifications.service';
 import {
+  TranslateLoader,
   TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
 import { Operation } from 'fast-json-patch';
-import { BehaviorSubject } from 'rxjs';
+import {
+  BehaviorSubject,
+  combineLatest,
+  take,
+} from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { SiteDataService } from '../../core/data/site-data.service';
@@ -46,6 +53,7 @@ const KNOWN_FIELDS: SiteTextField[] = [
   { key: 'dspace.cms.home-header', format: 'html', link: '/home' },
   { key: 'dspace.cms.home-news', format: 'html', link: '/home' },
   { key: 'dspace.cms.footer', format: 'html', link: '/home' },
+  { key: 'dspace.cms.footer-bottom', format: 'html', link: '/home' },
   { key: 'dspace.cms.privacy-statement', format: 'html', link: '/info/privacy' },
   { key: 'dc.rights', format: 'html', link: '/info/end-user-agreement' },
   { key: 'dspace.cms.deposit-license', format: 'text' },
@@ -81,6 +89,8 @@ export class AdminEditCmsMetadataComponent implements OnInit {
     private siteService: SiteDataService,
     private notificationsService: NotificationsService,
     private translateService: TranslateService,
+    private authorizationService: AuthorizationDataService,
+    private translateLoader: TranslateLoader,
   ) {
   }
 
@@ -116,6 +126,38 @@ export class AdminEditCmsMetadataComponent implements OnInit {
     }
     this.activeLanguage = this.languages[0]?.code;
     this.editMode.next(true);
+  }
+
+  /**
+   * Bottom footer bar: puts the upstream bar (copyright line and links, in the
+   * language of the tab) into the editor as a starting point. Links the bar
+   * shows only in some configurations are included when they are enabled now.
+   */
+  insertDefaultFooterBottom() {
+    const language = this.activeLanguage;
+    if (this.selectedMetadataValues.get(language)?.trim()
+        && !window.confirm(this.translateService.instant('iplweb.cms.footer-bottom.confirm-replace'))) {
+      return;
+    }
+    combineLatest([
+      this.translateLoader.getTranslation(language),
+      this.authorizationService.isAuthorized(FeatureID.CanSendFeedback),
+    ]).pipe(take(1)).subscribe(([t, feedback]) => {
+      const text = (key: string) => escapeHtml(String(t?.[key] ?? key));
+      const info = environment.info;
+      const links: [string, string][] = [
+        ...(info.enableCookieConsentPopup ? [['#cookie-settings', 'footer.link.cookies']] as [string, string][] : []),
+        ['/info/accessibility', 'footer.link.accessibility'],
+        ...(info.enablePrivacyStatement ? [['/info/privacy', 'footer.link.privacy-policy']] as [string, string][] : []),
+        ...(info.enableEndUserAgreement ? [['/info/end-user-agreement', 'footer.link.end-user-agreement']] as [string, string][] : []),
+        ...(feedback ? [['/info/feedback', 'footer.link.feedback']] as [string, string][] : []),
+      ];
+      const html = `<p><a href="https://www.dspace.org/">${text('footer.link.dspace')}</a> ` +
+        `${text('footer.copyright').replace(/\{\{\s*year\s*\}\}/g, '{year}')} ` +
+        `<a href="https://www.lyrasis.org/">${text('footer.link.lyrasis')}</a></p>` +
+        `<ul>${links.map(([href, key]) => `<li><a href="${href}">${text(key)}</a></li>`).join('')}</ul>`;
+      this.selectedMetadataValues.set(language, html);
+    });
   }
 
   back() {
@@ -174,4 +216,8 @@ export class AdminEditCmsMetadataComponent implements OnInit {
     });
     return operations;
   }
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

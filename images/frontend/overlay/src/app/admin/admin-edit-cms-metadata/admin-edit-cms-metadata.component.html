@@ -12,6 +12,16 @@
       {{ 'iplweb.cms.languages-hint' | translate }}
     </p>
 
+    @if (selected.key === 'dspace.cms.footer-bottom') {
+      <div class="d-flex flex-wrap align-items-start gap-2 mb-3">
+        <p class="small text-muted mb-0 flex-grow-1">{{ 'iplweb.cms.footer-bottom.help' | translate }}</p>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="insert-default-footer-bottom"
+                (click)="insertDefaultFooterBottom()">
+          <i class="fas fa-paste me-1" aria-hidden="true"></i>{{ 'iplweb.cms.footer-bottom.insert-default' | translate }}
+        </button>
+      </div>
+    }
+
     <ul class="nav nav-tabs" role="tablist">
       @for (lang of languages; track lang.code) {
         <li class="nav-item" role="presentation">
