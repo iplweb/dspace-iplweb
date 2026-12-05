@@ -565,6 +565,11 @@
   "type-equals-journal-article_condition.label": "Typ równa się artykuł czasopisma",
   "vocabulary-treeview.search.form.search-placeholder": "Filtruj wyniki, wpisując pierwsze kilka liter",
   "workflow-item.search.result.list.element.supervised-by": "Recenzja:",
+  // dspace-iplweb: retrying REST requests after HTTP 429 (patches/6365-retry-on-429.patch adds the keys).
+  "rate-limit.retry.title": "Serwer jest przeciążony",
+  "rate-limit.retry.content": "Do serwera wysłano zbyt wiele zapytań. Za chwilę spróbujemy ponownie…",
+  "rate-limit.failed.title": "Serwer jest przeciążony",
+  "rate-limit.failed.content": "Serwer nadal otrzymuje zbyt wiele zapytań, więc części tej strony nie udało się wczytać. Spróbuj ponownie za kilka minut.",
   // dspace-iplweb: "Site texts" (Edit CMS metadata overlay) and the end user agreement editor.
   "menu.section.edit-cms-metadata": "Teksty strony",
   "menu.section.cms.edit.metadata.head": "Teksty strony",

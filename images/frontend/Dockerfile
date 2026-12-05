@@ -7,9 +7,18 @@ ARG NODE_VERSION=22
 FROM docker.io/node:${NODE_VERSION}-alpine AS build
 ARG DSPACE_VERSION
 # Needed to build some node modules
-RUN apk --no-cache add python3 make g++
+# (git: applies patches/)
+RUN apk --no-cache add python3 make g++ git
 ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
+# dspace-iplweb: fixes sent upstream but not in this release yet
+# (patches/*.patch, see the header of each file), applied to the pristine
+# upstream tree. git apply refuses a patch whose context does not match
+# exactly, so the build fails instead of drifting when upstream changes.
+COPY patches/ /tmp/patches/
+RUN for p in /tmp/patches/*.patch; do \
+        git apply --check "$p" && git apply --verbose "$p" || exit 1; \
+    done
 COPY overlay/ /app/
 RUN --mount=type=cache,target=/root/.npm npm ci
 # Visual HTML editor of "Site texts" and "End user agreement" (overlay

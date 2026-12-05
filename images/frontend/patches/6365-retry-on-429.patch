@@ -1,0 +1,626 @@
+dspace-iplweb: DSpace/dspace-angular commit ca7538a4f (branch fix-6365-429,
+against main / 11.0-next, issue https://github.com/DSpace/dspace-angular/issues/6365),
+ported to the dspace-10.1 tag. The code is unchanged; only the line numbers
+are different. Left out: the unit tests (rate-limit.interceptor.spec.ts,
+request.reducer.spec.ts, environment.test.ts) and docs/Configuration.md.
+The Polish texts are in ../i18n/pl.overrides.json5.
+
+Retry REST API requests that get HTTP 429 (Too Many Requests)
+
+A 429 from a rate limiter or bot protection in front of the REST API was
+treated like any other error: the request failed once, and the page stayed
+half-rendered, or, when the root endpoint got the 429, ServerCheckGuard sent
+the user to /500. RateLimitInterceptor, first among the HTTP interceptors,
+retries GET, HEAD and OPTIONS requests to the REST API after Retry-After
+(or 1 s, 2 s, 4 s), shows one notice while it waits, and passes the 429 on
+after the limits of the optional rateLimitRetry configuration. Requests that
+failed with 429 during SSR are marked stale when the state is rehydrated.
+
+---
+diff --git a/config/config.example.yml b/config/config.example.yml
+index 8d71dc9b1..197106d03 100644
+--- a/config/config.example.yml
++++ b/config/config.example.yml
+@@ -672,6 +672,24 @@ liveRegion:
+   # The visibility of the live region. Setting this to true is only useful for debugging purposes.
+   isVisible: false
+ 
++# Retrying of REST API requests that get HTTP 429 (Too Many Requests), e.g. from a rate limiter or bot
++# protection in front of the REST API. Only GET, HEAD and OPTIONS requests are retried. The wait is taken
++# from the Retry-After header (seconds, or a date like "Sat, 05 Dec 2026 12:00:05 GMT"), or is 1, 2, 4... seconds
++# if the header is missing or has another format.
++# NOTE: if the UI and the REST API are on different origins, the 429 response needs CORS headers, and
++# Retry-After must be listed in Access-Control-Expose-Headers, or the UI cannot read it.
++# All limits apply to each request on its own, so the waits of requests sent one after another add up.
++# During server-side rendering each request is retried at most once, after a wait of at most 1 second.
++rateLimitRetry:
++  # Set to false to pass 429 responses on without retrying
++  enabled: true
++  # Maximum number of retries of a single request
++  maxRetries: 3
++  # Longest single wait (in seconds). If Retry-After asks for longer, the request fails at once.
++  maxWaitSeconds: 20
++  # Longest total wait (in seconds) of a single request, over all its retries
++  totalWaitSeconds: 30
++
+ # Geospatial Map display options
+ geospatialMapViewer:
+   # Which fields to use for parsing as geospatial points in search maps
+diff --git a/src/app/app.config.ts b/src/app/app.config.ts
+index e85a8d6c5..5dac519fa 100644
+--- a/src/app/app.config.ts
++++ b/src/app/app.config.ts
+@@ -29,6 +29,7 @@ import {
+   models,
+   provideCore,
+ } from '@dspace/core/provide-core';
++import { RateLimitInterceptor } from '@dspace/core/rate-limit/rate-limit.interceptor';
+ import { XsrfInterceptor } from '@dspace/core/xsrf/xsrf.interceptor';
+ import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
+ import { DYNAMIC_MATCHER_PROVIDERS } from '@ng-dynamic-forms/core';
+@@ -126,6 +127,13 @@ export const commonAppConfig: ApplicationConfig = {
+       useClass: DSpaceRouterStateSerializer,
+     },
+     ClientCookieService,
++    // register RateLimitInterceptor as HttpInterceptor. It must come first, so that every retry
++    // goes through the interceptors below again and gets fresh headers.
++    {
++      provide: HTTP_INTERCEPTORS,
++      useClass: RateLimitInterceptor,
++      multi: true,
++    },
+     // register AuthInterceptor as HttpInterceptor
+     {
+       provide: HTTP_INTERCEPTORS,
+diff --git a/src/app/core/data/request.reducer.ts b/src/app/core/data/request.reducer.ts
+index 16883e851..663e937c4 100644
+--- a/src/app/core/data/request.reducer.ts
++++ b/src/app/core/data/request.reducer.ts
+@@ -194,7 +194,10 @@ function expireRequest(storeState: RequestState, action: RequestStaleAction): Re
+ }
+ 
+ /**
+- * Reset the timeCompleted property of all responses
++ * Reset the timeCompleted property of all responses.
++ * This happens when the state from server-side rendering is rehydrated in the browser.
++ * Requests that failed with 429 (Too Many Requests) are also marked stale, because that error
++ * is temporary: the browser should request them again instead of showing the error.
+  *
+  * @param storeState
+  *    the current state of the store
+@@ -206,6 +209,8 @@ function expireRequest(storeState: RequestState, action: RequestStaleAction): Re
+ function resetResponseTimestamps(storeState: RequestState, action: ResetResponseTimestampsAction): RequestState {
+   const newState = Object.create(null);
+   Object.keys(storeState).forEach((key) => {
++    const tooManyRequests = storeState[key].state === RequestEntryState.Error
++      && storeState[key].response?.statusCode === 429;
+     newState[key] = Object.assign({}, storeState[key],
+       {
+         response: Object.assign({}, storeState[key].response, {
+@@ -213,6 +218,7 @@ function resetResponseTimestamps(storeState: RequestState, action: ResetResponse
+         }),
+         lastUpdated: action.payload,
+       },
++      tooManyRequests ? { state: RequestEntryState.ErrorStale } : {},
+     );
+   });
+   return newState;
+diff --git a/src/app/core/rate-limit/rate-limit.interceptor.ts b/src/app/core/rate-limit/rate-limit.interceptor.ts
+new file mode 100644
+index 000000000..db35a26f4
+--- /dev/null
++++ b/src/app/core/rate-limit/rate-limit.interceptor.ts
+@@ -0,0 +1,402 @@
++import { isPlatformBrowser } from '@angular/common';
++import {
++  HttpErrorResponse,
++  HttpEvent,
++  HttpHandler,
++  HttpHeaders,
++  HttpInterceptor,
++  HttpRequest,
++  HttpResponse,
++} from '@angular/common/http';
++import {
++  Inject,
++  Injectable,
++  Injector,
++  PLATFORM_ID,
++} from '@angular/core';
++import {
++  APP_CONFIG,
++  AppConfig,
++} from '@dspace/config/app-config.interface';
++import {
++  DEFAULT_RATE_LIMIT_RETRY_CONFIG,
++  RateLimitRetryConfig,
++} from '@dspace/config/rate-limit-retry-config.interface';
++import { TranslateService } from '@ngx-translate/core';
++import {
++  defer,
++  Observable,
++  of,
++  throwError,
++  timer,
++} from 'rxjs';
++import {
++  catchError,
++  distinctUntilChanged,
++  filter,
++  finalize,
++  map,
++  retry,
++  startWith,
++} from 'rxjs/operators';
++
++import { INotification } from '../notification-system/models/notification.model';
++import { NotificationOptions } from '../notification-system/models/notification-options.model';
++import { NotificationsService } from '../notification-system/notifications.service';
++
++/**
++ * HTTP methods that are retried after a 429 response.
++ * Only safe methods are retried: a 429 is normally sent before the request is processed, but
++ * that is not guaranteed, and the UI already reports failed write requests to the user, who
++ * can then repeat the action.
++ */
++export const RATE_LIMIT_RETRYABLE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
++
++/**
++ * Backoff (in ms) used when the response has no usable Retry-After header:
++ * 1 s, 2 s, 4 s, ... capped at {@link RATE_LIMIT_MAX_BACKOFF_MS}.
++ */
++export const RATE_LIMIT_BACKOFF_BASE_MS = 1000;
++export const RATE_LIMIT_MAX_BACKOFF_MS = 10000;
++
++/**
++ * Maximum random delay (in ms) added to each retry, so that requests which got a 429 at the
++ * same time do not hit the server again at the same moment. It counts towards the wait limits,
++ * and is made shorter when a limit would be exceeded.
++ */
++export const RATE_LIMIT_JITTER_MS = 500;
++
++/**
++ * During server-side rendering a wait delays the whole response and keeps a render slot busy,
++ * so each request is retried at most once there, after a wait of at most 1 s, whatever the
++ * configuration says.
++ */
++export const RATE_LIMIT_SSR_MAX_RETRIES = 1;
++export const RATE_LIMIT_SSR_MAX_WAIT_MS = 1000;
++
++/**
++ * The "retrying" warning and the "giving up" error are each shown at most once in this period
++ * (in ms), so that repeated 429s (e.g. on a page that polls) do not flood the user.
++ */
++export const RATE_LIMIT_NOTICE_INTERVAL_MS = 30000;
++
++/**
++ * English texts, shown at once and replaced by the translation when there is one: the keys are
++ * only in en.json5, and the fallback language may not be set yet when the first 429 arrives.
++ * Keep them in line with en.json5.
++ */
++export const RATE_LIMIT_ENGLISH_TEXTS: Record<string, string> = {
++  'rate-limit.retry.title': 'The server is busy',
++  'rate-limit.retry.content': 'Too many requests were sent to the server. Retrying shortly…',
++  'rate-limit.failed.title': 'The server is busy',
++  'rate-limit.failed.content': 'The server is still receiving too many requests, so part of this page could not be loaded. Please try again in a few minutes.',
++};
++
++const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
++const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
++// IMF-fixdate, the HTTP-date format of RFC 9110 section 5.6.7, e.g. "Sun, 06 Nov 1994 08:49:37 GMT"
++const IMF_FIXDATE = new RegExp(
++  `^(${DAYS.join('|')}), (\\d{2}) (${MONTHS.join('|')}) (\\d{4}) (\\d{2}):(\\d{2}):(\\d{2}) GMT$`,
++);
++
++/**
++ * Parses an IMF-fixdate to ms since the epoch. Returns null when the value is not an
++ * IMF-fixdate, or the date does not exist (e.g. 31 Feb, hour 25, or the wrong day name).
++ */
++function parseImfFixdate(value: string): number | null {
++  const match = IMF_FIXDATE.exec(value);
++  if (!match) {
++    return null;
++  }
++  const [, dayName, day, monthName, year, h, m, s] = match;
++  const month = MONTHS.indexOf(monthName);
++  const date = new Date(Date.UTC(+year, month, +day, +h, +m, +s));
++  const exists = date.getUTCFullYear() === +year && date.getUTCMonth() === month && date.getUTCDate() === +day
++    && date.getUTCHours() === +h && date.getUTCMinutes() === +m && date.getUTCSeconds() === +s
++    && DAYS[date.getUTCDay()] === dayName;
++  return exists ? date.getTime() : null;
++}
++
++/**
++ * Returns the wait (in ms) requested by a Retry-After header value, or null when the value is
++ * missing or invalid, in which case the caller falls back to its backoff.
++ * Accepted are delay-seconds (a non-negative integer) and an IMF-fixdate. The obsolete RFC 850
++ * and asctime date formats are treated as invalid. A date in the past
++ * gives 0. A very large value is returned as it is: it is over the configured limit, so the
++ * request fails at once.
++ * @param value the header value
++ * @param now   the current time in ms since the epoch
++ */
++export function parseRetryAfter(value: string | null, now: number): number | null {
++  if (value === null || value === undefined) {
++    return null;
++  }
++  const trimmed = value.trim();
++  if (/^\d+$/.test(trimmed)) {
++    return parseInt(trimmed, 10) * 1000;
++  }
++  const date = parseImfFixdate(trimmed);
++  return date === null ? null : Math.max(0, date - now);
++}
++
++/**
++ * An error carrying a response with status 429 that an interceptor further down the chain
++ * turned into an HttpResponse (the AuthInterceptor does this for its authentication endpoints,
++ * e.g. GET /authn/status). It is thrown so the response can be retried like a 429 error.
++ */
++type TooManyRequestsResponseError = Error & { tooManyRequestsResponse: HttpResponse<unknown> };
++
++function isTooManyRequestsResponseError(error: unknown): error is TooManyRequestsResponseError {
++  return error instanceof Error && 'tooManyRequestsResponse' in error;
++}
++
++/**
++ * The limits for one request, in ms
++ */
++interface RetryLimits {
++  maxRetries: number;
++  maxWaitMs: number;
++  totalWaitMs: number;
++}
++
++/**
++ * Retries REST API requests that were answered with HTTP 429 (Too Many Requests).
++ *
++ * Only GET, HEAD and OPTIONS requests to the REST API are retried. Each request waits as long
++ * as its own Retry-After header says, or for an exponential backoff when the header is absent.
++ * The limits come from {@link AppConfig.rateLimitRetry} and apply to each request on its own.
++ * When they are reached, the 429 is passed on as before.
++ *
++ * The interceptor comes first among the interceptors shared by the browser and the server, so
++ * every retry goes through the others again and gets fresh headers (authentication token, XSRF
++ * token, locale, ...).
++ *
++ * While requests are retried, one warning tells the user that the server is busy. It is removed
++ * when no request is waiting or being retried anymore. When a request is given up, an error is
++ * shown.
++ */
++@Injectable()
++export class RateLimitInterceptor implements HttpInterceptor {
++
++  /**
++   * Number of requests that got a 429 and are now waiting or being retried
++   */
++  protected retryingRequests = 0;
++
++  /**
++   * The warning shown while requests are being retried, if any
++   */
++  protected retryNotice: INotification;
++
++  /**
++   * When the last warning was shown (ms since the epoch)
++   */
++  protected lastRetryNotice = -Infinity;
++
++  /**
++   * When the last "giving up" error was shown (ms since the epoch)
++   */
++  protected lastFailureNotice = -Infinity;
++
++  constructor(
++    protected injector: Injector,
++    @Inject(APP_CONFIG) protected appConfig: AppConfig,
++    @Inject(PLATFORM_ID) protected platformId: object,
++  ) {
++  }
++
++  /**
++   * Sends the request, and sends it again after a 429 response if it is a GET, HEAD or OPTIONS
++   * request to the REST API and the limits allow it. Other requests are passed on unchanged.
++   * @param request the request
++   * @param next    the rest of the interceptor chain
++   */
++  intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
++    const config: RateLimitRetryConfig = { ...DEFAULT_RATE_LIMIT_RETRY_CONFIG, ...this.appConfig.rateLimitRetry };
++    if (!config.enabled
++      || !RATE_LIMIT_RETRYABLE_METHODS.includes(request.method.toUpperCase())
++      || !this.isRestRequest(request.url)) {
++      return next.handle(request);
++    }
++    const browser = isPlatformBrowser(this.platformId);
++    const limits = this.getLimits(config, browser);
++
++    // the outer defer gives each subscription its own counters
++    return defer(() => {
++      let waitedMs = 0;
++      let retrying = false;
++
++      // the inner defer calls next.handle() again for every retry, so the interceptors further
++      // down the chain run again and set fresh headers
++      return defer(() => next.handle(request)).pipe(
++        map((event: HttpEvent<unknown>) => {
++          if (event instanceof HttpResponse && event.status === 429) {
++            throw Object.assign(new Error('429 Too Many Requests'), { tooManyRequestsResponse: event });
++          }
++          return event;
++        }),
++        retry({
++          delay: (error: unknown, retryCount: number) => {
++            const headers = this.getTooManyRequestsHeaders(error);
++            if (headers === null) {
++              return throwError(() => error);
++            }
++            const waitMs = this.getWait(headers, retryCount);
++            if (retryCount > limits.maxRetries || waitMs > limits.maxWaitMs || waitedMs + waitMs > limits.totalWaitMs) {
++              if (browser) {
++                this.showFailureNotice();
++              }
++              return throwError(() => error);
++            }
++            // the jitter is made shorter where it would go over a limit
++            const room = Math.min(limits.maxWaitMs - waitMs, limits.totalWaitMs - waitedMs - waitMs);
++            const jitter = browser ? Math.min(Math.floor(this.random() * RATE_LIMIT_JITTER_MS), room) : 0;
++            waitedMs += waitMs + jitter;
++            if (!retrying) {
++              retrying = true;
++              this.retryingRequests++;
++              if (browser) {
++                this.showRetryNotice();
++              }
++            }
++            return timer(waitMs + jitter);
++          },
++        }),
++        // a 429 response from a downstream interceptor that is given up is passed on unchanged
++        catchError((error: unknown) => isTooManyRequestsResponseError(error)
++          ? of(error.tooManyRequestsResponse) : throwError(() => error)),
++        // runs on success, on failure, and when the caller unsubscribes during a wait
++        finalize(() => {
++          if (retrying) {
++            this.retryingRequests--;
++            if (this.retryingRequests === 0) {
++              this.removeRetryNotice();
++            }
++          }
++        }),
++      );
++    });
++  }
++
++  /**
++   * Whether the URL points to the REST API
++   */
++  protected isRestRequest(url: string): boolean {
++    const baseUrl = this.appConfig.rest?.baseUrl?.replace(/\/+$/, '');
++    return !!baseUrl && (url === baseUrl || url.startsWith(`${baseUrl}/`));
++  }
++
++  /**
++   * The limits for one request: the configured ones, and stricter ones during SSR
++   */
++  protected getLimits(config: RateLimitRetryConfig, browser: boolean): RetryLimits {
++    const limits: RetryLimits = {
++      maxRetries: config.maxRetries,
++      maxWaitMs: config.maxWaitSeconds * 1000,
++      totalWaitMs: config.totalWaitSeconds * 1000,
++    };
++    if (!browser) {
++      limits.maxRetries = Math.min(limits.maxRetries, RATE_LIMIT_SSR_MAX_RETRIES);
++      limits.maxWaitMs = Math.min(limits.maxWaitMs, RATE_LIMIT_SSR_MAX_WAIT_MS);
++      limits.totalWaitMs = Math.min(limits.totalWaitMs, RATE_LIMIT_SSR_MAX_WAIT_MS);
++    }
++    return limits;
++  }
++
++  /**
++   * Returns the headers of a 429 response, or null when the error is not a 429
++   */
++  protected getTooManyRequestsHeaders(error: unknown): HttpHeaders | null {
++    if (isTooManyRequestsResponseError(error)) {
++      return error.tooManyRequestsResponse.headers;
++    }
++    if (error instanceof HttpErrorResponse && error.status === 429) {
++      return error.headers;
++    }
++    return null;
++  }
++
++  /**
++   * The wait (in ms) before the given retry: from Retry-After, or an exponential backoff
++   */
++  protected getWait(headers: HttpHeaders, retryCount: number): number {
++    return parseRetryAfter(headers?.get('Retry-After') ?? null, this.now())
++      ?? Math.min(RATE_LIMIT_BACKOFF_BASE_MS * 2 ** (retryCount - 1), RATE_LIMIT_MAX_BACKOFF_MS);
++  }
++
++  /**
++   * Shows the warning that requests are being retried, unless it is already shown or was shown
++   * less than {@link RATE_LIMIT_NOTICE_INTERVAL_MS} ago.
++   */
++  protected showRetryNotice(): void {
++    const now = this.now();
++    if (this.retryNotice || now - this.lastRetryNotice < RATE_LIMIT_NOTICE_INTERVAL_MS) {
++      return;
++    }
++    this.lastRetryNotice = now;
++    // timeOut 0: the warning stays until it is removed, when no request is retried anymore (the
++    // notifications board may close it earlier, after the user's notification timeout)
++    const options = Object.assign(new NotificationOptions(), { timeOut: 0 });
++    this.retryNotice = this.injector.get(NotificationsService).warning(
++      this.translated('rate-limit.retry.title'),
++      this.translated('rate-limit.retry.content'),
++      options,
++    );
++  }
++
++  /**
++   * Removes the warning, if it is shown.
++   * {@link lastRetryNotice} is kept, so that a page that polls does not show a new warning
++   * for every request.
++   */
++  protected removeRetryNotice(): void {
++    if (this.retryNotice) {
++      this.injector.get(NotificationsService).remove(this.retryNotice);
++      this.retryNotice = undefined;
++    }
++  }
++
++  /**
++   * Tells the user that the server is still busy and a request was given up.
++   * Shown at most once per {@link RATE_LIMIT_NOTICE_INTERVAL_MS}, however many requests fail.
++   */
++  protected showFailureNotice(): void {
++    const now = this.now();
++    if (now - this.lastFailureNotice < RATE_LIMIT_NOTICE_INTERVAL_MS) {
++      return;
++    }
++    this.lastFailureNotice = now;
++    this.injector.get(NotificationsService).error(
++      this.translated('rate-limit.failed.title'),
++      this.translated('rate-limit.failed.content'),
++    );
++  }
++
++  /**
++   * The English text of a key at once, then its translation when there is one. A 429 can come
++   * before the translations or the fallback language are set (e.g. at the first navigation);
++   * the notification must not be empty or show the key then.
++   * @param key the i18n key
++   */
++  protected translated(key: string): Observable<string> {
++    return this.injector.get(TranslateService).stream(key).pipe(
++      filter((text: string) => !!text && text !== key),
++      startWith(RATE_LIMIT_ENGLISH_TEXTS[key]),
++      distinctUntilChanged(),
++    );
++  }
++
++  /**
++   * The current time in ms since the epoch (a method, so specs can control it)
++   */
++  protected now(): number {
++    return Date.now();
++  }
++
++  /**
++   * A random number in [0, 1) used for the jitter (a method, so specs can control it)
++   */
++  protected random(): number {
++    return Math.random();
++  }
++}
+diff --git a/src/assets/i18n/en.json5 b/src/assets/i18n/en.json5
+index 9613e02b7..f4e9fff86 100644
+--- a/src/assets/i18n/en.json5
++++ b/src/assets/i18n/en.json5
+@@ -4546,6 +4546,14 @@
+ 
+   "suggestion.type.openaire": "OpenAIRE",
+ 
++  "rate-limit.retry.title": "The server is busy",
++
++  "rate-limit.retry.content": "Too many requests were sent to the server. Retrying shortly…",
++
++  "rate-limit.failed.title": "The server is busy",
++
++  "rate-limit.failed.content": "The server is still receiving too many requests, so part of this page could not be loaded. Please try again in a few minutes.",
++
+   "register-email.title": "New user registration",
+ 
+   "register-page.create-profile.header": "Create Profile",
+diff --git a/src/config/app-config.interface.ts b/src/config/app-config.interface.ts
+index bd2667e9e..5a834ae43 100644
+--- a/src/config/app-config.interface.ts
++++ b/src/config/app-config.interface.ts
+@@ -31,6 +31,7 @@ import { MatomoConfig } from './matomo-config.interface';
+ import { MediaViewerConfig } from './media-viewer-config.interface';
+ import { INotificationBoardOptions } from './notifications-config.interfaces';
+ import { QualityAssuranceConfig } from './quality-assurance.config';
++import { RateLimitRetryConfig } from './rate-limit-retry-config.interface';
+ import { SearchConfig } from './search-page-config.interface';
+ import { SearchResultConfig } from './search-result-config.interface';
+ import { ServerConfig } from './server-config.interface';
+@@ -70,6 +71,7 @@ interface AppConfig extends Config {
+   search: SearchConfig;
+   notifyMetrics: AdminNotifyMetricsRow[];
+   liveRegion: LiveRegionConfig;
++  rateLimitRetry?: RateLimitRetryConfig;
+   matomo?: MatomoConfig;
+   geospatialMapViewer: GeospatialMapConfig;
+   accessibility: AccessibilitySettingsConfig;
+diff --git a/src/config/default-app-config.ts b/src/config/default-app-config.ts
+index fd703d4d0..bfa12a7e2 100644
+--- a/src/config/default-app-config.ts
++++ b/src/config/default-app-config.ts
+@@ -33,6 +33,10 @@ import {
+   NotificationAnimationsType,
+ } from './notifications-config.interfaces';
+ import { QualityAssuranceConfig } from './quality-assurance.config';
++import {
++  DEFAULT_RATE_LIMIT_RETRY_CONFIG,
++  RateLimitRetryConfig,
++} from './rate-limit-retry-config.interface';
+ import { RestRequestMethod } from './rest-request-method';
+ import { SearchConfig } from './search-page-config.interface';
+ import { ServerConfig } from './server-config.interface';
+@@ -710,6 +714,12 @@ export class DefaultAppConfig implements AppConfig {
+     isVisible: false,
+   };
+ 
++  // Retrying of REST API requests that get HTTP 429 (Too Many Requests), e.g. from a rate limiter.
++  // Only GET, HEAD and OPTIONS requests are retried, after the wait given in the Retry-After header
++  // (or 1 s, 2 s, 4 s... without it). The limits apply to each request on its own. During
++  // server-side rendering a request is retried at most once, after a wait of at most 1 second.
++  rateLimitRetry: RateLimitRetryConfig = { ...DEFAULT_RATE_LIMIT_RETRY_CONFIG };
++
+   matomo: MatomoConfig = {};
+ 
+   // Leaflet tile providers and other configurable attributes
+diff --git a/src/config/rate-limit-retry-config.interface.ts b/src/config/rate-limit-retry-config.interface.ts
+new file mode 100644
+index 000000000..4851fbbe6
+--- /dev/null
++++ b/src/config/rate-limit-retry-config.interface.ts
+@@ -0,0 +1,38 @@
++import { Config } from './config.interface';
++
++/**
++ * Settings for retrying REST API requests that get HTTP 429 (Too Many Requests),
++ * used by the RateLimitInterceptor. All limits apply to each request on its own.
++ */
++export interface RateLimitRetryConfig extends Config {
++  /**
++   * Whether GET, HEAD and OPTIONS requests to the REST API are retried after a 429
++   */
++  enabled: boolean;
++
++  /**
++   * Maximum number of retries of a single request
++   */
++  maxRetries: number;
++
++  /**
++   * Longest single wait (in seconds) that is accepted. If Retry-After asks for longer,
++   * the request fails at once.
++   */
++  maxWaitSeconds: number;
++
++  /**
++   * Longest total wait (in seconds) of a single request, over all its retries
++   */
++  totalWaitSeconds: number;
++}
++
++/**
++ * Used for the settings that are missing from the configuration
++ */
++export const DEFAULT_RATE_LIMIT_RETRY_CONFIG: RateLimitRetryConfig = {
++  enabled: true,
++  maxRetries: 3,
++  maxWaitSeconds: 20,
++  totalWaitSeconds: 30,
++};
