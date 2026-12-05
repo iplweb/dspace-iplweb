@@ -225,7 +225,7 @@ ${H('bottom')} ds-notifications-board .notifications-wrapper.bottom { bottom: ca
       break;
     case 'plain':
       parts.push(`
-${banner} { background: var(--ap-banner-plain-bg); }
+${banner} { background: var(--ap-banner-plain-bg); --ds-banner-text-background: transparent; }
 ${banner} > picture.background-image { display: none; }
 ${banner} > .container { background: transparent !important; text-shadow: none !important; }
 ${banner} > .container::before, ${banner} > .container::after { display: none !important; }

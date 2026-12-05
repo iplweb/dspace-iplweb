@@ -244,7 +244,7 @@ function colorCss(theme: Theme, c: ThemeColors, mode: Mode, label: string, warni
   --bs-nav-tabs-link-active-color: ${c.text}; --bs-nav-tabs-link-active-bg: ${c.background};
   --bs-nav-tabs-link-active-border-color: ${c.border} ${c.border} ${c.background}; }`,
     // tables: statistics, metadata, admin lists; head and stripes from the palette
-    `${ap} .table { --bs-table-color: ${c.text}; --bs-table-bg: transparent; --bs-table-border-color: ${c.border};
+    `${ap} .table { --bs-table-color: ${c.text}; --bs-table-bg: transparent; --bs-table-accent-bg: transparent; --bs-table-border-color: ${c.border};
   --bs-table-striped-color: ${c.text}; --bs-table-striped-bg: ${stripe};
   --bs-table-hover-color: ${c.text}; --bs-table-hover-bg: ${withAlpha(c.primary, dark ? 0.14 : 0.07)};
   --bs-table-active-color: ${c.text}; --bs-table-active-bg: ${withAlpha(c.primary, 0.12)}; }`,

@@ -148,6 +148,7 @@ export function oppositeColors(c: ThemeColors, from: Mode): ThemeColors {
   };
   const headerBg = lightBar(c.headerBg, 1);
   const navBg = lightBar(c.navBg, 0.97);
+  const footerBg = lightBar(c.footerBg, 0.93);
   return {
     primary: readableHsl(lower(c.primary), background, 3),
     accent: readableHsl(lower(c.accent), background, 3),
@@ -161,9 +162,10 @@ export function oppositeColors(c: ThemeColors, from: Mode): ThemeColors {
     headerText: readable(c.headerText, headerBg, 4.5, lower),
     navBg,
     navText: readable(c.navText, navBg, 4.5, lower),
-    // dark footers and banner boxes read well in light mode too
-    footerBg: c.footerBg,
-    footerText: c.footerText,
+    // coloured footers stay, near-black ones become light (as the page)
+    footerBg,
+    footerText: readable(c.footerText, footerBg, 4.5, lower),
+    // dark banner boxes read well in light mode too
     bannerText: c.bannerText,
     bannerOverlay: c.bannerOverlay,
   };
