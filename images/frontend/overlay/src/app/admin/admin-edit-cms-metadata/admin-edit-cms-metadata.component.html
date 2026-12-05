@@ -1,0 +1,86 @@
+@if (editMode | async) {
+  <div class="container">
+    <h2 class="mb-1">{{ 'admin.edit-cms-metadata.title' | translate }}: {{ isKnown(selected) ? ('iplweb.cms.field.' + selected.key + '.label' | translate) : selected.key }}</h2>
+    <p class="text-muted mb-3">
+      {{ (isKnown(selected) ? 'iplweb.cms.field.' + selected.key + '.hint' : 'iplweb.cms.field.unknown.hint') | translate }}
+      @if (selected.link) {
+        <a class="ms-1" [routerLink]="selected.link" target="_blank">{{ 'iplweb.cms.view-on-site' | translate }} <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+      }
+    </p>
+    <p class="small text-muted">
+      {{ (selected.format === 'text' ? 'iplweb.cms.format.text' : 'iplweb.cms.format.html') | translate }}
+      {{ 'iplweb.cms.languages-hint' | translate }}
+    </p>
+
+    <ul class="nav nav-tabs" role="tablist">
+      @for (lang of languages; track lang.code) {
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link" role="tab" [class.active]="lang.code === activeLanguage"
+                  [attr.aria-selected]="lang.code === activeLanguage" (click)="activeLanguage = lang.code">
+            {{ lang.label }}
+            @if (!selectedMetadataValues.get(lang.code)?.trim()) {
+              <span class="badge bg-secondary ms-1">{{ 'iplweb.cms.empty' | translate }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+    <div class="border border-top-0 p-3 mb-3">
+      @for (lang of languages; track lang.code) {
+        <div role="tabpanel" [hidden]="lang.code !== activeLanguage">
+          @if (selected.format === 'text') {
+            <textarea class="form-control font-monospace" rows="20" [attr.aria-label]="lang.label"
+                      [ngModel]="selectedMetadataValues.get(lang.code)"
+                      (ngModelChange)="selectedMetadataValues.set(lang.code, $event)"></textarea>
+          } @else {
+            <ds-iplweb-html-editor [label]="lang.label" [value]="selectedMetadataValues.get(lang.code)"
+                                   (valueChange)="selectedMetadataValues.set(lang.code, $event)"></ds-iplweb-html-editor>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 mb-4">
+      <button id="back-metadata-btn" type="button" class="btn btn-outline-secondary" (click)="back()">
+        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{{ 'admin.edit-cms-metadata.back-button' | translate }}
+      </button>
+      <button id="save-metadata-btn" type="button" class="btn btn-primary" (click)="saveMetadata()" [disabled]="saving">
+        <i class="fas fa-save me-1" aria-hidden="true"></i>{{ 'admin.edit-cms-metadata.save-button' | translate }}
+      </button>
+    </div>
+  </div>
+} @else {
+  <div class="container">
+    <h2 class="mb-2">{{ 'menu.section.cms.edit.metadata.head' | translate }}</h2>
+    <p class="text-muted">{{ 'iplweb.cms.intro' | translate }}</p>
+    <div class="list-group mb-4">
+      @for (field of fields; track field.key) {
+        <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
+          <div class="flex-grow-1">
+            <div class="fw-bold">{{ isKnown(field) ? ('iplweb.cms.field.' + field.key + '.label' | translate) : field.key }}</div>
+            <div class="small text-muted">
+              {{ (isKnown(field) ? 'iplweb.cms.field.' + field.key + '.hint' : 'iplweb.cms.field.unknown.hint') | translate }}
+            </div>
+            <div class="small">
+              @for (lang of languages; track lang.code) {
+                <span class="badge me-1" [class.bg-success]="hasText(field, lang.code)" [class.bg-secondary]="!hasText(field, lang.code)"
+                      [title]="(hasText(field, lang.code) ? 'iplweb.cms.filled' : 'iplweb.cms.empty') | translate">
+                  {{ lang.code }}: {{ (hasText(field, lang.code) ? 'iplweb.cms.filled' : 'iplweb.cms.empty') | translate }}
+                </span>
+              }
+              <span class="text-muted ms-1"><code>{{ field.key }}</code></span>
+            </div>
+          </div>
+          @if (field.link) {
+            <a class="btn btn-sm btn-outline-secondary" [routerLink]="field.link" target="_blank">
+              {{ 'iplweb.cms.view-on-site' | translate }} <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+            </a>
+          }
+          <button type="button" class="btn btn-sm btn-primary" [id]="'edit-' + field.key" (click)="edit(field)" [disabled]="!site">
+            <i class="fas fa-edit me-1" aria-hidden="true"></i>{{ 'admin.edit-cms-metadata.edit-button' | translate }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}

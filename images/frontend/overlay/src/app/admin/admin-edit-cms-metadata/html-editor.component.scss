@@ -1,0 +1,25 @@
+:host ::ng-deep .iplweb-html-editor-content {
+  min-height: 16rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  height: auto;
+
+  &:focus {
+    outline: none;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  blockquote {
+    border-left: 3px solid var(--bs-border-color, #dee2e6);
+    padding-left: 1rem;
+    color: var(--bs-secondary-color, #6c757d);
+  }
+}
+
+:host ::ng-deep .iplweb-html-editor-content li > p {
+  margin-bottom: 0;
+}

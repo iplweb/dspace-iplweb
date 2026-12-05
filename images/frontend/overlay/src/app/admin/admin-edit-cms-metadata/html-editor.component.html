@@ -1,0 +1,37 @@
+<div class="iplweb-html-editor">
+  <div class="btn-toolbar mb-1 flex-wrap" role="toolbar" [attr.aria-label]="'iplweb.editor.toolbar' | translate">
+    @if (!source && editor) {
+      <select class="form-select form-select-sm w-auto me-2 mb-1" [attr.aria-label]="'iplweb.editor.block-type' | translate"
+              [ngModel]="blockType()" (ngModelChange)="setBlockType($event)">
+        @for (type of blockTypes; track type.value) {
+          <option [value]="type.value">{{ type.label | translate }}</option>
+        }
+      </select>
+      @for (group of buttons; track $index) {
+        <div class="btn-group btn-group-sm me-2 mb-1" role="group">
+          @for (button of group; track button.title) {
+            <button type="button" class="btn btn-outline-secondary" [class.active]="button.active ? button.active(editor) : false"
+                    [title]="button.title | translate" [attr.aria-label]="button.title | translate"
+                    (click)="button.run(editor)">
+              <i [class]="button.icon" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+      }
+    }
+    <div class="btn-group btn-group-sm mb-1 ms-auto" role="group">
+      <button type="button" class="btn btn-outline-secondary" [class.active]="source" [disabled]="!editor"
+              (click)="toggleSource()" [attr.aria-pressed]="source">
+        <i class="fas fa-code me-1" aria-hidden="true"></i>{{ 'iplweb.editor.source' | translate }}
+      </button>
+    </div>
+  </div>
+  @if (notice) {
+    <div class="alert alert-warning py-2 small mb-1">{{ notice | translate }}</div>
+  }
+  <div #editorHost [hidden]="source"></div>
+  @if (source) {
+    <textarea class="form-control font-monospace small" rows="16" [attr.aria-label]="label"
+              [ngModel]="value" (ngModelChange)="onSourceChange($event)"></textarea>
+  }
+</div>
