@@ -219,3 +219,55 @@ by the backend):
   (`browseBy.showThumbnails`, on by default).
 - Server-side page caches (`cache.serverSide.*`, bots for up to a day) keep the
   previous theme until they expire.
+
+## Using it
+
+1. Log in as a site administrator and open *Appearance* in the administrator
+   menu (`/admin/appearance`).
+2. Pick a style, then go through the steps; the preview on the right shows
+   every change at once (desktop / tablet / phone width buttons at the top).
+   The preview follows the step: results pages open the search page, the item
+   step opens an item. You can click around inside the preview.
+3. *Publish* (optionally with a note) makes it the look of the site for
+   everyone at their next page load. The previous look is kept in *History*.
+4. *Discard changes* returns the draft to what is published. An unpublished
+   draft is kept in the browser (it survives a reload of the designer).
+
+If a published look makes the site unusable, open any page with
+`?appearance=safe` (switches the look off in that browser tab, the designer
+included), fix or remove it in the designer, then `?appearance=on`.
+
+Ship a look with an installation: export it (*History & files* → *Export*)
+and save it as `site/appearance/theme.json`. It is used while nothing is
+published in the database; *Publish* in the designer takes over from it.
+
+## Code and tests
+
+- `images/frontend/overlay/src/app/appearance/` — engine (`engine/`, plain
+  TypeScript), `AppearanceService` (applies the theme, SSR and browser),
+  designer (`designer/`), menu entry.
+- `images/frontend/overlay/src/appearance-server/` — the imitate endpoint and
+  its SSRF-safe fetch, registered in `server.ts`.
+- `images/frontend/appearance/` — build step (`build.js`: registers the code in
+  upstream files, adds en/pl strings, fonts and the CSS editor bundle;
+  `post-build.js`: replaces the Google Fonts import of the upstream theme),
+  its own `package.json`, and the unit tests:
+
+  ```
+  cd images/frontend/appearance && npm ci && npm test
+  ```
+
+  They cover validation, colours, the CSS sanitiser, rendering of every preset
+  and variant, the SSRF address checks and the extraction.
+
+## TODO
+
+- Per-preset sample images for the gallery look (the gallery and card results
+  use whatever thumbnails DSpace has; without thumbnails they are text cards).
+- Mega menu content: the option only restyles the existing "Browse" drop-down
+  as a wide panel; extra links per column would need a menu editor.
+- Live preview of the logo/banner image: those files still come from `site/`
+  (`make web-configure`), not from the designer.
+- Per-language theme names and notes; a diff view between two history entries.
+- Dark mode covers the public pages; some admin/submission screens keep light
+  Bootstrap parts (their components set colours directly).

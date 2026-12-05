@@ -309,6 +309,11 @@ html[data-ap] ${RESULT_LIST} > li ds-thumbnail img { max-height: 80px; object-fi
   html[data-ap] ${SIDEBAR_ROW} { flex-direction: column; }
   html[data-ap] ${SIDEBAR_ROW} > .sidebar-content { position: static; width: 100%; max-width: 100%; flex: 0 0 auto; margin-top: 0; padding-top: 0; }
   html[data-ap] ${SIDEBAR_ROW} > .sidebar-content + div, html[data-ap] ${SIDEBAR_ROW} > div:not(.sidebar-content) { width: 100%; max-width: 100%; flex: 0 0 auto; }
+  /* search box first, then the filters, then the results */
+  html[data-ap] ${SIDEBAR_ROW} > div:not(.sidebar-content), html[data-ap] ${SIDEBAR_ROW} > div:not(.sidebar-content) > .row { display: contents; }
+  html[data-ap] ${SIDEBAR_ROW} > div:not(.sidebar-content) > .row > * { order: 2; width: 100%; }
+  html[data-ap] ${SIDEBAR_ROW} > div:not(.sidebar-content) > .row > :has(> ds-search-form) { order: 0; }
+  html[data-ap] ${SIDEBAR_ROW} > .sidebar-content { order: 1; margin-bottom: 1rem; }
   html[data-ap] ${SIDEBAR_ROW} ds-search-filters > * > div, html[data-ap] ${SIDEBAR_ROW} ds-search-filters > div:not(:has(> h3)) {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; align-items: start; }
   html[data-ap] ${SIDEBAR_ROW} ds-search-filter .facet-filter { margin-bottom: 0 !important; }

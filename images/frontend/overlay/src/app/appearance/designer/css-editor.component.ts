@@ -12,6 +12,7 @@ import {
   OnChanges,
   OnDestroy,
   Output,
+  signal,
   ViewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
@@ -52,8 +53,8 @@ function loadEditor(doc: Document): Promise<CssEditorFactory | null> {
 @Component({
   selector: 'ds-appearance-css-editor',
   template: `
-    <div #host class="ap-css-editor" [class.d-none]="!ready"></div>
-    @if (!ready) {
+    <div #host class="ap-css-editor" [class.d-none]="!ready()"></div>
+    @if (!ready()) {
       <textarea class="form-control font-monospace ap-css-fallback" rows="16" spellcheck="false"
         [ngModel]="value" (ngModelChange)="valueChange.emit($event)" [attr.aria-label]="label"></textarea>
     }
@@ -72,7 +73,9 @@ export class CssEditorComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Output() valueChange = new EventEmitter<string>();
   @ViewChild('host', { static: true }) host: ElementRef<HTMLElement>;
 
-  ready = false;
+  // A signal: the editor is created in a promise callback, outside the
+  // events Angular's change detection follows.
+  readonly ready = signal(false);
   private readonly doc = inject(DOCUMENT);
   private editor: CssEditorHandle | null = null;
   private destroyed = false;
@@ -86,7 +89,7 @@ export class CssEditorComponent implements AfterViewInit, OnChanges, OnDestroy {
         this.value = text;
         this.valueChange.emit(text);
       });
-      this.ready = true;
+      this.ready.set(true);
     });
   }
 
