@@ -54,12 +54,15 @@ the unmodified upstream release tags, and everything below is added on top.
   The texts are prefilled in Polish and English.
 - **Statistics pages readable in every theme.** Standard DSpace paints white
   table rows under dark themes; here they follow the theme.
+- **Quick search** from any page: press `/` or click the magnifier. A dialog
+  shows the best matches as you type, grouped into publications, authors,
+  communities and collections, and subjects. It works from the keyboard and on
+  phones, and replaces the upstream search field that slid off screen in some
+  layouts (see [docs/quick-search.md](docs/quick-search.md)).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 
 In development (branches, not released yet):
-- quick search on `/` from any page, grouped results (items, authors,
-  collections);
 - a self-hosted *Share* button instead of the third-party AddToAny bar;
 - admin sidebar colours matching the theme;
 - header menus that stay on screen in every layout;
