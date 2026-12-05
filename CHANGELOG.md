@@ -8,6 +8,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Quick search ([docs/quick-search.md](docs/quick-search.md)): the `/` key or
+  the header magnifier opens a search window; while typing, results appear in
+  groups (items, authors with Person entities, communities and collections,
+  subjects) with the matched words underlined, keyboard navigation, recent
+  searches, and a full-screen sheet on phones. Settings
+  `search.quickSearch.enabled` and `search.quickSearch.resultsPerGroup` (also in
+  the configurator's *Search* group).
+
 - Appearance designer: eight more presets (scientific journal, national
   heritage, brutalist, Scandinavian, high contrast (WCAG AAA), open science
   lab, avant-garde, editorial).
@@ -48,6 +56,10 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
 
+- Header search: the field the magnifier expanded slid off the screen to the
+  left in the side-menu, bottom-menu and centered header layouts; the
+  magnifier now opens the quick search window (or the search page when it is
+  switched off).
 - Statistics pages (site, item, collection) in dark themes: light text on white
   table rows (DSpace's `--bs-table-accent-bg: #fff` painted the cells).
   Also readable: hover colours, links and muted text on surfaces, badges,

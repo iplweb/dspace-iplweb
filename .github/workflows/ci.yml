@@ -52,6 +52,9 @@ jobs:
       - name: news pages (unit tests of the parsing, sanitiser and ordering)
         working-directory: images/frontend/news
         run: npm ci --no-audit --no-fund && npm test
+      - name: quick search (unit tests of the query, grouping and keyboard logic)
+        working-directory: images/frontend/quick-search
+        run: npm ci --no-audit --no-fund && npm test
 
   compose:
     runs-on: ubuntu-24.04

@@ -264,6 +264,14 @@ export function contrastPairs(theme: Theme, mode: Mode): ContrastPair[] {
   add('text-secondary', d.secondary, c.background);
   add('text-secondary on surfaces', d.secondary, c.surface);
   add('accordion (open)', c.text, c.surface);
+  // quick search dialog (iplweb-quick-search): page background, the active
+  // result on --bs-tertiary-bg (surface), bold+underlined matches in the text colour
+  add('quick search results', c.text, c.background);
+  add('quick search details and group titles', c.muted, c.background);
+  add('quick search active result', c.text, c.surface);
+  add('quick search active result details', c.muted, c.surface);
+  add('quick search "all results" link (active)', c.link, c.surface);
+  add('quick search active result marker (link colour)', c.link, c.surface, 3);
   add('light/dark switch icon', c.headerText, c.headerBg, 3);
   if (d.dark) {
     add('light buttons', c.text, c.surface);
