@@ -72,7 +72,7 @@ if [ "$skip_assetstore" -eq 0 ]; then
 fi
 
 step "Stopping DSpace services"
-"${compose[@]}" stop proxy frontend cron backend
+"${compose[@]}" stop proxy frontend cron handle backend
 
 step "Starting the database"
 "${compose[@]}" up -d --wait db

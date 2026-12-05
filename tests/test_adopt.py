@@ -161,5 +161,108 @@ class DiscoveryTest(unittest.TestCase):
             self.assertIn("curate -t x", out)
 
 
+HANDLE_CONFIG_DCT = """{
+  "hdl_http_config" = {
+    "bind_address" = "192.0.2.10"
+    "bind_port" = "8010"
+  }
+
+  "hdl_tcp_config" = {
+    "bind_address" = "192.0.2.10"
+    "bind_port" = "2641"
+  }
+
+  "server_config" = {
+    "storage_type" = "CUSTOM"
+    "storage_class" = "org.dspace.handle.HandlePlugin"
+    "server_admins" = (
+      "300:0.NA/12345"
+    )
+
+  }
+
+}
+"""
+
+
+class HandleServerTest(unittest.TestCase):
+    def test_parse_handle_config(self):
+        self.assertEqual(
+            adopt.parse_handle_config(HANDLE_CONFIG_DCT),
+            {
+                "tcp_port": "2641",
+                "http_port": "8010",
+                "bind_address": "192.0.2.10",
+                "storage_class": "org.dspace.handle.HandlePlugin",
+            },
+        )
+
+    def test_handle_settings(self):
+        self.assertEqual(adopt.handle_settings({"server_dir": None, "running": True}), [])
+        conf = adopt.parse_handle_config(HANDLE_CONFIG_DCT)
+        settings = adopt.handle_settings({"server_dir": "/dspace/handle-server", "running": True, "config": conf})
+        self.assertEqual(
+            [(k, v) for k, v, _ in settings], [("HANDLE_SERVER_ENABLED", "1"), ("HANDLE_HTTP_PORT", "8010")]
+        )
+        settings = adopt.handle_settings({"server_dir": "/dspace/handle-server", "running": False, "config": {}})
+        self.assertEqual([(k, v) for k, v, _ in settings], [("HANDLE_SERVER_ENABLED", "0")])
+
+    def test_propose_copies_running_handle_server(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(
+                root,
+                "/srv/ds/config/dspace.cfg",
+                "dspace.dir = /srv/ds\ndspace.server.url = https://r.example.test/server\n"
+                "dspace.ui.url = https://r.example.test\ndb.url = jdbc:postgresql://127.0.0.1:1/dspace\n"
+                "solr.server = http://127.0.0.1:1/solr\nhandle.prefix = 12345\n",
+            )
+            write(root, "/srv/ds/lib/dspace-api-8.1.jar")
+            write(root, "/srv/ds/config/submission-forms.xml", "<input-forms/>")
+            write(root, "/srv/ds/handle-server/config.dct", HANDLE_CONFIG_DCT)
+            write(root, "/srv/ds/handle-server/privkey.bin", "key")
+            write(root, "/srv/ds/handle-server/logs/error.log-202601", "old log")
+            write(root, "/etc/passwd", "root:x:0:0::/root:/bin/sh\ndspace:x:1001:1001::/home/dspace:/bin/sh\n")
+            proc = os.path.join(root, "fakeproc")
+            write(proc, "/4242/cmdline", "java\0-Xmx256m\0net.handle.server.Main\0/srv/ds/handle-server\0")
+            write(proc, "/4242/status", "Name:\tjava\nUid:\t1001\t1001\t1001\t1001\n")
+            out = os.path.join(root, "proposal")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                code = adopt.main(
+                    ["propose", "--root", root, "--proc", proc, "--dspace-dir", "/srv/ds", "--offline", "--out", out]
+                )
+            self.assertEqual(code, 0, buf.getvalue())
+            with open(os.path.join(out, ".env"), encoding="utf-8") as fh:
+                env = fh.read()
+            self.assertIn("\nHANDLE_SERVER_ENABLED=1\n", env)
+            self.assertIn("\nHANDLE_HTTP_PORT=8010\n", env)
+            self.assertNotIn("\nHANDLE_PORT=", env)
+            self.assertTrue(os.path.isfile(os.path.join(out, "handle-server", "privkey.bin")))
+            self.assertFalse(os.path.exists(os.path.join(out, "handle-server", "logs")))
+            self.assertIn("HANDLE_SERVER_ENABLED=1: the old one was running", buf.getvalue())
+            forms = os.path.join(out, "site", "dspace-config", "submission-forms.xml")
+            self.assertFalse(os.path.exists(forms))
+            self.assertTrue(os.path.isfile(forms + ".example"))
+            self.assertIn("customised submission forms are NOT enabled", buf.getvalue())
+            self.assertIn("mv site/dspace-config/submission-forms.xml.example", buf.getvalue())
+
+
+class SiteFilesTest(unittest.TestCase):
+    def test_submission_forms_are_not_enabled(self):
+        for rel in ("submission-forms.xml", "item-submission.xml"):
+            dest, active, note = adopt.site_config_destination(rel)
+            self.assertEqual(dest, os.path.join("dspace-config", rel + ".example"))
+            self.assertFalse(active)
+            self.assertIn("backend then does not start", note)
+        self.assertEqual(
+            adopt.site_config_destination("emails/register")[:2],
+            (os.path.join("dspace-config", "emails/register"), True),
+        )
+        self.assertEqual(
+            adopt.site_config_destination("default.license")[:2], (os.path.join("license", "default.license"), True)
+        )
+        self.assertFalse(adopt.site_config_destination("spring/api/core-services.xml")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -105,6 +105,45 @@ services:
       retries: 10
     networks: [dspacenet]
 
+  # CNRI Handle server (hdl.handle.net resolution of the repository's handles),
+  # see docs/handle-server.md. Off by default: HANDLE_SERVER_ENABLED=1 in .env
+  # gives it one replica, 0 none ("docker compose up -d" starts or removes it).
+  # Same image as the backend: DSpace's handle plugin reads the database.
+  handle:
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.1.0-dspace10.1
+    deploy:
+      replicas: ${HANDLE_SERVER_ENABLED:-0}
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      <<: *dspace-env
+      JAVA_OPTS: ${HANDLE_JAVA_OPTS:--Xmx512m}
+      HANDLE_PUBLIC_ADDRESS: ${HANDLE_PUBLIC_ADDRESS:-}
+      HANDLE_PORT: ${HANDLE_PORT:-2641}
+      HANDLE_HTTP_PORT: ${HANDLE_HTTP_PORT:-8000}
+      HANDLE_CONTACT_EMAIL: ${HANDLE_CONTACT_EMAIL:-}
+    entrypoint: ["bash", "/usr/local/bin/dspace-handle-server"]
+    # The ports in the site record registered at handle.net: published as they are.
+    ports:
+      - "${HANDLE_PORT:-2641}:${HANDLE_PORT:-2641}/tcp"
+      - "${HANDLE_PORT:-2641}:${HANDLE_PORT:-2641}/udp"
+      - "${HANDLE_HTTP_PORT:-8000}:${HANDLE_HTTP_PORT:-8000}/tcp"
+    volumes:
+      # config.dct, siteinfo, sitebndl.zip and the private keys: back them up
+      # (make backup does), they are what the registered prefix is tied to.
+      - ${HANDLE_SERVER_DIR:-./handle-server}:/dspace/handle-server
+      - ./handle/entrypoint.sh:/usr/local/bin/dspace-handle-server:ro
+      - ${SITE_DIR:-./site}:/site:ro
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "bash", "/usr/local/bin/dspace-handle-server", "health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+    networks: [dspacenet]
+
   frontend:
     image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-frontend:0.1.0-dspace10.1
     build:

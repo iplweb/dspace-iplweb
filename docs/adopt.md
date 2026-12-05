@@ -17,13 +17,14 @@ first. A DSpace 10 is moved with [`make import`](operations.md#importing-an-exis
 | Solr `authority` | the same, if it has documents |
 | Solr `search`, `oai`, `suggestion`, `qaevent` | not copied: rebuilt from the database (`index-discovery -b`, `oai import -c`) |
 | `local.cfg`, changes in `dspace.cfg` and `modules/*.cfg` | settings that differ from upstream DSpace of the same version become `dspace__P__…` lines in `.env` |
-| `submission-forms.xml`, `item-submission.xml`, e-mail templates, controlled vocabularies | copied into `site/dspace-config/` (active) when they differ from upstream |
+| e-mail templates, controlled vocabularies | copied into `site/dspace-config/` (active) when they differ from upstream |
+| `submission-forms.xml`, `item-submission.xml` | copied into `site/dspace-config/` as `*.example` (**inactive**), with a warning: review before enabling ([below](#submission-forms)) |
 | other changed config files (Spring XML, crosswalks, …) | copied into `site/dspace-config/` as `*.example` (inactive), with diffs |
 | `default.license` | `site/license/default.license` |
 | Angular UI `config.prod.yml` | languages → `UI_LANGUAGES`, `UI_DEFAULT_LANGUAGE` |
 | custom Angular theme | reported only: code, not configuration |
 | crontab of the DSpace user | compared with the default Cronicle tasks; the rest is reported |
-| handle server | reported and documented ([below](#handle-server)), not run by the stack |
+| handle server (`[dspace]/handle-server`) | keys and `config.dct` copied into `handle-server/`; the stack's `handle` service runs it if the old one ran ([below](#handle-server)) |
 | LDAP / Shibboleth / OIDC / ORCID | settings copied, reported for manual checks |
 | Apache/nginx in front | reported, two options ([below](#front-proxy)) |
 
@@ -91,16 +92,18 @@ Writes `adopt/proposal/`:
   file system or that DSpace 10 does not know are there commented out, with the
   reason. Wiring settings (`db.*`, `solr.server`, `dspace.dir`, URLs, …) are left
   to the stack.
-- `site/` — `site.example/` plus the customised configuration files.
+- `site/` — `site.example/` plus the customised configuration files
+  (customised submission forms as inactive `*.example`, [below](#submission-forms)).
+- `handle-server/` — a copy of the old handle server directory, if there is one
+  ([below](#handle-server)); `.env` then has `HANDLE_SERVER_ENABLED`.
 - `README.txt` — what was taken over and what was not, and why; `diffs/` — what
   was changed in each customised file compared with upstream.
 
-`INSTALL=1` copies `.env` and `site/` into the stack directory if they do not
-exist yet (otherwise merge by hand). Then review everything in
+`INSTALL=1` copies `.env`, `site/` and `handle-server/` into the stack directory
+if they do not exist yet (otherwise merge by hand). Then review everything in
 `make web-configure`: the public URL (keep the old host name), mail, languages,
-logo and texts. **Check customised submission forms against DSpace 10**
-(`diffs/` shows your changes): a form that DSpace 10 rejects stops the backend
-from starting; move such a file out of `site/dspace-config/` and port the change.
+logo and texts. **Customised submission forms are not enabled**: check them
+against DSpace 10 first ([Submission forms](#submission-forms)).
 
 ### 3. Migration (`make adopt`)
 
@@ -130,7 +133,8 @@ Shows the report and the plan, asks, then:
    (archived, withdrawn, all), communities, collections, files and their total
    size, handles, users, groups — old vs new; statistics documents; items in the
    search index; a sample of 20 handles resolving through the REST API
-   (`/server/api/pid/find`); md5 of 20 random files in the assetstore against the
+   (`/server/api/pid/find`) and, with `HANDLE_SERVER_ENABLED=1`, through the
+   stack's handle server; md5 of 20 random files in the assetstore against the
    database checksums; 10 public files downloaded through the REST API, md5
    checked. Result in `adopt/work/verify.json`.
 
@@ -140,7 +144,7 @@ Downtime is from step 1 until the stack serves the site; the report estimates it
 Then:
 
 - stop and disable the old Solr and PostgreSQL (and Tomcat, pm2, the handle
-  server) so that they do not start at boot — but keep them installed until the
+  server's unit or the `start-handle-server` line of a boot script) so that they do not start at boot — but keep them installed until the
   new installation has run for a while;
 - switch the front proxy ([below](#front-proxy));
 - set up what the report marked as *needs a decision*.
@@ -187,21 +191,43 @@ virtual host and its certificates), either:
 
 ## Handle server
 
-The stack does not run the CNRI handle server. Handles inside the repository
-(`/handle/<prefix>/<n>`) keep working; what needs the handle server is resolving
-through hdl.handle.net. Until it runs again those links do not resolve, so plan
-this before the switch:
+The stack runs the handle server as the optional service `handle`
+([Handle server](handle-server.md)). When the old installation has one
+(`handle.dir`, usually `[dspace]/handle-server/` with `config.dct`):
 
-- keep `[dspace]/handle-server/` (keys `admpriv.bin`, `privkey.bin`,
-  `config.dct`, `sitebndl.zip`) — the migration does not touch it;
-- run it from the backend image, which contains DSpace's handle plugin, e.g. a
-  `docker-compose.override.yml` service with the image of `backend`,
-  `entrypoint: ["/dspace/bin/start-handle-server"]`, the old handle-server
-  directory mounted at `/dspace/handle-server`, the DSpace database settings
-  (`x-dspace-env` in `docker-compose.yml`) and port 2641 (TCP+UDP) and 8000
-  published; `config.dct` must point at the new address if it changes.
+- `make adopt-propose` copies the directory (keys `privkey.bin`, `admpriv.bin`,
+  `config.dct`, `siteinfo`, `sitebndl.zip`; not the logs) into
+  `adopt/proposal/handle-server/` (`INSTALL=1`: to `./handle-server`), sets
+  `HANDLE_SERVER_ENABLED=1` when the old server was running (`0` otherwise) and
+  `HANDLE_PORT` / `HANDLE_HTTP_PORT` when it used other ports than 2641 / 8000;
+- `make adopt` stops the old server with the other services (its systemd unit,
+  or `kill <pid>` when it was started with `bin/start-handle-server`): it holds
+  port 2641, which the new one needs. Rollback starts it again;
+- the verification resolves the sample handles through the new handle server.
 
-This is not automated yet: check it on a test copy first.
+The same keys, prefix and site record are used, so nothing has to be
+registered again as long as the public address and the ports stay the same.
+If the server moves to another address, see
+[Changing the address](handle-server.md#changing-the-address-or-the-ports).
+A `config.dct` that does not use `org.dspace.handle.HandlePlugin` is reported:
+the stack's handle server does not start with it.
+
+## Submission forms
+
+Customised `submission-forms.xml` and `item-submission.xml` are proposed as
+`site/dspace-config/submission-forms.xml.example` /
+`item-submission.xml.example`, **not enabled**. DSpace 10 validates the forms at
+startup and the backend does not start with an invalid one; forms written for
+7/8/9 often are (input types, steps or vocabularies that changed). Review them
+against the DSpace 10 defaults (`adopt/proposal/diffs/` shows what was changed
+on the old installation), try them on a test copy, then enable them by renaming:
+
+    mv site/dspace-config/submission-forms.xml.example site/dspace-config/submission-forms.xml
+    mv site/dspace-config/item-submission.xml.example site/dspace-config/item-submission.xml
+    docker compose restart backend cron
+
+If the backend then does not become healthy, `docker compose logs backend`
+names the problem; renaming the files back restores the default forms.
 
 ## Rollback
 

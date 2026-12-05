@@ -152,7 +152,14 @@ CONFIG_FILE_GLOBS = [
 IGNORED_SUFFIXES = (".old", ".new", ".bak", "~", ".orig", ".dpkg-old", ".dpkg-dist", ".rpmnew", ".rpmsave", ".swp")
 # Customised files that are activated in site/dspace-config/ (all other customised
 # files are proposed as *.example, i.e. inactive, for a review).
-ACTIVE_CONFIG_FILES = re.compile(r"^(emails/.*|item-submission\.xml|submission-forms\.xml|controlled-vocabularies/.*)$")
+ACTIVE_CONFIG_FILES = re.compile(r"^(emails/.*|controlled-vocabularies/.*)$")
+# Customised submission forms: proposed inactive (*.example) too, with a warning.
+# DSpace 10 validates them at startup and the backend does not start with an
+# invalid one, and forms written for 7/8/9 often are (removed input types,
+# renamed steps, missing vocabularies).
+REVIEW_CONFIG_FILES = re.compile(r"^(item-submission\.xml|submission-forms\.xml)$")
+# Not copied from an old handle server directory: logs and transaction state.
+HANDLE_DIR_IGNORE = ("logs", "error.log*", "access.log*", "txns", "delete_this_to_stop_server")
 # Crontab commands and what the stack's Cronicle does about them (images/cron/jobs.json).
 CRONICLE_DEFAULTS = {
     "filter-media": "default Cronicle task",
@@ -571,6 +578,72 @@ def asset_path(internal_id):
     return "{}/{}/{}/{}".format(internal_id[0:2], internal_id[2:4], internal_id[4:6], internal_id)
 
 
+def parse_handle_config(text):
+    """What the stack needs from a handle server's config.dct: ports, bind address, storage.
+
+    {"tcp_port": "2641", "http_port": "8000", "bind_address": "192.0.2.10",
+     "storage_class": "org.dspace.handle.HandlePlugin"}; missing entries are None.
+    """
+    result = {"tcp_port": None, "http_port": None, "bind_address": None, "storage_class": None}
+    section = None
+    for line in text.splitlines():
+        m = re.match(r'\s*"(\w+)"\s*=\s*(?:"([^"]*)"|\{)', line)
+        if not m:
+            if re.match(r"\s*}", line):
+                section = None
+            continue
+        key, value = m.group(1), m.group(2)
+        if value is None:
+            section = key
+        elif key == "bind_port" and section == "hdl_tcp_config":
+            result["tcp_port"] = value
+        elif key == "bind_port" and section == "hdl_http_config":
+            result["http_port"] = value
+        elif key == "bind_address" and result["bind_address"] is None:
+            result["bind_address"] = value
+        elif key == "storage_class":
+            result["storage_class"] = value
+    return result
+
+
+def site_config_destination(rel):
+    """Where a customised config file of the old installation goes in site/, and a note.
+
+    Returns (path relative to site/, active, note).
+    """
+    if rel == "default.license":
+        return os.path.join("license", "default.license"), True, "replaces the stack's Polish default licence"
+    if ACTIVE_CONFIG_FILES.match(rel):
+        return os.path.join("dspace-config", rel), True, "active; check it against DSpace {}".format(TARGET_MAJOR)
+    if REVIEW_CONFIG_FILES.match(rel):
+        return (
+            os.path.join("dspace-config", rel + ".example"),
+            False,
+            "INACTIVE (.example): review before enabling, DSpace {} refuses invalid forms and the backend "
+            "then does not start; enable by renaming it to {}".format(TARGET_MAJOR, os.path.basename(rel)),
+        )
+    return os.path.join("dspace-config", rel + ".example"), False, "inactive (.example): review, then rename"
+
+
+def handle_settings(handle):
+    """.env settings for the stack's handle server taken over from the old one: [(key, value, comment)]."""
+    if not handle.get("server_dir"):
+        return []
+    conf = handle.get("config") or {}
+    result = [
+        (
+            "HANDLE_SERVER_ENABLED",
+            "1" if handle.get("running") else "0",
+            "Handle server: the old one was {}".format("running" if handle.get("running") else "not running"),
+        )
+    ]
+    if conf.get("tcp_port") and conf["tcp_port"] != "2641":
+        result.append(("HANDLE_PORT", conf["tcp_port"], "Port of the old handle server (in its site record)"))
+    if conf.get("http_port") and conf["http_port"] != "8000":
+        result.append(("HANDLE_HTTP_PORT", conf["http_port"], "HTTP port of the old handle server"))
+    return result
+
+
 def md5_file(path):
     digest = hashlib.md5()
     with open(path, "rb") as fh:
@@ -944,9 +1017,13 @@ class Discovery:
                 Finding.DECISION,
                 "config",
                 "Customised files in {}/config: {}. make adopt-propose puts them "
-                "into site/ (forms and e-mails active, others as .example) with diffs; check them against "
-                "DSpace {}.".format(
-                    self.d["dspace_dir"], ", ".join("{} ({})".format(r, st) for r, st in files), TARGET_MAJOR
+                "into site/ (e-mails and vocabularies active, others as .example) with diffs; check them against "
+                "DSpace {}. Submission forms stay inactive (.example): DSpace {} refuses invalid forms and "
+                "the backend then does not start: review them before enabling (docs/adopt.md).".format(
+                    self.d["dspace_dir"],
+                    ", ".join("{} ({})".format(r, st) for r, st in files),
+                    TARGET_MAJOR,
+                    TARGET_MAJOR,
                 ),
             )
 
@@ -1178,6 +1255,7 @@ class Discovery:
         if os.path.isfile(self.hp(os.path.join(hs_dir, "config.dct"))):
             h["server_dir"] = hs_dir
             h["files"] = sorted(os.listdir(self.hp(hs_dir)))
+            h["config"] = parse_handle_config(read_text(self.hp(os.path.join(hs_dir, "config.dct"))) or "")
         self.d["handle"] = h
         if self.d["database"].get("reachable"):
             rows = self.old_db.query(
@@ -1209,14 +1287,36 @@ class Discovery:
                 "handle",
                 "Handle prefix {} -> handle__P__prefix (handles stay the same).".format(h["prefix"]),
             )
-        if h["server_dir"] or h["running"]:
+        conf = h.get("config") or {}
+        if h["server_dir"]:
+            self.add(
+                Finding.AUTO,
+                "handle",
+                "Handle server {} ({}, ports {}/tcp+udp, {}/http): the proposal copies the directory (keys, "
+                "config.dct, siteinfo) into the stack's handle-server/ and sets HANDLE_SERVER_ENABLED={} "
+                "(docs/handle-server.md).".format(
+                    "running" if h["running"] else "configured but not running",
+                    h["server_dir"],
+                    conf.get("tcp_port") or "?",
+                    conf.get("http_port") or "?",
+                    1 if h["running"] else 0,
+                ),
+            )
+            if conf.get("storage_class") != "org.dspace.handle.HandlePlugin":
+                self.add(
+                    Finding.DECISION,
+                    "handle",
+                    "{}/config.dct does not use org.dspace.handle.HandlePlugin (storage_class {}): the stack's "
+                    "handle server refuses to start with it. Add the plugin lines as bin/make-handle-config "
+                    "does (docs/handle-server.md).".format(h["server_dir"], conf.get("storage_class")),
+                )
+        elif h["running"]:
             self.add(
                 Finding.DECISION,
                 "handle",
-                "Handle server {} ({}): the stack does not run it. Keep "
-                "{}/ (keys, config.dct) and see docs/adopt.md#handle-server; until it runs again in the "
-                "new setup, hdl.handle.net links to this repository do not resolve.".format(
-                    "running" if h["running"] else "configured", h["server_dir"] or "?", h["server_dir"] or hs_dir
+                "A handle server is running, but {}/config.dct was not found: copy its directory into the "
+                "stack's handle-server/ by hand (docs/handle-server.md#adopting-an-existing-handle-server).".format(
+                    hs_dir
                 ),
             )
 
@@ -1524,6 +1624,19 @@ class Discovery:
                     "command": "sudo -u {} pm2 stop all".format(user),
                 }
             )
+        # A handle server started with bin/start-handle-server (nohup, no unit):
+        # it holds port 2641, which the stack's handle server needs.
+        if processes["handle_server"] and not any(s["what"] == "handle server" for s in stop):
+            for p in processes["handle_server"]:
+                user = self.user_by_uid(p["uid"]) or "dspace"
+                stop.append(
+                    {
+                        "unit": None,
+                        "what": "handle server (pid {}, no systemd unit found)".format(p["pid"]),
+                        "command": "kill {}".format(p["pid"]),
+                        "start": "sudo -u {} {}/bin/start-handle-server".format(user, self.d["dspace_dir"]),
+                    }
+                )
         solr_units = [n for n in names if re.search(r"solr", n, re.I)]
         self.d["services"] = {
             "running": running,
@@ -1531,7 +1644,8 @@ class Discovery:
             "solr_stop": ["systemctl stop " + n for n in solr_units]
             or (["solr stop -all   # as the solr user"] if processes["solr"] else []),
             "start_commands": [
-                s["command"].replace(" stop ", " start ").replace("pm2 stop all", "pm2 resurrect") for s in stop
+                s.get("start") or s["command"].replace(" stop ", " start ").replace("pm2 stop all", "pm2 resurrect")
+                for s in stop
             ],
         }
         if running:
@@ -2004,6 +2118,13 @@ def propose(args, disc, d):
         )
 
     handle = d.get("handle") or {}
+    for key, value, comment in handle_settings(handle):
+        set_env_line(lines, key, value, comment=comment)
+    if handle.get("server_dir"):
+        # Keys, config.dct, siteinfo: what the registered prefix is tied to.
+        hs_out = os.path.join(out, "handle-server")
+        shutil.copytree(disc.hp(handle["server_dir"]), hs_out, ignore=shutil.ignore_patterns(*HANDLE_DIR_IGNORE))
+        os.chmod(hs_out, 0o700)
     if handle.get("additional_prefixes_needed"):
         set_env_line(
             lines,
@@ -2073,17 +2194,13 @@ def propose(args, disc, d):
     files = [(f["path"], f["status"]) for f in d["config_diff"]["files"]]
     diffs_dir = os.path.join(out, "diffs")
     site_files = []
+    review = []
     for rel, status in files:
         src = os.path.join(diff.config_dir, rel)
-        if rel == "default.license":
-            dest = os.path.join(site, "license", "default.license")
-            note = "replaces the stack's Polish default licence"
-        elif ACTIVE_CONFIG_FILES.match(rel):
-            dest = os.path.join(site, "dspace-config", rel)
-            note = "active; check it against DSpace {}".format(TARGET_MAJOR)
-        else:
-            dest = os.path.join(site, "dspace-config", rel + ".example")
-            note = "inactive (.example): review, then rename"
+        dest_rel, _active, note = site_config_destination(rel)
+        dest = os.path.join(site, dest_rel)
+        if REVIEW_CONFIG_FILES.match(rel):
+            review.append((rel, os.path.relpath(dest, out)))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copyfile(src, dest)
         site_files.append((rel, status, os.path.relpath(dest, out), note))
@@ -2118,6 +2235,35 @@ def propose(args, disc, d):
             ),
             "network): only local.cfg was used, and other files were not compared.",
         ]
+    if review:
+        readme += [
+            "",
+            "WARNING: customised submission forms are NOT enabled ({}).".format(", ".join(r for r, _ in review)),
+            "Review them before enabling: DSpace {} refuses invalid forms and the backend then does not".format(
+                TARGET_MAJOR
+            ),
+            "start. Port your changes (diffs/ shows them) onto the DSpace {} default files, test on a".format(
+                TARGET_MAJOR
+            ),
+            "copy, then enable by renaming, e.g.:",
+        ]
+        readme += ["  mv {} {}".format(dest, dest[: -len(".example")]) for _, dest in review]
+        readme += ["and restart the backend (docker compose restart backend cron)."]
+    hs = handle.get("server_dir")
+    if hs:
+        readme += [
+            "",
+            "Handle server: {} copied into handle-server/ (keys, config.dct, siteinfo; without logs).".format(hs),
+            "  {}".format(
+                "HANDLE_SERVER_ENABLED=1: the old one was running; the stack runs it after make adopt."
+                if handle.get("running")
+                else "HANDLE_SERVER_ENABLED=0: the old one was not running; set 1 to run it in the stack."
+            ),
+            "  INSTALL=1 puts it at ./handle-server (HANDLE_SERVER_DIR); by hand: cp -a handle-server <stack>/.",
+            "  The old server must be stopped first (port {}); see docs/handle-server.md.".format(
+                ((handle.get("config") or {}).get("tcp_port")) or "2641"
+            ),
+        ]
     readme += ["", "Diffs of modified files: diffs/."]
     with open(os.path.join(out, "README.txt"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(readme) + "\n")
@@ -2127,12 +2273,16 @@ def propose(args, disc, d):
         "decisions": len(decisions),
         "skipped": len(skipped),
         "files": site_files,
+        "review_before_enabling": [r for r, _ in review],
+        "handle_server": bool(hs),
         "upstream_compared": diff.upstream_ok,
     }
     with open(os.path.join(out, "proposal.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=2)
     print("\n".join(readme))
-    print("\nProposal written to {}/ (.env, site/, README.txt, diffs/).".format(out))
+    print(
+        "\nProposal written to {}/ (.env, site/, {}README.txt, diffs/).".format(out, "handle-server/, " if hs else "")
+    )
     if args.install:
         install_proposal(out)
     return summary
@@ -2149,7 +2299,17 @@ def install_proposal(out):
     shutil.copyfile(os.path.join(out, ".env"), env_dst)
     os.chmod(env_dst, 0o600)
     shutil.copytree(os.path.join(out, "site"), site_dst)
-    print("Installed .env and site/ into {}. Next: make web-configure, then make adopt.".format(REPO))
+    installed = ".env and site/"
+    hs_src = os.path.join(out, "handle-server")
+    hs_dst = os.path.join(REPO, "handle-server")
+    if os.path.isdir(hs_src):
+        if os.path.exists(hs_dst):
+            print("NOTE: {} already exists, not touching it; the old handle server is in {}.".format(hs_dst, hs_src))
+        else:
+            shutil.copytree(hs_src, hs_dst)
+            os.chmod(hs_dst, 0o700)
+            installed += " and handle-server/"
+    print("Installed {} into {}. Next: make web-configure, then make adopt.".format(installed, REPO))
 
 
 # ------------------------------------------------------------------ migrate
@@ -2386,6 +2546,8 @@ def migrate(args, disc, d):
     if disc.root == "/" and os.path.isdir(disc.proc_dir):
         still = disc.classify_processes(disc.scan_processes())
         busy = still["tomcat"] + still["dspace_jar"] + still["node_ui"]
+        if env.get("HANDLE_SERVER_ENABLED") == "1":
+            busy += still["handle_server"]  # holds the port the stack's handle server needs
         if busy:
             print("  WARNING: still running: " + "; ".join(p["cmdline"][:100] for p in busy))
             if not confirm("Continue anyway (writes after the dump would be lost)?", args.yes and args.force):
@@ -2485,7 +2647,12 @@ def print_after(d, ok):
         "(and disable the old units so they do not start at boot)."
     )
     print("  - Front proxy: see the report (Caddy on 80/443, or the old web server proxying to the stack).")
-    print("  - The handle server, LDAP/Shibboleth and custom themes need manual work (see the report).")
+    if (d.get("handle") or {}).get("server_dir"):
+        print(
+            "  - Handle server: runs in the stack when HANDLE_SERVER_ENABLED=1 (docker compose ps handle); "
+            "test it as in docs/handle-server.md#testing."
+        )
+    print("  - LDAP/Shibboleth and custom themes need manual work (see the report).")
     print(
         "  - Rollback: docker compose down; start the old services again: "
         + "; ".join(svc.get("start_commands") or ["systemctl start tomcat9"])
@@ -2578,6 +2745,25 @@ def verify(args, disc, d):
         not bad,
         "{}/{} OK{}".format(len(handles) - len(bad), len(handles), ("; " + ", ".join(bad[:5])) if bad else ""),
     )
+    env = read_env_file(os.path.join(REPO, ".env"))
+    if env.get("HANDLE_SERVER_ENABLED") == "1":
+        # The stack's handle server (docs/handle-server.md): its HTTP interface,
+        # through the DSpace plugin and the new database.
+        port = env.get("HANDLE_HTTP_PORT") or "8000"
+        run(compose_cmd() + ["up", "-d", "--wait", "handle"], cwd=REPO, check=False)  # it starts after the backend
+        bad = []
+        for h in handles:
+            r = stack_exec(
+                "handle",
+                "curl -fsS 'http://localhost:{}/api/handles/{}' | grep -q '\"responseCode\":1'".format(port, h),
+            )
+            if r.returncode != 0:
+                bad.append(h)
+        check(
+            "handle server resolves (sample)",
+            handles and not bad,
+            "{}/{} OK{}".format(len(handles) - len(bad), len(handles), ("; " + ", ".join(bad[:5])) if bad else ""),
+        )
 
     files = old.get("sample_bitstreams") or []
     bad, before = [], []

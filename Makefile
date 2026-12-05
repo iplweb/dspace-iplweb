@@ -18,7 +18,7 @@ help:
 	@echo "  make dspace ARGS=…  run the DSpace CLI, e.g. ARGS='index-discovery -b'"
 	@echo "  make create-admin   create the first administrator from ADMIN_* in .env"
 	@echo "  make reseed-texts   overwrite the UI-edited privacy statement, user agreement and licence with site/ (asks first)"
-	@echo "  make backup         pg_dump into backups/"
+	@echo "  make backup         pg_dump (+ the handle server directory, if any) into backups/"
 	@echo "  make import DB=… ASSETSTORE=… [STATISTICS=dir]   import an existing DSpace (see scripts/import.sh)"
 	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
 	@echo "  make adopt-report   take over a classic DSpace 7/8/9 on this server: what is there (read-only)"
@@ -89,10 +89,19 @@ reseed-texts:
 	 fi
 	$(COMPOSE) exec backend dspace-seed-site-texts --force
 
+# The handle server directory (keys, config.dct, siteinfo) too, when there is one:
+# tar runs in a container because the files belong to root, mode 600.
+HANDLE_DIR = $(or $(call envval,HANDLE_SERVER_DIR),./handle-server)
+
 backup:
 	@mkdir -p backups
 	$(COMPOSE) exec -T db pg_dump -U dspace -Fc dspace > backups/dspace-$$(date +%Y%m%d-%H%M%S).dump
 	@ls -lh backups | tail -1
+	@if [ -d "$(HANDLE_DIR)" ]; then \
+	    f=backups/handle-server-$$(date +%Y%m%d-%H%M%S).tar.gz; \
+	    (umask 077; $(COMPOSE) run --rm --no-deps -T --entrypoint tar handle -C /dspace/handle-server -czf - . > "$$f") \
+	        && echo "Handle server directory (private keys, unencrypted): $$f"; \
+	 fi
 
 import:
 	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)" $(if $(STATISTICS),--statistics "$(STATISTICS)")

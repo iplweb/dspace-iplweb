@@ -13,3 +13,4 @@ postgres/postgresql.local.env
 .configure-restart
 .configure-backup/
 /adopt/
+/handle-server/
