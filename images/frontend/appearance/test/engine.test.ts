@@ -51,6 +51,7 @@ import {
   decodeCssEscapes,
 } from '../../overlay/src/app/appearance/engine/sanitize';
 import {
+  cloneTheme,
   DEFAULT_THEME,
   HEADER_VARIANTS,
   HOME_SECTIONS,
@@ -415,7 +416,7 @@ describe('contrast of every rendered colour pair', () => {
   it('lists the pairs the CSS paints, tables and statistics included', () => {
     const whats = contrastPairs(DEFAULT_THEME, 'dark').map((p) => p.what);
     for (const what of ['text', 'table stripes', 'table rows (hover)', 'text on surfaces (facets, table head, breadcrumbs, input addons)',
-      'primary buttons (hover)', 'badges (info)', 'footer text', 'banner text', 'form placeholders', 'menu headings']) {
+      'primary buttons (hover)', 'badges (info)', 'footer text', 'banner text', 'form placeholders', 'menu headings, e-mail in the user menu']) {
       assert.ok(whats.includes(what), what);
     }
   });
@@ -522,6 +523,74 @@ describe('two stages: layout schemes, palettes, font sets', () => {
       assert.ok(boxes.length > 5, l.id);
       for (const b of boxes) {
         assert.ok(b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 120.01 && b.y + b.h <= 80.01, `${l.id} ${JSON.stringify(b)}`);
+      }
+    }
+  });
+});
+
+describe('admin sidebar', () => {
+  const styles = ['theme', 'neutral', 'dark', 'dspace'] as const;
+  it('reads themes saved before the setting as "theme" (derived from the palette)', () => {
+    const stored = { ...cloneTheme(DEFAULT_THEME) } as Record<string, unknown>;
+    delete stored.admin;
+    const { theme, errors } = validateTheme(stored);
+    assert.deepEqual(errors, []);
+    assert.equal(theme.admin.sidebar, 'theme');
+    assert.equal(validateTheme({}).theme.admin.sidebar, 'theme');
+  });
+  it('validates the style and the custom colours', () => {
+    const { theme, errors } = validateTheme({ admin: { sidebar: 'pink', bg: 'url(x)', text: '#fff', extra: 1 } });
+    assert.equal(theme.admin.sidebar, 'theme');
+    assert.equal(theme.admin.bg, DEFAULT_THEME.admin.bg);
+    assert.equal(theme.admin.text, '#fff');
+    assert.equal(errors.length, 3, errors.join('; '));
+  });
+  it('lists every state of the sidebar among the contrast pairs', () => {
+    const whats = contrastPairs(DEFAULT_THEME, 'light').map((p) => p.what);
+    for (const what of ['admin sidebar text', 'admin sidebar icons', 'admin sidebar (hover)', 'admin sidebar open section',
+      'admin sidebar (current page)', 'admin sidebar current page marker', 'admin sidebar focus ring', 'admin sidebar title']) {
+      assert.ok(whats.includes(what), what);
+    }
+  });
+  it('passes contrast for every derived style × palette in both modes (AAA for the high-contrast one)', () => {
+    const failures: string[] = [];
+    for (const sidebar of styles) {
+      for (const palette of PALETTES) {
+        const theme = composeTheme('classic', palette.id);
+        theme.admin.sidebar = sidebar;
+        failures.push(...contrastFailures(theme, `${sidebar} + ${palette.id}`, palette.id === 'accessible')
+          .filter((f) => f.includes('admin sidebar')));
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+  it('is calm by default: the theme style is light in light mode and dark in dark mode', () => {
+    const css = renderTheme(DEFAULT_THEME).css;
+    assert.match(css, /nav#admin-sidebar:not\(#ap-admin\) \{ background-color: #f8f9fa;/);
+    assert.match(css, /\[data-bs-theme="dark"\]\) nav#admin-sidebar:not\(#ap-admin\) \{ background-color: #/);
+    // the expanded section's animated inline background is overridden
+    assert.match(css, /div\.expanded:has\(> a\[aria-haspopup="menu"\]\) \{ background-color: [^;]+ !important; \}/);
+  });
+  it('warns when custom colours do not read', () => {
+    const { theme } = validateTheme({ admin: { sidebar: 'custom', bg: '#777777', text: '#888888', accent: '#7a7a7a' } });
+    assert.ok(renderTheme(theme).warnings.some((w) => w.includes('admin sidebar text')));
+    const ok = validateTheme({ admin: { sidebar: 'custom', bg: '#102a43', text: '#f0f4f8', accent: '#ffb020' } }).theme;
+    assert.deepEqual(renderTheme(ok).warnings, []);
+  });
+});
+
+describe('browse indexes', () => {
+  it('lists browse values evenly and keeps them out of the cards and gallery layouts', () => {
+    for (const layout of ['list', 'cards', 'gallery', 'compact'] as const) {
+      const theme = cloneTheme(DEFAULT_THEME);
+      theme.results.layout = layout;
+      const css = renderTheme(theme).css;
+      assert.match(css, /:has\(> li ds-browse-entry-list-element\) \{ columns: /, layout);
+      // result rules only touch the list of objects: not browse values, not the page-size drop-down
+      const results = css.split('\n').filter((l) => /ds-browse-by\) ds-object-list ul/.test(l));
+      assert.ok(results.length > 0, layout);
+      for (const line of results) {
+        assert.match(line, /ul\.list-unstyled\[data-test="objects"\]:not\(:has\(> li ds-browse-entry-list-element\)\)/, layout);
       }
     }
   });

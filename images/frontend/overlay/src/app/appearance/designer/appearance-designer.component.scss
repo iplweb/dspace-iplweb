@@ -15,7 +15,10 @@
 // The designer covers the whole window; the admin sidebar would stay on top
 // of it (the page content is its own stacking context). Angular removes this
 // rule together with the component.
-::ng-deep ds-admin-sidebar {
+// The same for a header placed in a side column or at the bottom by the
+// published theme (it is fixed/sticky above the page content).
+::ng-deep ds-admin-sidebar,
+::ng-deep ds-header-navbar-wrapper {
   display: none !important;
 }
 
@@ -561,4 +564,34 @@
   .ap-rail-stage { display: none; }
   .ap-panel { flex: 0 0 45vh; border-right: 0; }
   .ap-devices, .ap-theme-name { display: none; }
+}
+
+// Admin sidebar step: the sidebar in both modes, with its states
+.ap-admin-samples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+
+.ap-admin-sample {
+  border: 1px solid;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 13px;
+
+  .ap-adm-head {
+    padding: .5rem .75rem;
+    font-weight: 700;
+  }
+
+  .ap-adm-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem .75rem;
+  }
+
+  .ap-adm-sub {
+    padding: .35rem .75rem .35rem 2.4rem;
+  }
 }

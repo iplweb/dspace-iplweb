@@ -64,6 +64,7 @@ validation fills defaults and reports what it dropped. Shape:
 | `results` | `layout`: `list` / `compact` / `cards` / `gallery`; `columns` 2–5; `filters`: `left` / `right` / `top` / `hidden`; `thumbnails` | search and browse lists |
 | `item` | `layout`: `classic` / `hero` / `wide` / `reading` / `reversed` | item pages |
 | `footer` | `variant`: `default` / `minimal` / `centered` / `dark` / `light` | CSS only |
+| `admin` | `sidebar`: `theme` / `neutral` / `dark` / `dspace` / `custom`; `bg`, `text`, `accent` (colours of `custom`) | the administrators' sidebar; absent in themes saved before it: `theme` |
 | `customCss`, `customCssExternal` | extra CSS (≤ 100 kB); external `@import`/`url()` only when the flag is set | sanitised |
 | `meta` | `savedAt`, `savedBy`, `note` | written on publish |
 
@@ -171,6 +172,85 @@ The designer previews either mode (sun / moon buttons in the top bar); in the
 colours step the opposite mode's colours are edited as `scheme.alternate`
 (each with "back to the derived colour"). Contrast warnings cover both modes.
 
+### Administrator sidebar
+
+The left sidebar administrators see (collapsed icons, the panel that slides
+out, open sections with their sub-items, the pin toggle at the bottom) takes
+its colours from `admin.sidebar` (`engine/admin.ts`), in the *Admin panel*
+step of the colour stage:
+
+| Style | Look |
+|---|---|
+| `theme` (default) | from the palette of the mode shown: surface background, body text, the main colour marks the current page; light in light mode, dark in dark mode |
+| `neutral` | greys only: light grey in light mode, graphite in dark mode |
+| `dark` | dark in both modes, tinted with the main colour |
+| `dspace` | upstream DSpace navy, with the states below fixed |
+| `custom` | `admin.bg`, `admin.text`, `admin.accent`, the same in both modes |
+
+The title bar, hover, open sections, the current page (tint + bar on the left,
+bold), the keyboard focus ring and the scrollbar are derived from those three
+colours; for the derived styles text is moved to 7:1 and icons and markers to
+4.5:1 on every background they sit on, so all 16 palettes pass AAA; custom
+colours are kept as set and get contrast warnings like other colours. All of
+it is in `contrastPairs()`.
+
+Upstream problems this fixes: the sidebar was a fixed dark navy whatever the
+theme; links got *dimmer* on hover and stayed dim after a click (`:focus`);
+an open section kept the navy background from its animation (inline style,
+overridden with `!important`); the current page was not marked anywhere.
+The build step adds `routerLinkActive="ap-current"` and
+`aria-current="page"` to the admin sidebar's links and to the menu links
+(`link-menu-item`), so the top menu marks the current page as well (a bar in
+the link's colour: under it in a horizontal menu, on the left in drop-downs
+and the side column).
+
+The designer's preview frame hides the admin sidebar (the site as visitors
+see it) except in the *Admin panel* step, which also shows a sample of every
+state in both modes. Picking a ready-made set keeps the sidebar setting.
+
+### Header drop-downs
+
+The language menu and the log-in / user menu in the header are
+`ngbDropdown`s that upstream fixes to `bottom-right`; with the menu at the
+bottom of the window (*bottom*) or in a side column (*side*) they were cut
+off. The build step gives them the placements `bottom-end bottom-start
+top-end top-start` (Popper takes the first one that fits), and in the side
+column only the menu scrolls, not the column, so a drop-down opened at its
+bottom goes up over the page.
+
+### Browse indexes
+
+Browse indexes of values (`/browse/subject`, `/browse/author`, …: a term and
+the number of its items) are a plain list whatever the results layout: term
+left, count right, one row each with a rule below, long terms wrapped, in
+columns of at least 20rem on wide screens (up to three). Indexes of items
+(`/browse/title`, `/browse/dateissued`) use the results layout like the
+search page. The results layout CSS applies only to the list of objects
+(`ul[data-test="objects"]`), not to the lists in the page-size drop-down.
+
+### Narrow screens
+
+Side and bottom menus, mega menus and the other header variants apply from
+the `md` breakpoint up; below it every layout uses DSpace's mobile header
+(logo, icons, hamburger). Nothing may make the page wider than the window
+(`document.documentElement.scrollWidth <= innerWidth` at 375 and 768 px).
+Two things broke that:
+
+- DSpace stores the CSS variables it needs in code (Bootstrap breakpoints,
+  admin sidebar widths) once at start-up; on client-rendered routes (browse,
+  search, admin) the theme stylesheet has not loaded yet, so the header
+  stayed in desktop mode on phones (the width was classified without
+  breakpoints) and the admin sidebar got no room. `appearance/css-variables.ts`
+  reads them again whenever a stylesheet loads and then reports the window
+  size again.
+- Absolutely positioned screen-reader texts inside a horizontal scroller
+  escape it unless the scroller is positioned (recent items as a scroller).
+- DSpace's home banner draws shades 300px beyond its container
+  (`.container::before/::after`); `.background-image-container` clips them.
+- The bottom footer links and the pagination wrap.
+- The hidden submit button of the date range filter (`.sr-only` in a
+  `.row`) got the row's `width: 100%`; it is kept at 1px.
+
 ### Two stages: page layout and colour scheme
 
 A look is chosen in two independent stages (`engine/schemes.ts`):
@@ -249,8 +329,8 @@ by the backend):
   its details: header & menu, home page, results pages, item page, footer,
   shapes); stage 2 *Colour scheme* (palette swatches in both modes, then single
   colours with "derive from the main colour", the light/dark settings and
-  contrast warnings) and *Fonts* (font sets, the palette's suggestion marked,
-  then single fonts); more: custom CSS (CodeMirror 6, lazy loaded from the
+  contrast warnings), *Fonts* (font sets, the palette's suggestion marked,
+  then single fonts) and *Admin panel* (the administrators' sidebar); more: custom CSS (CodeMirror 6, lazy loaded from the
   image, live), imitate a site, history / import / export. Each stage shows
   what the draft uses now, or "custom";
 - every change is rendered by the same engine and posted to the iframe
@@ -323,7 +403,11 @@ by the backend):
    mode, light, dark, or their device's setting) and whether the header shows
    the switch; the sun/moon buttons at the top preview (and, in *Colours*,
    edit) the other mode.
-5. *Discard changes* returns the draft to what is published. An unpublished
+5. *Admin panel* (in the colour stage): the colours of your own left
+   sidebar — like the site, neutral greys, dark, the classic DSpace navy, or
+   your own three colours. The preview shows the sidebar while this step is
+   open.
+6. *Discard changes* returns the draft to what is published. An unpublished
    draft is kept in the browser (it survives a reload of the designer).
 
 If a published look makes the site unusable, open any page with

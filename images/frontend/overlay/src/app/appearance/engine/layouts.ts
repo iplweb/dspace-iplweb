@@ -12,8 +12,16 @@ import { Theme } from './theme.model';
 const MD = '(min-width: 768px)';
 const LG = '(min-width: 992px)';
 
+/**
+ * The list of objects in an object list (not the lists in its page-size
+ * drop-down), when it lists items and other objects; browse indexes of
+ * values (subject, author) are BROWSE_VALUES.
+ */
+const OBJECT_UL = 'ul.list-unstyled[data-test="objects"]:not(:has(> li ds-browse-entry-list-element))';
 /** Search and browse result lists (not the home page community list). */
-const RESULT_LIST = ':is(ds-search-results, ds-browse-by) ds-object-list ul.list-unstyled';
+const RESULT_LIST = `:is(ds-search-results, ds-browse-by) ds-object-list ${OBJECT_UL}`;
+/** Values of a browse index (subjects, authors…): term + number of items. */
+const BROWSE_VALUES = 'html[data-ap] ds-browse-by ds-object-list ul.list-unstyled[data-test="objects"]:has(> li ds-browse-entry-list-element)';
 /** Public pages with a filter sidebar (not the workspace / admin search pages). */
 const SIDEBAR_ROW = 'ds-page-with-sidebar:not(:is(ds-my-dspace-page, ds-admin-search-page, ds-admin-workflow-page) ds-page-with-sidebar) .row-with-sidebar';
 
@@ -104,7 +112,7 @@ ${H('compact')} #main-site-header-container { column-gap: .75rem !important; }`)
   ${H('side')} .inner-wrapper > main { grid-area: main; min-width: 0; }
   ${H('side')} .inner-wrapper > ds-footer { grid-area: footer; }
   ${H('side')} .inner-wrapper > ds-header-navbar-wrapper { grid-area: nav; position: sticky; top: 0; align-self: start;
-    height: 100vh; overflow-y: auto; z-index: 5; background: var(--ds-header-bg); border-right: 1px solid var(--ap-nav-border);
+    height: 100vh; z-index: 5; background: var(--ds-header-bg); border-right: 1px solid var(--ap-nav-border);
     box-shadow: var(--ap-shadow); }
   ${H('side')} #header-navbar-wrapper { border-bottom: 0 !important; height: 100%;
     border-right: var(--ds-header-navbar-border-bottom-height) solid var(--ds-header-navbar-border-bottom-color); }
@@ -112,8 +120,10 @@ ${H('compact')} #main-site-header-container { column-gap: .75rem !important; }`)
   ${H('side')} #main-site-header-container { flex-direction: column !important; align-items: stretch !important;
     justify-content: flex-start !important; height: 100% !important; max-width: none; padding: 1.75rem 1.25rem;
     row-gap: 1.5rem !important; }
+  /* the menu scrolls, not the column: the header drop-downs (language, log in)
+     at the bottom open upwards over the page instead of being cut off */
   ${H('side')} #header-left { flex-direction: column !important; align-items: flex-start !important; height: auto !important;
-    flex: 0 0 auto !important; row-gap: 1.5rem !important; }
+    flex: 0 1 auto !important; min-height: 0; overflow-y: auto; row-gap: 1.5rem !important; }
   ${H('side')} #header-logo { max-width: 100%; height: auto; max-height: var(--ds-header-logo-height); }
   ${H('side')} #desktop-navbar, ${H('side')} #main-site-navigation { width: 100%; flex-direction: column !important;
     align-items: stretch !important; height: auto !important; align-self: stretch !important; }
@@ -137,7 +147,6 @@ ${H('bottom')} #header-navbar-wrapper { border-bottom: 0 !important;
 ${H('bottom')} #main-site-header { box-shadow: 0 -6px 18px rgba(0, 0, 0, .12); }
 ${H('bottom')} #mobile-navbar-wrapper { top: auto !important; bottom: 100%; }
 ${H('bottom')} #main-site-navigation .nav-dropdown-menu { top: auto !important; bottom: 100%; border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0; }
-${H('bottom')} #main-site-header .dropdown-menu.show:not(.nav-dropdown-menu) { inset: auto 0 100% auto !important; transform: none !important; }
 ${H('bottom')} ds-notifications-board .notifications-wrapper.bottom { bottom: calc(var(--ds-header-height) + 1rem); }`);
       break;
     case 'overlay':
@@ -253,7 +262,10 @@ html[data-ap] ds-home-page ds-search-form .btn { padding-left: 1.5rem; padding-r
     const ul = 'html[data-ap] ds-recent-item-list ul.list-unstyled';
     parts.push(`
 ${ul} { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .25rem .25rem 1rem !important;
-  scrollbar-width: thin; }
+  scrollbar-width: thin; position: relative; }
+/* position: the screen-reader texts (.sr-only, position: absolute) of the
+   cards would otherwise escape the scroller and widen the page on phones */
+${ul} > li { position: relative; }
 ${ul} > li { flex: 0 0 min(280px, 80%); scroll-snap-align: start; margin: 0 !important; background: var(--ap-card-bg);
   border: 1px solid var(--ap-card-border); border-radius: var(--bs-border-radius-lg); padding: 1rem; box-shadow: var(--ap-shadow); }
 ${ul} > li ds-listable-object-component-loader { padding: 0 !important; }
@@ -292,14 +304,26 @@ html[data-ap] ${RESULT_LIST} > li .row > .col-3 + .col-9 { flex: 1 1 0; width: a
 html[data-ap] ${RESULT_LIST} > li ds-thumbnail img { max-height: 80px; object-fit: contain; }`);
       break;
     case 'cards':
-      parts.push(cardsCss('ul.list-unstyled', `html[data-ap] :is(ds-search-results, ds-browse-by) ds-object-list`, false));
+      parts.push(cardsCss(OBJECT_UL, 'html[data-ap] :is(ds-search-results, ds-browse-by) ds-object-list', false));
       break;
     case 'gallery':
-      parts.push(cardsCss('ul.list-unstyled', `html[data-ap] :is(ds-search-results, ds-browse-by) ds-object-list`, true));
+      parts.push(cardsCss(OBJECT_UL, 'html[data-ap] :is(ds-search-results, ds-browse-by) ds-object-list', true));
       break;
     default:
       break;
   }
+  // Browse by subject, author…: an even list (term left, count right),
+  // columns on wide screens, whatever the results layout.
+  parts.push(`
+${BROWSE_VALUES} { columns: 20rem 3; column-gap: 2.5rem; margin: .75rem 0 1.25rem; padding: 0; }
+${BROWSE_VALUES} > li { display: block !important; break-inside: avoid; margin: 0 !important; padding: 0;
+  border-bottom: 1px solid var(--ap-card-border); }
+${BROWSE_VALUES} > li ds-listable-object-component-loader { display: block; padding: 0 !important; }
+${BROWSE_VALUES} > li ds-browse-entry-list-element > .d-flex { align-items: baseline; column-gap: 1rem; padding: .5rem .5rem; }
+${BROWSE_VALUES} > li:hover ds-browse-entry-list-element > .d-flex { background-color: var(--ap-surface); }
+${BROWSE_VALUES} > li .lead { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+${BROWSE_VALUES} > li .d-flex > span.pe-2:not(.badge) { display: none; }
+${BROWSE_VALUES} > li .badge { flex: 0 0 auto; margin-left: auto; align-self: baseline !important; font-variant-numeric: tabular-nums; }`);
   switch (results.filters) {
     case 'right':
       parts.push(`@media ${MD} { html[data-ap] ${SIDEBAR_ROW} { flex-direction: row-reverse; } }`);
