@@ -66,23 +66,22 @@ the unmodified upstream release tags, and everything below is added on top.
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 
-In development (branches, not released yet):
-- a *Cite* button on item pages: the reference in APA, MLA, Chicago, Harvard,
-  IEEE, Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for
-  reference managers (see [docs/citation.md](docs/citation.md));
-- a self-hosted *Share* button instead of the third-party AddToAny bar;
-- a *Follow* button on community and collection pages (e-mail notifications
-  through DSpace subscriptions, the RSS feed address to copy); upstream's RSS
-  icon hidden by default while the feeds and their autodiscovery tags stay
-  (also in the server-rendered HTML);
-- admin sidebar colours matching the theme;
-- header menus that stay on screen in every layout;
-- cleaner browse lists;
-- reading PDFs aloud with highlighting (planned);
-- optional error reporting to GlitchTip or Sentry for the REST API, scheduled
-  tasks, the browser and server-side rendering, off until a DSN is pasted in
-  the configurator, with personal data removed
-  ([docs/error-reporting.md](docs/error-reporting.md)).
+- **Cite** on item pages: the reference in APA, MLA, Chicago, Harvard, IEEE,
+  Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for
+  reference managers (see [docs/citation.md](docs/citation.md)).
+- **Share** on item, collection, community and news pages: the phone's or
+  system's share sheet, or copy link / e-mail. It is self-hosted and replaces
+  the third-party AddToAny bar (see [docs/share.md](docs/share.md)).
+- **Follow** on community and collection pages: e-mail notifications through
+  DSpace subscriptions, and the RSS feed address to copy. Upstream's RSS icon is
+  hidden by default while the feeds and their autodiscovery tags stay, also in
+  the server-rendered HTML (see [docs/follow.md](docs/follow.md)).
+- **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
+  with hover, focus and the current page marked. Header menus (language,
+  login) open where there is room in every layout, browse lists by subject or
+  author are an even list, and no layout is wider than a phone screen.
+
+Planned: reading PDFs aloud with highlighting.
 
 ### Fixes from upstream not yet released
 
@@ -123,6 +122,10 @@ contains its fix.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
 - **Optional handle server** in the stack, switched on in the configurator.
+- **Optional error reporting** to GlitchTip or Sentry for the REST API,
+  scheduled tasks, the browser and server-side rendering. It stays off until a
+  DSN is pasted in the configurator, and personal data is removed
+  ([docs/error-reporting.md](docs/error-reporting.md)).
 - **MCP server** for AI clients, acting as the logged-in DSpace user.
 - **Takeover of an existing DSpace 7/8/9** (`make adopt`): it finds the old
   installation and proposes the configuration. Then it moves the database,
