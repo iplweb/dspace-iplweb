@@ -594,5 +594,17 @@
   "init.button": "Crear .env",
   "init.after": "Después, complete la configuración esencial (dirección pública, administrador, correo) en la página siguiente.",
   "init.no_example": "Este directorio no es una copia de dspace-iplweb y la imagen tampoco tiene .env.example. Obtenga la pila e inicie el configurador en su directorio:",
-  "init.created": ".env creado con {secrets} generados."
+  "init.created": ".env creado con {secrets} generados.",
+  "featured.stack.HANDLE_SERVER_ENABLED.label": "Servidor Handle",
+  "featured.stack.HANDLE_SERVER_ENABLED.help": "Servidor Handle propio en la pila: los enlaces hdl.handle.net/<prefijo>/… llevan a los ítems. Necesario con un prefijo registrado en Handle.net. Véase docs/handle-server.md.",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:0": "Desactivado",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:1": "Activado",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.label": "Dirección pública del servidor Handle",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.help": "Dirección IP o nombre con el que el servidor Handle es accesible desde Internet (figura en el registro del sitio en Handle.net).",
+  "featured.stack.HANDLE_PORT.label": "Puerto del servidor Handle",
+  "featured.stack.HANDLE_PORT.help": "Puerto del protocolo Handle (TCP y UDP), normalmente 2641. Debe estar abierto en el cortafuegos. Cambiarlo exige un nuevo registro.",
+  "featured.stack.HANDLE_HTTP_PORT.label": "Puerto HTTP del servidor Handle",
+  "featured.stack.HANDLE_HTTP_PORT.help": "Puerto HTTP del servidor Handle (API /api/handles), normalmente 8000.",
+  "service.handle": "Servidor Handle",
+  "service.handle.impact": "Los enlaces handle no se resuelven durante un momento."
 }

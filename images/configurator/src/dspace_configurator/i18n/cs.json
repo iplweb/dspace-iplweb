@@ -594,5 +594,17 @@
   "init.button": "Vytvořit .env",
   "init.after": "Pak na další stránce vyplňte nejdůležitější nastavení (veřejná adresa, správce, pošta).",
   "init.no_example": "Tento adresář není kopií dspace-iplweb a obraz také nemá .env.example. Stáhněte si stack a spusťte konfigurátor v jeho adresáři:",
-  "init.created": "Vytvořen .env s vygenerovanými {secrets}."
+  "init.created": "Vytvořen .env s vygenerovanými {secrets}.",
+  "featured.stack.HANDLE_SERVER_ENABLED.label": "Server Handle",
+  "featured.stack.HANDLE_SERVER_ENABLED.help": "Vlastní server Handle ve stacku: odkazy hdl.handle.net/<prefix>/… vedou na záznamy. Potřebný při prefixu registrovaném u Handle.net. Viz docs/handle-server.md.",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:0": "Vypnuto",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:1": "Zapnuto",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.label": "Veřejná adresa serveru Handle",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.help": "IP adresa nebo název, pod kterým je server Handle dostupný z internetu (zapisuje se do záznamu serveru u Handle.net).",
+  "featured.stack.HANDLE_PORT.label": "Port serveru Handle",
+  "featured.stack.HANDLE_PORT.help": "Port protokolu Handle (TCP i UDP), obvykle 2641. Musí být otevřený ve firewallu. Změna vyžaduje novou registraci.",
+  "featured.stack.HANDLE_HTTP_PORT.label": "HTTP port serveru Handle",
+  "featured.stack.HANDLE_HTTP_PORT.help": "HTTP port serveru Handle (API /api/handles), obvykle 8000.",
+  "service.handle": "Server Handle",
+  "service.handle.impact": "Odkazy handle se krátce nepřekládají."
 }

@@ -594,5 +594,17 @@
   "init.button": "Create .env",
   "init.after": "Then fill in the essential settings (public address, administrator, mail) on the next page.",
   "init.no_example": "This directory is not a dspace-iplweb checkout and the image has no .env.example either. Get the stack and start the configurator in its directory:",
-  "init.created": "Created .env with generated {secrets}."
+  "init.created": "Created .env with generated {secrets}.",
+  "featured.stack.HANDLE_SERVER_ENABLED.label": "Handle server",
+  "featured.stack.HANDLE_SERVER_ENABLED.help": "Own Handle server in the stack: hdl.handle.net/<prefix>/… links lead to the items. Needed with a prefix registered at Handle.net. See docs/handle-server.md.",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:0": "Off",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:1": "On",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.label": "Handle server public address",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.help": "IP address or name under which the Handle server is reachable from the internet (goes into the site record at Handle.net).",
+  "featured.stack.HANDLE_PORT.label": "Handle server port",
+  "featured.stack.HANDLE_PORT.help": "Handle protocol port (TCP and UDP), usually 2641. Must be open in the firewall. Changing it requires re-registration.",
+  "featured.stack.HANDLE_HTTP_PORT.label": "Handle server HTTP port",
+  "featured.stack.HANDLE_HTTP_PORT.help": "HTTP port of the Handle server (/api/handles API), usually 8000.",
+  "service.handle": "Handle server",
+  "service.handle.impact": "Handle links briefly do not resolve."
 }

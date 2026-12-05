@@ -594,5 +594,17 @@
   "init.button": ".env を作成",
   "init.after": "次のページで基本設定（公開アドレス、管理者、メール）を入力してください。",
   "init.no_example": "このディレクトリは dspace-iplweb のチェックアウトではなく、イメージにも .env.example がありません。スタックを取得し、そのディレクトリで設定ツールを起動してください：",
-  "init.created": ".env を作成し、{secrets} を生成しました。"
+  "init.created": ".env を作成し、{secrets} を生成しました。",
+  "featured.stack.HANDLE_SERVER_ENABLED.label": "Handle サーバー",
+  "featured.stack.HANDLE_SERVER_ENABLED.help": "スタック内で独自の Handle サーバーを動かします。hdl.handle.net/<プレフィックス>/… のリンクがアイテムに解決されます。Handle.net に登録したプレフィックスを使う場合に必要です。docs/handle-server.md を参照。",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:0": "無効",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:1": "有効",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.label": "Handle サーバーの公開アドレス",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.help": "インターネットから Handle サーバーに到達できる IP アドレスまたは名前（Handle.net のサイトレコードに記録されます）。",
+  "featured.stack.HANDLE_PORT.label": "Handle サーバーのポート",
+  "featured.stack.HANDLE_PORT.help": "Handle プロトコルのポート（TCP と UDP）、通常 2641。ファイアウォールで開放が必要です。変更すると再登録が必要です。",
+  "featured.stack.HANDLE_HTTP_PORT.label": "Handle サーバーの HTTP ポート",
+  "featured.stack.HANDLE_HTTP_PORT.help": "Handle サーバーの HTTP ポート（/api/handles API）、通常 8000。",
+  "service.handle": "Handle サーバー",
+  "service.handle.impact": "Handle リンクが一時的に解決されません。"
 }

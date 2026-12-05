@@ -223,6 +223,10 @@ GROUPS: tuple[Group, ...] = (
         "identifiers",
         (
             F(BACKEND, "handle.prefix"),
+            F(STACK, "HANDLE_SERVER_ENABLED", choices=("0", "1")),
+            F(STACK, "HANDLE_PUBLIC_ADDRESS"),
+            F(STACK, "HANDLE_PORT"),
+            F(STACK, "HANDLE_HTTP_PORT"),
             F(BACKEND, "handle.canonical.prefix"),
             F(BACKEND, "identifier.doi.prefix"),
             F(BACKEND, "identifier.doi.user"),
@@ -392,6 +396,7 @@ _STACK_RULES = (
         "address",
     ),
     (re.compile(r"^TZ$"), "general"),
+    (re.compile(r"^HANDLE_\w+$"), "identifiers"),
     (re.compile(r"^SITE_DIR$"), "appearance"),
     (re.compile(r"^ADMIN_\w+$"), "accounts"),
     (re.compile(r"^UI_(DEFAULT_)?LANGUAGES?$"), "languages"),

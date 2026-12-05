@@ -594,5 +594,17 @@
   "init.button": "Створити .env",
   "init.after": "Потім заповніть основні налаштування (публічна адреса, адміністратор, пошта) на наступній сторінці.",
   "init.no_example": "Цей каталог не є копією dspace-iplweb, а в образі теж немає .env.example. Завантажте стек і запустіть конфігуратор у його каталозі:",
-  "init.created": "Створено .env зі згенерованими {secrets}."
+  "init.created": "Створено .env зі згенерованими {secrets}.",
+  "featured.stack.HANDLE_SERVER_ENABLED.label": "Сервер Handle",
+  "featured.stack.HANDLE_SERVER_ENABLED.help": "Власний сервер Handle у стеку: посилання hdl.handle.net/<префікс>/… ведуть до записів. Потрібен за префікса, зареєстрованого в Handle.net. Див. docs/handle-server.md.",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:0": "Вимкнено",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:1": "Увімкнено",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.label": "Публічна адреса сервера Handle",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.help": "IP-адреса або ім'я, за яким сервер Handle доступний з інтернету (записується до запису сайту в Handle.net).",
+  "featured.stack.HANDLE_PORT.label": "Порт сервера Handle",
+  "featured.stack.HANDLE_PORT.help": "Порт протоколу Handle (TCP і UDP), зазвичай 2641. Має бути відкритий у брандмауері. Зміна потребує повторної реєстрації.",
+  "featured.stack.HANDLE_HTTP_PORT.label": "HTTP-порт сервера Handle",
+  "featured.stack.HANDLE_HTTP_PORT.help": "HTTP-порт сервера Handle (API /api/handles), зазвичай 8000.",
+  "service.handle": "Сервер Handle",
+  "service.handle.impact": "Посилання handle короткочасно не розв'язуються."
 }

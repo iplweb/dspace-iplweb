@@ -209,6 +209,8 @@ def services_for_key(key: str, compose: Compose) -> set[str]:
     result = set(compose.references.get(key, ()))
     if is_backend_env(key):
         result |= {"backend", "cron"}
+        if key.startswith("handle__P__"):
+            result.add("handle")  # the handle server reads the prefix too
     else:
         for prefixes, services in _PREFIX_RULES:
             if key.startswith(prefixes):

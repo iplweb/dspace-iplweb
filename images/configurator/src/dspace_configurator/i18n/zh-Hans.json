@@ -594,5 +594,17 @@
   "init.button": "创建 .env",
   "init.after": "然后在下一页填写基本设置（公共地址、管理员、邮件）。",
   "init.no_example": "此目录不是 dspace-iplweb 的检出副本，镜像中也没有 .env.example。请获取服务栈并在其目录中启动配置工具：",
-  "init.created": "已创建 .env，并生成了 {secrets}。"
+  "init.created": "已创建 .env，并生成了 {secrets}。",
+  "featured.stack.HANDLE_SERVER_ENABLED.label": "Handle 服务器",
+  "featured.stack.HANDLE_SERVER_ENABLED.help": "在本套件中运行自己的 Handle 服务器：hdl.handle.net/<前缀>/… 链接指向条目。使用在 Handle.net 注册的前缀时需要。参见 docs/handle-server.md。",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:0": "关闭",
+  "featured.stack.HANDLE_SERVER_ENABLED.choice:1": "开启",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.label": "Handle 服务器公网地址",
+  "featured.stack.HANDLE_PUBLIC_ADDRESS.help": "Handle 服务器在互联网上可访问的 IP 地址或名称（写入 Handle.net 的站点记录）。",
+  "featured.stack.HANDLE_PORT.label": "Handle 服务器端口",
+  "featured.stack.HANDLE_PORT.help": "Handle 协议端口（TCP 和 UDP），通常为 2641。必须在防火墙中开放。更改后需要重新注册。",
+  "featured.stack.HANDLE_HTTP_PORT.label": "Handle 服务器 HTTP 端口",
+  "featured.stack.HANDLE_HTTP_PORT.help": "Handle 服务器的 HTTP 端口（/api/handles API），通常为 8000。",
+  "service.handle": "Handle 服务器",
+  "service.handle.impact": "Handle 链接短时间内无法解析。"
 }
