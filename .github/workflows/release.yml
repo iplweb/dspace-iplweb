@@ -107,6 +107,10 @@ jobs:
       POSTGRES_PASSWORD: unused
       CRON_SECRET_KEY: unused
       MCP_SECRET_KEY: unused
+      # Keep the provenance (mode=max, several MB) out of the bake metadata
+      # outputs: "Record the digests" gets them as environment variables and
+      # failed with "Argument list too long". The attestations are still pushed.
+      BUILDX_METADATA_PROVENANCE: disabled
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space
