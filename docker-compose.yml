@@ -226,6 +226,7 @@ services:
       additional_contexts:
         backend: service:backend
         frontend: service:frontend
+        stack: .  # .env.example and site.example/, bundled for a new installation
       args:
         <<: *build-args
         PYTHON_VERSION: "3.13"

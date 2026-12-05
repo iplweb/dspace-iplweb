@@ -9,7 +9,8 @@ from .core.site import site_root
 from .core.workspace import Workspace
 
 
-def _history(project: Path) -> History:
+def open_history(project: Path) -> History:
+    """The project's History, with site/ where .env (or CONFIGURATOR_SITE) says it is."""
     override = os.environ.get("CONFIGURATOR_SITE")
     env_site = None
     if (project / ENV).is_file():
@@ -27,7 +28,7 @@ def _summary_line(snap) -> str:
 
 def run_history(args) -> int:
     project = Path(args.project)
-    history = _history(project)
+    history = open_history(project)
     try:
         if args.action == "snapshot":
             snap = history.snapshot(args.tool, args.label)

@@ -1,14 +1,14 @@
 # Configurator (`make web-configure`, `make configure`)
 
 Two editors for the per-installation settings, both running in a container from
-the same image (`images/configurator`), as your user, without access to the
-Docker socket: the host needs only Docker and make. Both work before DSpace was
-ever started (only `make init` is needed first): they edit files, nothing else.
+the same image (`images/configurator`), writing files as the owner of the
+project directory, without access to the Docker socket. Both work before DSpace
+was ever started — even before `.env` exists: they edit files, nothing else.
 
-- `make web-configure` — in the browser: settings (`.env`), site content
-  (`site/`: logo, favicon, banner, licence, texts, CSS, translations, UI
-  configuration) and the PostgreSQL parameters set by hand.
-- `make configure` — the settings (`.env`) in a text-mode editor (TUI).
+- In the browser (the default): settings (`.env`), site content (`site/`: logo,
+  favicon, banner, licence, texts, CSS, translations, UI configuration) and the
+  PostgreSQL parameters set by hand.
+- In the terminal (`tui`): the settings (`.env`) in a text-mode editor.
 
 Both know every setting of this release: the stack's own (`.env.example`,
 `docker-compose.yml`), all DSpace backend keys (`dspace.cfg`, `modules/*.cfg`,
@@ -18,26 +18,112 @@ backend and frontend images), so it always matches the DSpace version you run.
 The same list is in the [settings reference](reference/index.md)
 (`make config-reference` regenerates it).
 
+## Quick start without make
+
+All it needs is Docker (Docker Engine on Linux, Docker Desktop on macOS and
+Windows). In the directory you cloned the stack into
+(`git clone https://github.com/iplweb/dspace-iplweb.git`), run:
+
+Linux, macOS (bash, zsh):
+
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1
+
+Windows PowerShell:
+
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "${PWD}:/project" ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1
+
+Windows cmd.exe:
+
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "%cd%:/project" ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1
+
+(The tag is the stack's `VERSION` and DSpace version, as in `docker-compose.yml`.)
+It prints the address to open:
+
+      DSpace configurator. Open this address in your browser:
+
+          http://127.0.0.1:8765/?token=SJSRDhYHuqEp…
+
+      On a remote server: on your own computer open a tunnel,
+          ssh -L 8765:127.0.0.1:8765 you@your-server
+      and open the address above in your local browser.
+
+Edit, then click **Zakończ / Finish** (or press Ctrl-C in the terminal; `docker
+stop` does the same). The configuration snapshot is finished (see
+[Change history](#change-history-make-config-history)) and the commands that
+apply the changes are printed — and shown on the *Finish* page with copy
+buttons — for you to run in the project directory:
+
+    docker compose up -d --no-deps backend cron
+    docker compose restart frontend
+
+The container cannot run them itself: it has no access to Docker, by design.
+If the stack is not running, there is nothing to apply: `docker compose up -d`
+starts it with the new settings.
+
+- **No `.env` yet**: the start page offers to create it, as `make init` does —
+  from `.env.example` with newly generated `POSTGRES_PASSWORD`,
+  `CRON_ADMIN_PASSWORD`, `CRON_SECRET_KEY` and `MCP_SECRET_KEY` (mode 600), and
+  `site/` from `site.example/`. Both examples are also bundled in the image,
+  for a directory that lacks them. The same without the browser:
+  `docker run --rm -v "$PWD:/project" IMAGE init`. An empty directory (or none
+  mounted) and one that is clearly not a dspace-iplweb checkout get a message
+  saying what to do.
+- **Another port**: `-p 127.0.0.1:9000:8765` publishes it on 9000 of the host;
+  add `-e PUBLIC_PORT=9000` so that the printed address says 9000 (without it,
+  open port 9000 yourself). `-e PORT=…` changes the port inside the container.
+- **The terminal version**: append `tui` to the command (the `-p` is not
+  needed): `docker run --rm -it -v "$PWD:/project" IMAGE tui`.
+- **File ownership**: the container starts as root only to look up the owner
+  of the mounted directory and become that user (uid and gid) before doing
+  anything else, so files it writes belong to you on Linux without a `--user`
+  flag. A directory owned by root (e.g. `/opt/dspace-iplweb`) is written as
+  root. On Docker Desktop (macOS, Windows) and with rootless Docker, ownership
+  is mapped to your user by Docker anyway. Started with `--user UID:GID`, it
+  stays that user. `.env` keeps mode 600.
+- **Publish on 127.0.0.1 only.** Inside the container the server listens on all
+  interfaces (a published port needs that); `-p 127.0.0.1:…` keeps it off the
+  network. Never use `-p 8765:8765`.
+- **Hardened** (what `make web-configure` uses): no capabilities except the two
+  needed to switch to the directory's owner, a read-only root filesystem:
+
+        docker run --rm -it --cap-drop ALL --cap-add SETUID --cap-add SETGID \
+            --security-opt no-new-privileges --read-only --tmpfs /tmp \
+            -p 127.0.0.1:8765:8765 -v "$PWD:/project" IMAGE
+
+  With `--cap-drop ALL` alone it cannot switch users and says so; add the two
+  capabilities or run it with `--user "$(id -u):$(id -g)"`.
+- An absolute `SITE_DIR` (outside the project) must be mounted too:
+  `-v /srv/site:/site -e CONFIGURATOR_SITE=/site` (make does it for you).
+
 ## Web version (`make web-configure`)
+
+`make web-configure` runs the same container (hardened, as above), and on top
+of that picks a free port (8765, or the next free one; `CONFIGURATOR_PORT=…` to
+start elsewhere), opens the browser on a desktop, and afterwards asks whether to
+apply the changes:
 
     $ make web-configure
 
-      Web configurator: http://127.0.0.1:32768/?token=3f9c…
+      DSpace configurator. Open this address in your browser:
+
+          http://127.0.0.1:8765/?token=3f9c…
 
 On a desktop the browser opens by itself. On a server (over SSH, or without a
-display) make prints the tunnel to open from your computer instead:
+display) open the tunnel the output shows (make fills in the server's name)
+from your computer:
 
-      ssh -L 32768:127.0.0.1:32768 repo.example.edu.pl
+      ssh -L 8765:127.0.0.1:8765 repo.example.edu.pl
 
 and you open the same address in your local browser.
 
-Access: the port is published on `127.0.0.1` only (a random free port), and
-the address carries a random token generated for this session. The first
-visit exchanges it for a cookie (HttpOnly, SameSite=Strict) and removes it from
-the address bar; requests without the cookie are refused, every form carries a
-CSRF token, and requests whose `Host` is not `127.0.0.1`/`localhost` are
-refused (no DNS rebinding). The token is valid until the session ends, so you
-can open the address in a second browser too.
+Access: the port is published on `127.0.0.1` only, and the address carries a
+random token generated for this session. The first visit exchanges it for a
+cookie (HttpOnly, SameSite=Strict) and removes it from the address bar;
+requests without the cookie are refused, every form carries a CSRF token, and
+requests whose `Host` is not `127.0.0.1`/`localhost`/`[::1]` are refused (no
+DNS rebinding) — and, when the published port is known (`PUBLIC_PORT`, which
+make sets), whose port is not that one. The token is valid until the session
+ends, so you can open the address in a second browser too.
 
 The interface is in **Polish** by default and available in English, French,
 Spanish, German, Ukrainian, Czech, Simplified Chinese and Japanese. Choose the
@@ -129,8 +215,9 @@ files atomically and readable for the containers (mode 644); a file you replace
 or remove is first copied to `.configure-backup/<time>/site/`. Running
 containers are not touched while you edit.
 
-*Finish* (or Ctrl-C in the terminal) ends the session and removes the
-container. Then make asks
+*Finish* (or Ctrl-C in the terminal, or `docker stop`) ends the session and
+removes the container; the page and the terminal show the commands that apply
+the changes. With `make web-configure`, make then asks
 
     Apply the changes now (recreate backend cron, restart frontend)? [y/N]
 
@@ -145,7 +232,8 @@ mounted into the container as well.
 
 ## Text-mode version (`make configure`)
 
-`make configure` edits `.env` only, in the terminal (the container has no network).
+`make configure` edits `.env` only, in the terminal (the container has no
+network). Without make: `docker run --rm -it -v "$PWD:/project" IMAGE tui`.
 
 - Tabs: **Stack** / **DSpace backend** / **Frontend**; the *Topic* column shows the
   same group as the web version (in English). `/` searches keys, variable
@@ -177,14 +265,16 @@ setting" sections, anything else under `# --- Set by make configure ---`.
 
 ## Change history (`make config-history`)
 
-Before every editing session — `make configure`, `make web-configure` — the
-whole configuration is saved: `.env`, every file of `site/` (or `SITE_DIR`),
+Before every editing session — web or terminal, with make or without — the
+configurator saves the whole configuration itself (inside the container, at the
+start of the session): `.env`, every file of `site/` (or `SITE_DIR`),
 `postgres/postgresql.local.env`, and `postgres/postgresql.env` (generated by
 `make db-autotune`; kept for reference and diffs, never restored). A snapshot
 is `.configure-history/<UTC time>[-label]/` with `config.tar.gz` and
 `manifest.json` (time, user, tool, every file with its SHA-256 and mode). The
 directory is mode 700 and the files 600 (`.env` holds secrets); it is
-git-ignored. When the session ends, the snapshot is dropped if nothing changed;
+git-ignored. When the session ends (Finish, quitting the TUI, Ctrl-C or
+`docker stop`), the snapshot is dropped if nothing changed;
 otherwise the manifest records what changed: `.env` keys (with before/after
 values, secret values masked) and `site/` files added, changed or removed.
 
@@ -228,8 +318,17 @@ in a later release.
   editable there; edit those files by hand. The container uses Docker's default
   network (a published port needs one), so unlike the TUI it is not cut off from
   the network; it does not use it.
-- An image built before the web version existed has no `web` command: rebuild it
-  with `docker compose --profile tools build configurator`.
+- An image built before it could run on its own (no `--public-port`, no
+  `init`) is refused by make: rebuild it with
+  `docker compose --profile tools build configurator`.
+- Docker Desktop on Windows and macOS: tested only through the same commands on
+  Linux; on Windows `.env` permissions are whatever the Windows filesystem gives
+  (mode 600 cannot be kept there).
+- A session killed hard (`docker kill`, the machine going down) leaves its
+  snapshot open and writes no apply files; nothing else is lost (every change
+  was already written).
+- Snapshots taken without make record the uid as the user (the container has no
+  user names); make passes your login name.
 
 ## Development
 
@@ -244,9 +343,16 @@ version (`web/`, Starlette + Jinja templates, no JavaScript build; all texts in
 `dspace_configurator/i18n/<code>.json`, see below) are thin
 layers over it. `CONFIGURATOR_TEST_CATALOG=catalog.json uv run pytest` also
 checks the featured keys against a real release catalog (`docker run --rm
---entrypoint cat <configurator image> /app/catalog.json > catalog.json`). Subcommands of the image: `tui` (default), `web`,
-`build-catalog`, `reference --out DIR`, `services KEY…`.
-`scripts/web-configure.sh` starts the web container; `scripts/config-history.sh` runs `history` in the image (snapshots around both editors, `make config-*`); `scripts/configure-apply.sh`
+--entrypoint cat <configurator image> /app/catalog.json > catalog.json`). Subcommands of the image: `web` (default),
+`tui`, `init`, `history …`, `build-catalog`, `reference --out DIR`, `services KEY…`.
+`dspace_configurator.container` holds what running as a plain `docker run`
+needs (switching to the directory's owner, the directory checks, the printed
+address and apply commands); `core.bootstrap` creates `.env` and `site/` like
+`make init`. The image is built with three extra contexts: the backend and
+frontend images (the catalog) and the repository root (`stack`, for the bundled
+`.env.example` and `site.example/`), see `additional_contexts` in
+`docker-compose.yml`.
+`scripts/web-configure.sh` runs the web container for make; `scripts/config-history.sh` runs `history` in the image (`make config-*`); `scripts/configure-apply.sh`
 asks and applies after both editors (`.configure-apply`: services to recreate,
 `.configure-restart`: services to restart).
 

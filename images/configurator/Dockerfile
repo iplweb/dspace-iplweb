@@ -1,11 +1,15 @@
-# Settings editor for the stack's .env and site/ (make web-configure in the
-# browser, make configure as a TUI) over the settings of this release
-# (dspace.cfg, modules/*.cfg, the UI's config.example.yml and language list) and
-# of the stack (.env.example, docker-compose.yml).
+# Settings editor for the stack's .env and site/ (in the browser by default, or
+# as a TUI) over the settings of this release (dspace.cfg, modules/*.cfg, the
+# UI's config.example.yml and language list) and of the stack (.env.example,
+# docker-compose.yml). Runs on its own, without make:
+#
+#   docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:TAG
 #
 # "backend" and "frontend" are build contexts pointing at the service images
 # (see additional_contexts in docker-compose.yml), so the catalog always matches
-# the DSpace release the stack runs.
+# the DSpace release the stack runs; "stack" is the repository root, for the
+# .env.example and site.example/ a new installation starts from (the start
+# page offers to create .env from them when the mounted directory has none).
 
 ARG PYTHON_VERSION=3.13
 
@@ -36,13 +40,24 @@ LABEL org.opencontainers.image.title="dspace-iplweb configurator" \
       pl.iplweb.dspace.version="${DSPACE_VERSION}"
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/catalog.json /app/catalog.json
-# Runs as the host user (docker compose run --user), who has no home here.
+COPY --from=stack .env.example /app/stack/.env.example
+COPY --from=stack site.example /app/stack/site.example
+# Starts as root only to become the owner of the mounted /project (see
+# dspace_configurator/container.py): no --user needed, files keep their owner.
+# Started with --user it stays that user. The user has no home here.
+# The web server listens on 0.0.0.0 inside the container: publish it on the
+# host's 127.0.0.1 only (-p 127.0.0.1:8765:8765).
 ENV PATH=/app/.venv/bin:$PATH \
     HOME=/tmp \
     PYTHONUNBUFFERED=1 \
     CONFIGURATOR_PROJECT=/project \
-    CONFIGURATOR_CATALOG=/app/catalog.json
-USER 65534:65534
+    CONFIGURATOR_CATALOG=/app/catalog.json \
+    CONFIGURATOR_BUNDLED=/app/stack \
+    CONFIGURATOR_HOST=0.0.0.0 \
+    CONFIGURATOR_IMAGE=ghcr.io/iplweb/dspace-configurator:${STACK_VERSION}-dspace${DSPACE_VERSION} \
+    PORT=8765
+USER 0:0
 WORKDIR /project
+EXPOSE 8765
 ENTRYPOINT ["dspace-configurator"]
-CMD ["tui"]
+CMD ["web"]

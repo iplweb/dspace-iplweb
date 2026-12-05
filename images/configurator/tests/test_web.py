@@ -288,7 +288,10 @@ def test_finish_writes_apply_files(app, client, project):
     summary = client.get("/summary").text
     assert "branding/logo.svg" in summary and "postgresql.local.env" in summary
     response = client.post("/finish", data={"csrf": token})
-    assert response.status_code == 200 and "Go back to the terminal" in response.text
+    assert response.status_code == 200 and "To apply the changes, run these commands" in response.text
+    assert "docker compose up -d --no-deps db backend cron</code>" in response.text
+    assert "docker compose restart frontend</code>" in response.text
+    assert 'data-copy="cmd-1"' in response.text
     assert stopped == [True]
     assert (project / ".configure-apply").read_text() == "db backend cron\n"
     assert (project / ".configure-restart").read_text() == "frontend\n"

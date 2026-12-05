@@ -1,12 +1,18 @@
-"""Local web configurator (make web-configure): .env settings, site/ content, summary.
+"""Local web configurator (docker run ... IMAGE, make web-configure): .env settings, site/ content, summary.
 
-One user, one session: the server is started by make for the duration of an
-editing session, bound to 127.0.0.1 on the host. Access needs the random token
-from the URL make prints (exchanged for an HttpOnly cookie on the first visit);
-every POST carries a CSRF token; the Host header must be 127.0.0.1/localhost
-(no DNS rebinding). Changes are written to the files at once; nothing is
-applied to running containers: "Finish" writes .configure-apply /
-.configure-restart and make asks what to recreate after the container exits.
+One user, one session: the server runs for the duration of an editing session,
+in a container whose port is published on 127.0.0.1 of the host only. Access
+needs the random token from the printed URL (exchanged for an HttpOnly cookie on
+the first visit); every POST carries a CSRF token; the Host header must be
+127.0.0.1/localhost/[::1] (no DNS rebinding), on the published port when it is
+known (PUBLIC_PORT). Changes are written to the files at once; nothing is
+applied to running containers: "Finish" (or Ctrl-C / docker stop) writes
+.configure-apply / .configure-restart, closes the configuration snapshot taken
+at the start, and shows (and prints) the docker compose commands that apply the
+changes; make web-configure asks whether to run them.
+
+Without a .env the only page is /init, which creates it like make init
+(core.bootstrap); the editing session starts after that.
 
 Pages: a start page with the essentials (and what is still missing), one page
 per topic group (core.groups) with its commonly changed settings first and the
@@ -38,7 +44,8 @@ from starlette.responses import HTMLResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from .. import i18n
+from .. import container, i18n
+from ..core.bootstrap import BootstrapError, example_sources, init_project
 from ..core.catalog import Catalog
 from ..core.essentials import OK, TODO, checklist
 from ..core.groups import ADVANCED, GROUPS, GROUPS_BY_ID, Featured, Index, is_secret, source
@@ -97,19 +104,52 @@ CHECK_ANCHORS = {
 }
 
 
-class Session:
-    """The state of one editing session (one browser user)."""
+class Access:
+    """Who may use the server: the token from the URL, the cookie it is exchanged for, the CSRF token,
+    and the port the browser must use (None: any; the host port is unknown inside a container)."""
 
-    def __init__(self, project: Path, catalog: Catalog | None, token: str, site_dir: Path | None = None):
+    def __init__(self, token: str, public_port: int | None = None):
+        self.token = token
+        self.cookie_name = "dspace_configurator_" + hashlib.sha256(token.encode()).hexdigest()[:10]
+        self.cookie_value = secrets.token_urlsafe(32)
+        self.csrf = secrets.token_urlsafe(32)
+        self.public_port = public_port
+
+    def host_allowed(self, host: str) -> bool:
+        """host: a Host header or an Origin's netloc."""
+        name, port = _split_host(host)
+        if name not in ALLOWED_HOSTS:
+            return False
+        if self.public_port is None:
+            return True
+        return (port or 80) == self.public_port
+
+
+class Session:
+    """The state of one editing session (one browser user).
+
+    history_tool: take a configuration snapshot now, as made by this tool ("web"),
+    and finish it in finish() (None: no snapshot, e.g. in tests or make's own)."""
+
+    def __init__(
+        self,
+        project: Path,
+        catalog: Catalog | None,
+        token: str,
+        site_dir: Path | None = None,
+        access: Access | None = None,
+        history_tool: str | None = None,
+    ):
         self.project = Path(project)
         self.catalog = catalog
         self.workspace = Workspace(self.project, catalog)
         self.index = Index(self.workspace.settings)
         self.initial = dict(self.workspace.env.values())  # .env as it was when the session started
-        self.token = token
-        self.cookie_name = "dspace_configurator_" + hashlib.sha256(token.encode()).hexdigest()[:10]
-        self.cookie_value = secrets.token_urlsafe(32)
-        self.csrf = secrets.token_urlsafe(32)
+        self.access = access or Access(token)
+        self.token = self.access.token
+        self.cookie_name = self.access.cookie_name
+        self.cookie_value = self.access.cookie_value
+        self.csrf = self.access.csrf
         self.started = time.strftime("%Y%m%d-%H%M%S")
         root = site_dir or site_root(self.project, self.workspace.env.get("SITE_DIR"))
         self.site = SiteDir(
@@ -119,8 +159,11 @@ class Session:
         )
         self.pg = PgLocal(self.project)
         self.history = History(self.project, root)
+        self.snapshot = self.history.snapshot(history_tool) if history_tool else None
+        self.kept_snapshot = None  # after finish(): the snapshot, if this session changed something
         self.flashes: list[tuple[str, str]] = []
         self.finished = False
+        self.result: tuple[list[str], list[str]] = ([], [])  # after finish(): (recreate, restart)
         self.stop = None  # set by the server runner: ends the process
 
     # --- languages ---------------------------------------------------------------
@@ -153,54 +196,83 @@ class Session:
         return [s for s in order if s in recreate], [s for s in order if s in restart]
 
     def finish(self) -> tuple[list[str], list[str]]:
+        """End of the session (Finish, Ctrl-C, docker stop): the apply files, the snapshot. Once."""
+        if self.finished:
+            return self.result
         recreate, restart = self.pending()
         self.workspace.write_apply_file(recreate=recreate, restart=restart)
         self.finished = True
-        return recreate, restart
+        self.result = (recreate, restart)
+        if self.snapshot is not None:
+            snapshot, self.snapshot = self.snapshot, None
+            self.kept_snapshot = self.history.finish(snapshot)
+        return self.result
 
 
 # --- middleware --------------------------------------------------------------------
 
 
-def _hostname(host: str) -> str:
+def _split_host(host: str) -> tuple[str, int | None]:
+    """("127.0.0.1", 8765) from "127.0.0.1:8765"; ("[::1]", None) from "[::1]"; port -1 if not a number."""
     host = host.strip().lower()
     if host.startswith("["):
-        return host.split("]", 1)[0] + "]"
-    return host.rsplit(":", 1)[0] if ":" in host else host
+        name, _, rest = host.partition("]")
+        name, port = name + "]", rest[1:] if rest.startswith(":") else ""
+    elif ":" in host:
+        name, port = host.rsplit(":", 1)
+    else:
+        name, port = host, ""
+    if not port:
+        return name, None
+    return name, int(port) if port.isdigit() else -1
+
+
+def _hostname(host: str) -> str:
+    return _split_host(host)[0]
+
+
+INIT_PATHS = ("/init",)
 
 
 class Guard(BaseHTTPMiddleware):
-    """Host check, token -> cookie exchange, cookie check, POST origin and size checks."""
+    """Host check, token -> cookie exchange, cookie check, POST origin and size checks;
+    without a .env (no session yet) every page leads to /init."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        session: Session = request.app.state.session
+        access: Access = request.app.state.access
+        session: Session | None = request.app.state.session
         lang = pick_language(request)
-        if _hostname(request.headers.get("host", "")) not in ALLOWED_HOSTS:
+        if not access.host_allowed(request.headers.get("host", "")):
             return PlainTextResponse(i18n.text(lang, "guard.host"), 403)
         token = request.query_params.get("token")
         if token is not None:
-            if not hmac.compare_digest(token.encode(), session.token.encode()):
+            if not hmac.compare_digest(token.encode(), access.token.encode()):
                 return _forbidden(lang, i18n.text(lang, "guard.bad_token"))
             params = [(k, v) for k, v in request.query_params.multi_items() if k != "token"]
             target = request.url.path + ("?" + urlencode(params) if params else "")
             response = RedirectResponse(target, 303)
-            response.set_cookie(session.cookie_name, session.cookie_value, httponly=True, samesite="strict", path="/")
+            response.set_cookie(access.cookie_name, access.cookie_value, httponly=True, samesite="strict", path="/")
             return _secure(response)
-        cookie = request.cookies.get(session.cookie_name, "")
-        if not hmac.compare_digest(cookie.encode(), session.cookie_value.encode()):
+        cookie = request.cookies.get(access.cookie_name, "")
+        if not hmac.compare_digest(cookie.encode(), access.cookie_value.encode()):
             return _forbidden(lang, i18n.text(lang, "guard.no_cookie"))
         if request.method not in ("GET", "HEAD"):
             if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
                 return PlainTextResponse(i18n.text(lang, "guard.cross_site"), 403)
             # "null": an origin the browser hides (privacy settings); the CSRF token still applies.
             origin = request.headers.get("origin")
-            if origin and origin != "null" and _hostname(urlsplit(origin).netloc) not in ALLOWED_HOSTS:
+            if origin and origin != "null" and not access.host_allowed(urlsplit(origin).netloc):
                 return PlainTextResponse(i18n.text(lang, "guard.cross_site"), 403)
             length = request.headers.get("content-length")
             if length is None or not length.isdigit():
                 return PlainTextResponse(i18n.text(lang, "guard.length_required"), 411)
             if int(length) > MAX_BODY:
                 return PlainTextResponse(i18n.text(lang, "guard.too_large", mib=MAX_BODY // 1024 // 1024), 413)
+        static = request.url.path.startswith("/static/")
+        if session is None and request.url.path not in INIT_PATHS and not static:
+            return _secure(RedirectResponse("/init", 303))
+        if session is not None and request.url.path in INIT_PATHS:
+            return _secure(RedirectResponse("/start", 303))
         return _secure(await call_next(request))
 
 
@@ -1130,23 +1202,91 @@ async def finish(request: Request) -> Response:
     session: Session = request.app.state.session
     await read_form(request)
     recreate, restart = session.finish()
-    response = render(request, "finished.html", nav="", recreate=recreate, restart=restart)
+    response = render(
+        request,
+        "finished.html",
+        nav="",
+        recreate=recreate,
+        restart=restart,
+        commands=container.apply_commands(recreate, restart),
+        by_make=container.wrapped_by_make(),
+        kept=session.kept_snapshot,
+    )
     if session.stop is not None:
         response.background = BackgroundTask(session.stop)
     return response
 
 
 async def http_error(request: Request, exc: HTTPException) -> Response:
+    if request.app.state.session is None:
+        return _secure(PlainTextResponse(str(exc.detail), exc.status_code))
     return _secure(render(request, "error.html", status=exc.status_code, nav="", message=exc.detail))
 
 
-def create_app(project: Path, catalog: Catalog | None, token: str, site_dir: Path | None = None) -> Starlette:
-    session = Session(project, catalog, token, site_dir)
+# --- no .env yet --------------------------------------------------------------------------------
+
+
+async def init_page(request: Request) -> Response:
+    """Create .env (and site/) like make init; then the editing session starts."""
+    access: Access = request.app.state.access
+    project: Path = request.app.state.project
+    lang = pick_language(request)
+    t = i18n.Translator(lang)
+    error = ""
+    if request.method == "POST":
+        form = await request.form(max_files=0, max_fields=5)
+        token = form.get("csrf")
+        if not isinstance(token, str) or not hmac.compare_digest(token.encode(), access.csrf.encode()):
+            raise HTTPException(403, t("error.csrf"))
+        try:
+            created = init_project(project)
+        except BootstrapError as exc:
+            error = str(exc)
+        else:
+            if request.app.state.session is None:
+                request.app.state.session = request.app.state.new_session()
+                request.app.state.session.stop = getattr(request.app.state, "session_stop", None)
+            session: Session = request.app.state.session
+            session.flash("ok", t("init.created", secrets=", ".join(created.secrets) or "-"))
+            return RedirectResponse("/start", 303)
+    env_example, site_example, bundled = example_sources(project)
+    html = templates.get_template("init.html").render(
+        t=t,
+        lang=lang,
+        csrf=access.csrf,
+        error=error,
+        project=str(project),
+        has_example=env_example is not None,
+        bundled=bundled,
+        has_site=(project / "site").exists(),
+        site_example=site_example is not None,
+        secrets=["POSTGRES_PASSWORD", "CRON_ADMIN_PASSWORD", "CRON_SECRET_KEY", "MCP_SECRET_KEY"],
+    )
+    return HTMLResponse(html, 400 if error else 200)
+
+
+def create_app(
+    project: Path,
+    catalog: Catalog | None,
+    token: str,
+    site_dir: Path | None = None,
+    *,
+    public_port: int | None = None,
+    history_tool: str | None = None,
+) -> Starlette:
+    """public_port: the port the browser must use (None: any). history_tool: snapshot the
+    configuration at the start of the session and finish it at the end (None: no snapshot)."""
+    project = Path(project)
+    access = Access(token, public_port)
+
+    def new_session() -> Session:
+        return Session(project, catalog, token, site_dir, access=access, history_tool=history_tool)
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
         yield
-        if not session.finished:
+        session = app.state.session
+        if session is not None and not session.finished:
             # Ctrl-C / docker stop: same as Finish, make still asks before applying.
             recreate, restart = session.finish()
             log.info("session ended; to recreate: %s; to restart: %s", recreate or "-", restart or "-")
@@ -1173,6 +1313,7 @@ def create_app(project: Path, catalog: Catalog | None, token: str, site_dir: Pat
         Route("/history/view", history_view),
         Route("/history/restore", history_restore, methods=["POST"]),
         Route("/finish", finish, methods=["POST"]),
+        Route("/init", init_page, methods=["GET", "POST"]),
         Mount("/static", StaticFiles(directory=HERE / "static"), name="static"),
     ]
     app = Starlette(
@@ -1181,32 +1322,79 @@ def create_app(project: Path, catalog: Catalog | None, token: str, site_dir: Pat
         exception_handlers={HTTPException: http_error},
         lifespan=lifespan,
     )
-    app.state.session = session
+    app.state.access = access
+    app.state.project = project
+    app.state.new_session = new_session
+    app.state.session = new_session() if (project / ".env").exists() else None
     return app
 
 
-def serve(project: Path, catalog: Catalog | None, host: str, port: int, token: str | None = None) -> int:
+def serve(
+    project: Path,
+    catalog: Catalog | None,
+    host: str,
+    port: int,
+    token: str | None = None,
+    public_port: int | None = None,
+    history: bool = True,
+) -> int:
+    """Run until Finish, Ctrl-C (SIGINT) or docker stop (SIGTERM); all three end the session
+    the same way: apply files written, snapshot finished, the apply commands printed."""
+    import signal
+    import threading
+
     import uvicorn  # only needed here
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame) -> None:
+            # Like uvicorn's, but the signal is not raised again after the shutdown (uvicorn
+            # does that): Ctrl-C and docker stop end the session like Finish, the summary
+            # below is printed and the exit status is 0. A second Ctrl-C still forces it.
+            if self.should_exit and sig == signal.SIGINT:
+                self.force_exit = True
+            else:
+                self.should_exit = True
 
     token = token or os.environ.get("CONFIGURATOR_TOKEN") or secrets.token_urlsafe(24)
     site_override = os.environ.get("CONFIGURATOR_SITE")
-    app = create_app(project, catalog, token, Path(site_override) if site_override else None)
+    app = create_app(
+        project,
+        catalog,
+        token,
+        Path(site_override) if site_override else None,
+        public_port=public_port,
+        history_tool="web" if history else None,
+    )
     config = uvicorn.Config(app, host=host, port=port, log_level="warning", access_log=False, lifespan="on")
-    server = uvicorn.Server(config)
+    server = Server(config)
 
-    def stop() -> None:
+    def exit_now() -> None:
         server.should_exit = True
 
-    app.state.session.stop = stop
-    if not os.environ.get("CONFIGURATOR_TOKEN"):
-        print(f"Open http://127.0.0.1:{port}/?token={token}", flush=True)
-    print("Web configurator running. Press Ctrl-C here, or Finish in the browser, to end.", flush=True)
+    def stop() -> None:
+        # After Finish: give the browser a moment to load the page's CSS and script first.
+        threading.Timer(1.5, exit_now).start()
+
+    app.state.session_stop = stop
+    if app.state.session is not None:
+        app.state.session.stop = stop
+    print(container.banner(port, token, public_port, os.environ.get("CONFIGURATOR_SSH_HOST", "")), flush=True)
+    if app.state.session is None:
+        print(f"  No .env in {project} yet: the page offers to create it (like make init).\n", flush=True)
+    print("Web configurator running.", flush=True)
     server.run()
     session = app.state.session
+    if session is None:
+        print("No .env was created; nothing changed.")
+        return 0
+    recreate, restart = session.finish()
     if session.workspace.saved_changes:
         print("Changed in .env: " + ", ".join(sorted(session.workspace.saved_changes)))
     for path, action in sorted(session.site.changes.items()):
         print(f"site/{path}: {action}")
     if session.pg.changed:
         print(f"{LOCAL_FILE}: written")
+    if session.kept_snapshot is not None:
+        print(f"The configuration before this session is saved as snapshot {session.kept_snapshot.id}.")
+    print(container.apply_text(recreate, restart), flush=True)
     return 0

@@ -228,3 +228,9 @@ pre.diff { background: #f7f8fa; border: 1px solid var(--line); border-radius: 8p
 pre.diff span { display: block; }
 pre.diff .add { color: var(--ok); background: var(--ok-bg); }
 pre.diff .del { color: var(--err); background: var(--err-bg); }
+
+/* Finish page: the commands to apply, with copy buttons. Start page without a .env. */
+ul.commands { list-style: none; padding: 0; margin: 0 0 1rem; }
+ul.commands li { display: flex; gap: 0.6rem; align-items: center; margin: 0 0 0.5rem; }
+ul.commands code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; font-variant-ligatures: none; }
+main.init { max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem; }
