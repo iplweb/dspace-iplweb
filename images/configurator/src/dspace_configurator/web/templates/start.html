@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "site_macros.html" as sm %}
+{% block title %}{{ t("start.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("start.title") }}</h1>
+<p class="lead">{{ t("start.intro") }}</p>
+
+<section class="card progress-card" aria-labelledby="progress-h">
+  <div class="progress-head">
+    <h2 id="progress-h">{{ t("start.progress", done=done, total=items|length) }}</h2>
+    <progress value="{{ done }}" max="{{ items|length }}" aria-labelledby="progress-h">{{ done }}/{{ items|length }}</progress>
+  </div>
+  <ul class="checklist">
+  {% for item in items %}
+    <li class="check-{{ item.status }}">
+      <span class="icon" aria-hidden="true">{% if item.status == OK %}✓{% elif item.status == TODO %}!{% else %}○{% endif %}</span>
+      <a href="#{{ anchors[item.id] }}">{{ t("check." ~ item.id) }}</a>
+      <span class="check-state">{% if item.status == OK %}{{ t("check.ok") }}{% elif item.status == TODO %}{{ t("check.todo") }}{% else %}{{ t("check.suggest") }}{% endif %}</span>
+      {% if item.status != OK %}<span class="check-hint">{{ t("check." ~ item.id ~ ".hint", detail=item.detail) }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
+<form method="post" action="/settings/save" class="settings-form" id="form" data-track>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="view" value="start">
+  {% for section_id, fields in sections %}
+  <section class="card" aria-labelledby="sec-{{ section_id }}">
+    <h2 id="sec-{{ section_id }}">{{ t("start.section." ~ section_id) }}</h2>
+    <p class="section-help">{{ t("start.section." ~ section_id ~ ".help") }}</p>
+    {% for fv in fields %}{{ m.field(fv, t, lang, labels, known, ui_languages) }}{% endfor %}
+  </section>
+  {% endfor %}
+  {{ m.savebar(t) }}
+</form>
+
+<section class="card" id="secrets" aria-labelledby="sec-secrets">
+  <h2 id="sec-secrets">{{ t("start.section.secrets") }}</h2>
+  <p class="section-help">{{ t("start.section.secrets.help") }}</p>
+</section>
+
+<section class="card" id="branding" aria-labelledby="sec-branding">
+  <h2 id="sec-branding">{{ t("start.section.branding") }}</h2>
+  <p class="section-help">{{ t("start.section.branding.help") }}</p>
+  <div class="tiles">
+    {% for slot_id in ("logo", "favicon-svg", "favicon-png") %}{{ sm.image_tile(slots[slot_id], files[slot_id], t, csrf, mtime, "/start") }}{% endfor %}
+  </div>
+  <p><a href="/group/appearance#content">{{ t("start.more_branding") }}</a></p>
+</section>
+
+<section class="card" id="texts" aria-labelledby="sec-texts">
+  <h2 id="sec-texts">{{ t("start.section.texts") }}</h2>
+  <p class="section-help">{{ t("start.section.texts.help") }}</p>
+  {% for slot_id in ("privacy", "end-user-agreement") %}
+    {{ sm.lang_table(slots[slot_id], lang_rows[slot_id], t, csrf, labels, compact=True) }}
+  {% endfor %}
+  <p><a href="/group/appearance#texts">{{ t("start.more_texts") }}</a></p>
+</section>
+{% endblock %}

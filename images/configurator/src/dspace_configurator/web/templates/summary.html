@@ -1,41 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Summary{% endblock %}
+{% block title %}{{ t("summary.title") }}{% endblock %}
 {% block content %}
-<h1>Summary of this session</h1>
+<h1>{{ t("summary.title") }}</h1>
+<p class="lead">{{ t("summary.intro") }}</p>
 {% if not changed and not site_changes and not pg_changed %}
-<p>Nothing changed yet.</p>
+<p class="empty">{{ t("summary.nothing") }}</p>
 {% endif %}
+
 {% if changed %}
-<h2>.env</h2>
-<table class="files">
-  <tr><th>Setting</th><th>Now</th></tr>
-  {% for key, s, value in changed %}
-  <tr><td>{% if s %}<a href="/settings/edit?scope={{ s.scope }}&amp;key={{ s.key|urlencode }}">{{ s.key }}</a>{% if s.env != s.key %} <span class="env">{{ s.env }}</span>{% endif %}{% else %}{{ key }}{% endif %}</td>
-    <td>{% if value is none %}<span class="muted">removed (default applies)</span>{% else %}<code>{{ value|truncate(80) }}</code>{% endif %}</td></tr>
-  {% endfor %}
-</table>
-<p class="muted small">The file as it was before this session: <code>{{ backup_file }}</code>.</p>
+<section class="card" aria-labelledby="sum-env">
+  <h2 id="sum-env" class="card-title">{{ t("summary.env") }}</h2>
+  <table class="files changes">
+    <thead><tr><th>{{ t("list.setting") }}</th><th>{{ t("summary.before") }}</th><th>{{ t("summary.after") }}</th></tr></thead>
+    {% for label, s, before, after, secret in changed %}
+    <tr><td>{% if s %}<a href="/settings/edit?scope={{ s.scope }}&amp;key={{ s.key|urlencode }}">{{ label }}</a>{% if label != s.key %} <span class="key-small">{{ s.key }}</span>{% endif %}{% else %}{{ label }}{% endif %}</td>
+      <td>{% if before is none %}<span class="muted">{{ t("summary.default") }}</span>{% elif secret %}<span class="masked">••••</span>{% else %}<code>{{ before|truncate(50) }}</code>{% endif %}</td>
+      <td>{% if after is none %}<span class="muted">{{ t("summary.default") }}</span>{% elif secret %}<span class="masked">{{ t("summary.secret_changed") }}</span>{% else %}<code>{{ after|truncate(50) }}</code>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted small">{{ t("summary.backup", file=backup_file) }}</p>
+</section>
 {% endif %}
 {% if site_changes %}
-<h2>Site content</h2>
-<ul>{% for path, action in site_changes %}<li><code>{{ path }}</code>: {{ action }}</li>{% endfor %}</ul>
-<p class="muted small">Previous versions: <code>{{ backup_dir }}</code>.</p>
+<section class="card" aria-labelledby="sum-site">
+  <h2 id="sum-site" class="card-title">{{ t("summary.site") }}</h2>
+  <ul>{% for path, action in site_changes %}<li><code>{{ path }}</code>: {{ t("summary.action." ~ action) }}</li>{% endfor %}</ul>
+  <p class="muted small">{{ t("summary.site_backup", dir=backup_dir) }}</p>
+</section>
 {% endif %}
-{% if pg_changed %}<h2>PostgreSQL</h2><p><code>postgres/postgresql.local.env</code> written.</p>{% endif %}
+{% if pg_changed %}
+<section class="card"><h2 class="card-title">{{ t("pg.title") }}</h2><p>{{ t("summary.pg") }}</p></section>
+{% endif %}
 
-<h2>Finish</h2>
-{% if pending_recreate or pending_restart %}
-<p>To apply the changes,
-{% if pending_recreate %}<strong>{{ pending_recreate|join(", ") }}</strong> must be recreated{% endif %}{% if pending_recreate and pending_restart %} and {% endif %}{% if pending_restart %}<strong>{{ pending_restart|join(", ") }}</strong> restarted{% endif %}.
-After you finish, this page closes and <code>make</code> in the terminal asks before doing it
-(<code>docker compose up -d --no-deps …</code>{% if pending_restart %}, <code>docker compose restart …</code>{% endif %}).
-If the stack is not running yet, nothing is done: <code>make up</code> starts it with the new settings.</p>
-{% else %}
-<p>Nothing to apply.</p>
-{% endif %}
-<form method="post" action="/finish">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <button type="submit" class="primary">Finish</button>
-  <span class="muted small">Ends the configurator. Ctrl-C in the terminal does the same.</span>
-</form>
+<section class="card finish-card" aria-labelledby="sum-finish">
+  <h2 id="sum-finish" class="card-title">{{ t("summary.what_next") }}</h2>
+  {% if recreate or restart %}
+  <p>{{ t("summary.next_intro") }}</p>
+  <ul class="services">
+    {% for svc in recreate %}
+    <li><strong>{{ service_info.get(svc, (svc, ""))[0] }}</strong> <code>{{ svc }}</code> – {{ t("summary.recreated") }}.
+      {% if service_info.get(svc) %}<span class="muted">{{ service_info[svc][1] }}</span>{% endif %}
+      {% if why.get(svc) %}<div class="small">{{ t("summary.because", items=why[svc]|join(", ")) }}</div>{% endif %}</li>
+    {% endfor %}
+    {% for svc in restart %}
+    <li><strong>{{ service_info.get(svc, (svc, ""))[0] }}</strong> <code>{{ svc }}</code> – {{ t("summary.restarted") }}.
+      {% if service_info.get(svc) %}<span class="muted">{{ service_info[svc][1] }}</span>{% endif %}
+      {% if why.get(svc) %}<div class="small">{{ t("summary.because", items=why[svc]|join(", ")) }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p>{{ t("summary.how") }}</p>
+  <p class="muted small">{{ t("summary.how_tech") }}</p>
+  {% else %}
+  <p>{{ t("summary.nothing_to_apply") }}</p>
+  {% endif %}
+  <form method="post" action="/finish" class="finish">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="primary">{{ t("summary.finish") }}</button>
+    <span class="muted small">{{ t("summary.finish_help") }}</span>
+  </form>
+</section>
 {% endblock %}

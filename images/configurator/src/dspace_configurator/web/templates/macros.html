@@ -1,0 +1,101 @@
+{# Form widgets shared by the start page, group pages and the page of one setting. #}
+{% macro widget(fv, t, lang, labels, known, ui_languages) -%}
+{% set described = fv.id ~ "-help" if fv.help else "" %}
+{% if fv.widget == "readonly" %}
+  <code class="readonly">{{ fv.current if fv.current is not none else (fv.s.default or "") }}</code>
+{% elif fv.widget == "toggle" %}
+  <input type="hidden" name="{{ fv.name }}" value="false">
+  <label class="switch">
+    <input type="checkbox" id="{{ fv.id }}" name="{{ fv.name }}" value="true" {% if fv.value == "true" %}checked{% endif %} {% if described %}aria-describedby="{{ described }}"{% endif %}>
+    <span class="track" aria-hidden="true"></span>
+    <span class="on">{{ t("field.on") }}</span><span class="off">{{ t("field.off") }}</span>
+  </label>
+{% elif fv.widget in ("select", "tristate") %}
+  <select id="{{ fv.id }}" name="{{ fv.name }}" {% if described %}aria-describedby="{{ described }}"{% endif %}>
+    {% for value, label in fv.choices %}<option value="{{ value }}" {% if value == fv.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+{% elif fv.widget == "languages" %}
+  {% set chosen = fv.value.split(",")|map("trim")|select|list %}
+  <input type="hidden" name="langs-present" value="1">
+  <fieldset class="langs-grid" id="{{ fv.id }}" {% if described %}aria-describedby="{{ described }}"{% endif %}>
+    <legend class="visually-hidden">{{ fv.label }}</legend>
+    {% for code in chosen + (known|reject("in", chosen)|list) %}
+    <label class="check{% if code in chosen %} chosen{% endif %}"><input type="checkbox" name="langs" value="{{ code }}" {% if code in chosen %}checked{% endif %}> <span class="code">{{ code }}</span> {{ labels.get(code, "") }}</label>
+    {% endfor %}
+  </fieldset>
+{% elif fv.widget == "default-language" %}
+  <select id="{{ fv.id }}" name="{{ fv.name }}" {% if described %}aria-describedby="{{ described }}"{% endif %}>
+    <option value="" {% if not fv.value %}selected{% endif %}>{{ t("field.first_language") }}</option>
+    {% for code in ui_languages + (known|reject("in", ui_languages)|list) %}<option value="{{ code }}" {% if code == fv.value %}selected{% endif %}>{{ code }} – {{ labels.get(code, "") }}</option>{% endfor %}
+  </select>
+{% elif fv.widget == "password" %}
+  <span class="secret">
+    <input type="password" id="{{ fv.id }}" name="{{ fv.name }}" value="{{ fv.value }}" autocomplete="off" spellcheck="false" {% if described %}aria-describedby="{{ described }}"{% endif %}>
+    <button type="button" class="reveal" data-reveal="{{ fv.id }}" aria-controls="{{ fv.id }}">{{ t("field.show") }}</button>
+  </span>
+{% elif fv.widget == "textarea" %}
+  <textarea id="{{ fv.id }}" name="{{ fv.name }}" rows="{{ 4 if fv.value|length < 300 else 8 }}" spellcheck="false" {% if described %}aria-describedby="{{ described }}"{% endif %}>{{ fv.value }}</textarea>
+{% else %}
+  <span class="with-unit">
+  <input type="{{ fv.widget }}" id="{{ fv.id }}" name="{{ fv.name }}" value="{{ fv.value }}" autocomplete="off" spellcheck="false"
+    {% if fv.widget == "number" %}{% if fv.s.type == "integer" %}step="1"{% else %}step="any"{% endif %} class="num"{% endif %}
+    {% if fv.s.example and fv.s.default %}placeholder="{{ t('field.example', value=fv.s.default)|truncate(60) }}"{% endif %}
+    {% if described %}aria-describedby="{{ described }}"{% endif %}>
+  {% if fv.unit %}<span class="unit">{{ fv.unit }}</span>{% endif %}
+  </span>
+{% endif %}
+{%- endmacro %}
+
+{% macro default_line(fv, t, reset=True) -%}
+<p class="field-state">
+{% if fv.widget == "readonly" %}
+  {{ t("field.fixed") }}
+{% elif fv.current is none %}
+  <span class="state-default">{{ t("field.uses_default") }}</span>
+  {% if fv.s.default and not fv.s.example and fv.widget not in ("toggle", "languages") %}<span class="muted">· {{ t("field.default_is") }} <code>{{ fv.s.default|truncate(70) }}</code></span>{% endif %}
+  {% if fv.s.example and fv.s.default %}<span class="muted">· {{ t("field.not_active_example") }} <code>{{ fv.s.default|truncate(60) }}</code></span>{% endif %}
+{% else %}
+  <span class="state-set">{{ t("field.set_in_env") }}</span>
+  {% if fv.status == "changed" and fv.s.default is not none and fv.s.default != "" and not fv.secret %}<span class="muted">· {{ t("field.default_was") }} <code>{{ fv.s.default|truncate(70) }}</code></span>{% endif %}
+  {% if reset and not fv.s.required %}<button type="submit" name="reset" value="{{ fv.s.scope }}:{{ fv.s.key }}" class="link" formnovalidate>{{ t("field.reset") }}</button>{% endif %}
+{% endif %}
+</p>
+{%- endmacro %}
+
+{% macro field(fv, t, lang, labels, known, ui_languages) -%}
+<div class="field{% if fv.error %} has-error{% endif %}" id="{{ fv.anchor }}" data-field>
+  <div class="field-head">
+    {% if fv.widget == "languages" %}<span class="field-label" id="{{ fv.id }}-label">{{ fv.label }}</span>{% else %}<label for="{{ fv.id }}" class="field-label">{{ fv.label }}</label>{% endif %}
+    {% if fv.status == "changed" %}<span class="pill changed">{{ t("status.changed") }}</span>{% endif %}
+    <span class="dirty-mark" aria-hidden="true">{{ t("status.unsaved") }}</span>
+    <a class="field-key" href="{{ fv.detail_url }}" title="{{ t('field.details') }}">{{ fv.s.key }}</a>
+  </div>
+  {% if fv.help %}<p class="field-help" id="{{ fv.id }}-help">{{ fv.help }}</p>{% endif %}
+  <div class="field-input">{{ widget(fv, t, lang, labels, known, ui_languages) }}</div>
+  {% if fv.error %}<p class="field-error" role="alert">{{ fv.error }}</p>{% endif %}
+  {{ default_line(fv, t) }}
+</div>
+{%- endmacro %}
+
+{% macro savebar(t) -%}
+<div class="savebar">
+  <span class="unsaved-note" role="status">{{ t("form.unsaved") }}</span>
+  <button type="submit" class="primary">{{ t("form.save") }}</button>
+</div>
+{%- endmacro %}
+
+{% macro value_cell(row, t) -%}
+{% if row.current is not none %}
+  {% if row.secret %}<span class="masked">{{ t("list.secret_set") }}</span>{% elif row.current == "" %}<span class="muted">{{ t("list.empty") }}</span>{% else %}<code>{{ row.current|truncate(70) }}</code>{% endif %}
+{% elif row.s.default is not none and row.s.default != "" and not row.s.example %}
+  <code class="default">{{ row.s.default|truncate(70) }}</code> <span class="muted small">{{ t("list.default") }}</span>
+{% else %}
+  <span class="muted small">{{ t("list.not_set") }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro status_pill(row, t) -%}
+{% if not row.s.settable %}<span class="pill fixed" title="{{ row.s.note }}">{{ t("status.fixed") }}</span>
+{% elif row.status == "changed" %}<span class="pill changed">{{ t("status.changed") }}</span>
+{% elif row.status == "same" %}<span class="pill">{{ t("status.same") }}</span>{% endif %}
+{%- endmacro %}

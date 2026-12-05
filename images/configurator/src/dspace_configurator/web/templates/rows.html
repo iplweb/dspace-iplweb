@@ -1,0 +1,17 @@
+{% import "macros.html" as m %}
+<table class="settings">
+  <thead class="visually-hidden"><tr><th>{{ t("list.setting") }}</th><th>{{ t("list.value") }}</th><th>{{ t("list.status") }}</th></tr></thead>
+  <tbody>
+  {% for row in items %}
+  <tr class="{{ row.status }}">
+    <td class="name">
+      <a href="{{ row.detail_url }}">{% if row.label %}{{ row.label }}{% else %}<span class="key">{{ row.s.key }}</span>{% endif %}</a>
+      {% if row.label %}<div class="key-small">{{ row.s.key }}</div>{% endif %}
+      {% if row.s.description %}<div class="desc">{{ row.s.description|truncate(140) }}</div>{% endif %}
+    </td>
+    <td class="value">{{ m.value_cell(row, t) }}</td>
+    <td class="w-status">{{ m.status_pill(row, t) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>

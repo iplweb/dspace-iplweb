@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t("search.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("search.title") }}</h1>
+<form method="get" action="/search" class="filterbar big" role="search">
+  <label for="sq" class="visually-hidden">{{ t("search.label") }}</label>
+  <input type="search" id="sq" name="q" value="{{ q }}" placeholder="{{ t('search.placeholder_long') }}" autofocus>
+  <button type="submit" class="primary">{{ t("search.button") }}</button>
+</form>
+{% if not q %}
+  <p class="empty">{{ t("search.empty_query") }}</p>
+{% elif not results %}
+  <p class="empty">{{ t("search.no_results", q=q) }}</p>
+{% else %}
+  <p class="muted">{{ t("search.summary", n=total, groups=results|length) }}</p>
+  <nav class="result-groups" aria-label="{{ t('search.groups') }}">
+    {% for group, items, count in results %}<a href="#r-{{ group.id }}">{{ group.name[lang] }} <span class="badge">{{ count }}</span></a>{% endfor %}
+  </nav>
+  {% for group, items, count in results %}
+  <section class="card" id="r-{{ group.id }}" aria-labelledby="rh-{{ group.id }}">
+    <h2 id="rh-{{ group.id }}" class="card-title"><a href="/group/{{ group.id }}">{{ group.name[lang] }}</a> <span class="muted small">{{ t("search.in_group", n=count) }}</span></h2>
+    {% include "rows.html" %}
+    {% if count > items|length %}<p><a href="/group/{{ group.id }}?{{ {'all': '1', 'q': q}|urlencode }}#all">{{ t("search.more_in_group", n=count) }}</a></p>{% endif %}
+  </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}

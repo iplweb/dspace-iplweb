@@ -24,7 +24,8 @@ def app(project, catalog):
 
 @pytest.fixture
 def client(app):
-    with TestClient(app, base_url=BASE) as c:
+    # The messages below are checked in English; test_web_ux.py covers the Polish default.
+    with TestClient(app, base_url=BASE, headers={"accept-language": "en"}) as c:
         response = c.get(f"/?token={TOKEN}", follow_redirects=False)
         assert response.status_code == 303
         yield c
@@ -39,17 +40,17 @@ def csrf(client, url="/summary"):
 
 def test_token_sets_cookie_and_is_stripped(app):
     with TestClient(app, base_url=BASE) as c:
-        assert c.get("/settings").status_code == 403
-        assert c.get("/settings?token=wrong").status_code == 403
-        response = c.get(f"/settings?scope=backend&token={TOKEN}", follow_redirects=False)
+        assert c.get("/start").status_code == 403
+        assert c.get("/start?token=wrong").status_code == 403
+        response = c.get(f"/group/general?all=1&token={TOKEN}", follow_redirects=False)
         assert response.status_code == 303
-        assert response.headers["location"] == "/settings?scope=backend"
+        assert response.headers["location"] == "/group/general?all=1"
         cookie = response.headers["set-cookie"]
         assert "HttpOnly" in cookie and "SameSite=strict" in cookie.replace("Strict", "strict")
         assert TOKEN not in cookie
-        page = c.get("/settings?scope=backend")
+        page = c.get("/group/general?all=1")
         assert page.status_code == 200
-        assert "DSpace backend" in page.text
+        assert "dspace.name" in page.text
         assert page.headers["x-frame-options"] == "DENY"
         assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
         assert page.headers["referrer-policy"] == "same-origin"
@@ -57,12 +58,12 @@ def test_token_sets_cookie_and_is_stripped(app):
 
 @pytest.mark.parametrize("host", ["evil.example.com", "127.0.0.1.nip.io", "attacker:8123", "10.0.0.1:8123"])
 def test_host_header_checked(client, host):
-    assert client.get("/settings", headers={"host": host}).status_code == 403
+    assert client.get("/start", headers={"host": host}).status_code == 403
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1:9999", "localhost", "LOCALHOST:8123", "[::1]:8123"])
 def test_local_hosts_allowed(client, host):
-    assert client.get("/settings", headers={"host": host}).status_code == 200
+    assert client.get("/start", headers={"host": host}).status_code == 200
 
 
 def test_post_needs_csrf(client, project):
@@ -95,14 +96,17 @@ def test_post_without_cookie_rejected(app, project):
 
 
 def test_settings_search_and_filter(client):
-    page = client.get("/settings?scope=backend&q=per+solr+instance")
+    page = client.get("/search?q=per+solr+instance")
     assert "solr.client.maxPerRoute" in page.text
-    assert "dspace.name" not in page.text
-    changed = client.get("/settings?scope=backend&filter=changed").text
-    assert "dspace.name" in changed and "solr.client.maxPerRoute" not in changed
+    assert ">dspace.name<" not in page.text
+    changed = client.get("/group/general?filter=changed").text
+    assert "dspace.name" in changed and "dspace.shortname" not in changed.split('id="all"')[1]
     assert client.get("/settings/edit?scope=backend&key=nope").status_code == 404
     detail = client.get("/settings/edit?scope=backend&key=solr.client.maxPerRoute").text
-    assert "Applies after recreating" in detail and "backend, cron" in detail
+    assert "Takes effect" in detail and "backend, cron" in detail
+    # the former list page now searches
+    old = client.get("/settings?scope=backend&q=maxPerRoute", follow_redirects=False)
+    assert old.status_code == 303 and old.headers["location"] == "/search?q=maxPerRoute"
 
 
 def test_set_unset_writes_env(client, project):
@@ -256,8 +260,9 @@ def test_edit_licence_and_texts(client, project):
         "/site/save", data={"csrf": token, "slot": "ui-config", "param": "", "content": "markdown:\n  enabled: true\n"}
     )
     assert "Saved ui/config.yml" in response.text
-    site = client.get("/site").text
+    site = client.get("/group/appearance").text
     assert "Edit CMS metadata" in site and "initial content" in site
+    assert client.get("/site", follow_redirects=False).headers["location"] == "/group/appearance#content"
 
 
 # --- PostgreSQL, summary, finish -------------------------------------------------------------
@@ -309,6 +314,6 @@ def test_shutdown_without_finish_writes_apply_file(project, catalog):
 
 
 def test_secrets_hidden_in_list(client):
-    page = client.get("/settings?scope=stack&q=POSTGRES_PASSWORD").text
-    assert "POSTGRES_PASSWORD" in page and "hidden in the list" in page
+    page = client.get("/search?q=POSTGRES_PASSWORD").text
+    assert "POSTGRES_PASSWORD" in page and "(set, hidden)" in page
     assert ">secret<" not in page

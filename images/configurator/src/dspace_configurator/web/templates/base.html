@@ -1,36 +1,53 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Configurator{% endblock %} · dspace-iplweb</title>
+<title>{% block title %}{{ t("app.title") }}{% endblock %} · {{ t("app.name") }}</title>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
-<body>
+<body data-unsaved="{{ t('js.unsaved') }}" data-show="{{ t('field.show') }}" data-hide="{{ t('field.hide') }}">
+<a class="skip" href="#content">{{ t("app.skip") }}</a>
 <header class="top">
-  <div class="brand">dspace-iplweb configurator{% if catalog and catalog.dspace_version %} <span class="muted">· DSpace {{ catalog.dspace_version }}</span>{% endif %}</div>
-  <nav>
-    <a href="/settings" {% if nav == "settings" %}class="active"{% endif %}>Settings</a>
-    <a href="/site" {% if nav == "site" %}class="active"{% endif %}>Site content</a>
-    <a href="/postgres" {% if nav == "postgres" %}class="active"{% endif %}>PostgreSQL</a>
-    <a href="/summary" {% if nav == "summary" %}class="active"{% endif %}>Summary &amp; finish</a>
+  <a class="brand" href="/start">{{ t("app.name") }}{% if catalog and catalog.dspace_version %} <span class="ver">DSpace {{ catalog.dspace_version }}</span>{% endif %}</a>
+  <form method="get" action="/search" class="topsearch" role="search">
+    <label for="topq" class="visually-hidden">{{ t("search.label") }}</label>
+    <input type="search" name="q" id="topq" value="{{ q if q is defined else '' }}" placeholder="{{ t('search.placeholder') }}" autocomplete="off">
+    <button type="submit">{{ t("search.button") }}</button>
+  </form>
+  <nav class="langs" aria-label="{{ t('app.language') }}">
+    {% for code, url in lang_links.items() %}<a href="{{ url }}" {% if code == lang %}aria-current="true" class="active"{% endif %} hreflang="{{ code }}">{{ code|upper }}</a>{% endfor %}
   </nav>
 </header>
-{% if nav and not session.finished %}
-<div class="status">
-  Changes are written to the files at once. Running containers are not touched until you
-  <a href="/summary">finish</a>{% if pending_recreate or pending_restart %}: then
-  {% if pending_recreate %}<strong>recreate {{ pending_recreate|join(", ") }}</strong>{% endif %}
-  {% if pending_recreate and pending_restart %}and{% endif %}
-  {% if pending_restart %}<strong>restart {{ pending_restart|join(", ") }}</strong>{% endif %}{% endif %}.
+<div class="layout">
+  <nav class="side" aria-label="{{ t('nav.label') }}">
+    <a href="/start" class="side-start{% if nav == 'start' %} active{% endif %}" {% if nav == 'start' %}aria-current="page"{% endif %}>
+      <span>{{ t("nav.start") }}</span>{% if todo_count %}<span class="badge todo" title="{{ t('nav.todo_title') }}">{{ todo_count }}</span>{% else %}<span class="badge ok" aria-label="{{ t('nav.all_done') }}">✓</span>{% endif %}
+    </a>
+    <p class="side-head">{{ t("nav.groups") }}</p>
+    <ul>
+    {% for g in groups %}
+      <li><a href="/group/{{ g.id }}" class="{% if nav == g.id %}active{% endif %}{% if g.id == 'advanced' %} side-advanced{% endif %}" {% if nav == g.id %}aria-current="page"{% endif %}>
+        <span>{{ g.name[lang] }}</span>{% if changed_by_group[g.id] %}<span class="badge" title="{{ t('nav.changed_title') }}">{{ changed_by_group[g.id] }}</span>{% endif %}</a></li>
+    {% endfor %}
+    </ul>
+    <a href="/summary" class="side-summary{% if nav == 'summary' %} active{% endif %}" {% if nav == 'summary' %}aria-current="page"{% endif %}>
+      <span>{{ t("nav.summary") }}</span>{% if pending_recreate or pending_restart %}<span class="badge pending">{{ (pending_recreate + pending_restart)|length }}</span>{% endif %}
+    </a>
+  </nav>
+  <main id="content">
+  {% if nav and not session.finished and (pending_recreate or pending_restart) and nav != 'summary' %}
+    <p class="pending-bar">{{ t("pending.saved") }}
+      {% if pending_recreate %}{{ t("pending.recreate", services=pending_recreate|join(", ")) }}{% endif %}
+      {% if pending_restart %}{{ t("pending.restart", services=pending_restart|join(", ")) }}{% endif %}
+      <a href="/summary">{{ t("pending.link") }}</a></p>
+  {% endif %}
+  {% for kind, message in flashes %}
+    <div class="flash {{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}">{{ message }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+  </main>
 </div>
-{% endif %}
-<main>
-{% for kind, message in flashes %}
-  <div class="flash {{ kind }}" role="status">{{ message }}</div>
-{% endfor %}
-{% block content %}{% endblock %}
-</main>
 </body>
 </html>

@@ -1,0 +1,62 @@
+{# The site/ files (logo, texts, CSS...): shared by the start page and the "appearance" group. #}
+{% macro size(n) %}{% if n < 1024 %}{{ n }} B{% elif n < 1048576 %}{{ (n / 1024)|round(1) }} KiB{% else %}{{ (n / 1048576)|round(1) }} MiB{% endif %}{% endmacro %}
+
+{% macro remove(slot, f, t, csrf, back="") -%}
+<form method="post" action="/site/remove" class="inline" data-confirm="{{ t('site.confirm_remove', path=f.path) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
+  <input type="hidden" name="name" value="{{ f.name }}">
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <button type="submit" class="danger">{{ t("site.remove") }}</button>
+</form>
+{%- endmacro %}
+
+{% macro upload(slot, t, csrf, param="", label="", accept="", back="") -%}
+<form method="post" action="/site/upload" enctype="multipart/form-data" class="upload">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
+  {% if param %}<input type="hidden" name="param" value="{{ param }}">{% endif %}
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <input type="file" name="file" required {% if accept %}accept="{{ accept }}"{% endif %} aria-label="{{ t.slot_title(slot) }}{% if param %} ({{ param }}){% endif %}">
+  <button type="submit">{{ label or t("site.upload") }}</button>
+</form>
+{%- endmacro %}
+
+{% macro accept_of(slot) %}{{ ("." ~ slot.exts|join(",.")) if slot.exts else "." ~ slot.template.rsplit(".", 1)[1] }}{% endmacro %}
+
+{% macro image_tile(slot, present, t, csrf, mtime, back="") -%}
+<div class="tile" id="{{ slot.id }}">
+  <h3>{{ t.slot_title(slot) }}</h3>
+  {% if present %}{% set f = present[0] %}
+    <img src="/site/file?path={{ f.path|urlencode }}&amp;v={{ mtime(f) }}" alt="{{ t('site.preview', title=t.slot_title(slot)) }}" class="preview{% if slot.id == 'banner' %} wide{% endif %}">
+    <p class="muted small"><code>{{ f.path }}</code> · {{ size(f.size) }}</p>
+  {% else %}
+    <p class="empty">{{ t("site.image_missing") }}</p>
+  {% endif %}
+  <p class="small">{{ t.slot_help(slot) }}</p>
+  <div class="actions">
+    {{ upload(slot, t, csrf, label=t("site.replace") if present else t("site.upload"), accept=accept_of(slot), back=back) }}
+    {% if present %}{{ remove(slot, present[0], t, csrf, back) }}{% endif %}
+  </div>
+  <p class="muted small">{{ t("site.max_size", size=size(slot.max_size)) }}{% if slot.exclusive %} {{ t("site.exclusive") }}{% endif %}</p>
+</div>
+{%- endmacro %}
+
+{% macro lang_table(slot, rows, t, csrf, labels, compact=False) -%}
+<div class="slot-block" id="{{ slot.id }}">
+  <h3>{{ t.slot_title(slot) }} <span class="muted small"><code>{{ slot.dir }}/{{ slot.template }}</code></span></h3>
+  {% if not compact %}<p class="small">{{ t.slot_help(slot) }}</p>{% endif %}
+  <table class="files">
+    {% for lang, f in rows %}
+    <tr>
+      <th scope="row">{{ lang }}{% if labels.get(lang) %} <span class="muted">{{ labels[lang] }}</span>{% endif %}</th>
+      <td>{% if f %}<span class="ok-mark">✓</span> <code>{{ f.path }}</code> · {{ size(f.size) }}{% else %}<span class="muted">{{ t("site.no_file." ~ slot.kind) }}</span>{% endif %}</td>
+      <td class="actions">
+        <a class="button" href="/site/edit?slot={{ slot.id }}&amp;param={{ lang|urlencode }}">{{ t("site.edit") if f else t("site.write") }}</a>
+        {% if not compact %}{{ upload(slot, t, csrf, param=lang) }}{% if f %}{{ remove(slot, f, t, csrf) }}{% endif %}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{%- endmacro %}
