@@ -2,7 +2,7 @@
 // people rather than metadata keys:
 //   - the fields are listed with a name, where they appear and a link to that
 //     page, instead of a drop-down of field keys;
-//   - HTML texts get a WYSIWYG editor (html-editor.component.ts), the deposit
+//   - HTML texts get a WYSIWYG editor (shared/iplweb-html-editor/), the deposit
 //     licence (plain text, stored with each item as license.txt) a monospace
 //     text box;
 //   - one tab per UI language, as before one value per language;
@@ -29,7 +29,7 @@ import { environment } from '../../../environments/environment';
 import { SiteDataService } from '../../core/data/site-data.service';
 import { getFirstCompletedRemoteData } from '../../core/shared/operators';
 import { Site } from '../../core/shared/site.model';
-import { HtmlEditorComponent } from './html-editor.component';
+import { HtmlEditorComponent } from '../../shared/iplweb-html-editor/html-editor.component';
 
 /** A Site text: how it is edited and where it is shown. */
 export interface SiteTextField {

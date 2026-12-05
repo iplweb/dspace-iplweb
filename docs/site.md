@@ -175,8 +175,9 @@ Home page texts and the footer have no files and are not touched.
   `license.txt`, so avoid HTML. Per-collection licences (*Edit collection* →
   *Licence*) still take precedence over it.
 - *End user agreement* in the administrator menu (upstream page) edits the
-  same `dc.rights` values as a plain text box per language; use it when all
-  users must accept a changed agreement again (it offers that when saving).
+  same `dc.rights` values, with the same visual editor and one tab per
+  language; use it when all users must accept a changed agreement again (it
+  offers that when saving).
 
 When does a change show up:
 
@@ -194,9 +195,11 @@ and `dspace.cms.seeded` fields (backend image, registry file
 `iplweb-cms-types.xml`, loaded at every start).
 
 How it works: the *Site texts* page and its editor are a frontend overlay
-(`images/frontend/overlay/src/app/admin/admin-edit-cms-metadata/`; the editor is
-[TipTap](https://tiptap.dev), loaded only in the browser, so server-side
-rendering is unaffected); the footer template is patched to show its text
+(`images/frontend/overlay/src/app/admin/admin-edit-cms-metadata/`; the editor,
+`src/app/shared/iplweb-html-editor/`, is [TipTap](https://tiptap.dev), loaded
+only in the browser, so server-side rendering is unaffected; the upstream
+*End user agreement* page is overlaid in `admin/admin-edit-user-agreement/` to
+use it, its saving and re-acceptance unchanged); the footer template is patched to show its text
 without `homePage.showTopFooter` (which would also show placeholder text when
 empty). The copying is `SeedSiteTexts` in the backend overlay, run by
 `dspace-seed-site-texts` from the entrypoint.

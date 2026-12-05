@@ -57,5 +57,5 @@
   "iplweb.editor.confirm-lossy": "The visual editor will remove markup it does not support (e.g. CSS classes, <div> blocks, tables, Markdown). Switch anyway?",
   "iplweb.editor.load-error": "The visual editor could not be loaded; you can edit the HTML source.",
   "menu.section.edit-user-agreement": "End user agreement",
-  "admin.edit-user-agreement.markdown": "The same text as “End user agreement” in <i>Site texts</i> (with the visual editor there). The text is HTML. Here you can also make all users accept the agreement again when you save."
+  "admin.edit-user-agreement.markdown": "The same text as “End user agreement” in <i>Site texts</i>, edited the same way: the visual editor, or the HTML source with the <i>HTML</i> button. Here you can also make all users accept the agreement again when you save."
 }

@@ -628,7 +628,7 @@
   "admin.edit-user-agreement.title": "Umowa użytkownika",
   "admin.edit-user-agreement.header": "Umowa użytkownika",
   "admin.edit-user-agreement.breadcrumbs": "Umowa użytkownika",
-  "admin.edit-user-agreement.markdown": "Ten sam tekst co „Umowa użytkownika” w <i>Teksty strony</i> (tam z edytorem wizualnym). Tekst jest w HTML. Tutaj przy zapisie można dodatkowo wymusić, by wszyscy użytkownicy zaakceptowali umowę ponownie.",
+  "admin.edit-user-agreement.markdown": "Ten sam tekst co „Umowa użytkownika” w <i>Teksty strony</i>, edytowany tak samo: edytorem wizualnym albo jako kod HTML (przycisk <i>HTML</i>). Tutaj przy zapisie można dodatkowo wymusić, by wszyscy użytkownicy zaakceptowali umowę ponownie.",
   "admin.edit-user-agreement.save-button": "Zapisz",
   "admin.edit-user-agreement.success": "Zapisano umowę użytkownika",
   "admin.edit-user-agreement.error": "Nie udało się zapisać umowy użytkownika",
