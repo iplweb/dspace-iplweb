@@ -1,0 +1,165 @@
+// dspace-iplweb appearance: colour parsing and arithmetic (no dependencies,
+// used by the renderer, the designer and the server-side site imitator).
+
+export interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  /** 0..1 */
+  a: number;
+}
+
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const NUM = '\\s*(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))(%?)\\s*';
+const RGB = new RegExp(`^rgba?\\(${NUM},${NUM},${NUM}(?:,${NUM})?\\)$`, 'i');
+const RGB_SPACE = new RegExp(`^rgba?\\(${NUM}\\s${NUM}\\s${NUM}(?:/${NUM})?\\)$`, 'i');
+const HSL = new RegExp(`^hsla?\\(${NUM}(?:deg)?[,\\s]${NUM}[,\\s]${NUM}(?:[,/]${NUM})?\\)$`, 'i');
+
+/** CSS named colours the imitator meets most often (a full table is not needed). */
+const NAMED: Record<string, string> = {
+  white: '#ffffff', black: '#000000', red: '#ff0000', green: '#008000', blue: '#0000ff',
+  navy: '#000080', gray: '#808080', grey: '#808080', silver: '#c0c0c0', maroon: '#800000',
+  purple: '#800080', teal: '#008080', olive: '#808000', orange: '#ffa500', yellow: '#ffff00',
+  darkblue: '#00008b', darkgreen: '#006400', darkred: '#8b0000', darkgray: '#a9a9a9',
+  darkgrey: '#a9a9a9', lightgray: '#d3d3d3', lightgrey: '#d3d3d3', whitesmoke: '#f5f5f5',
+  gainsboro: '#dcdcdc', crimson: '#dc143c', firebrick: '#b22222', steelblue: '#4682b4',
+  royalblue: '#4169e1', midnightblue: '#191970', slategray: '#708090', dimgray: '#696969',
+  ivory: '#fffff0', beige: '#f5f5dc', linen: '#faf0e6', tomato: '#ff6347', gold: '#ffd700',
+};
+
+/** Colour values a theme may contain: strict, so they can go into CSS unescaped. */
+export function isThemeColor(value: unknown): value is string {
+  return typeof value === 'string' && (value === 'transparent' || HEX.test(value) ||
+    RGB.test(value) || RGB_SPACE.test(value));
+}
+
+function channel(v: string, pct: string, max = 255): number {
+  const n = parseFloat(v);
+  const scaled = pct === '%' ? n / 100 * max : n;
+  return Math.max(0, Math.min(max, scaled));
+}
+
+function alpha(v: string | undefined, pct: string | undefined): number {
+  if (v === undefined) return 1;
+  const n = parseFloat(v);
+  return Math.max(0, Math.min(1, pct === '%' ? n / 100 : n));
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const hue = ((h % 360) + 360) % 360 / 360;
+  if (s === 0) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const f = (t: number) => {
+    let x = t;
+    if (x < 0) x += 1;
+    if (x > 1) x -= 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  return [f(hue + 1 / 3) * 255, f(hue) * 255, f(hue - 1 / 3) * 255];
+}
+
+/** Parse #hex, rgb[a](), hsl[a]() and common colour names; null when not a colour. */
+export function parseColor(input: string): Rgba | null {
+  const value = input.trim().toLowerCase();
+  if (value === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+  const named = NAMED[value];
+  if (named) return parseColor(named);
+  const hex = HEX.exec(value);
+  if (hex) {
+    let h = hex[1];
+    if (h.length <= 4) h = h.split('').map((c) => c + c).join('');
+    return {
+      r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16),
+      a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1,
+    };
+  }
+  const rgb = RGB.exec(value) || RGB_SPACE.exec(value);
+  if (rgb) {
+    return { r: channel(rgb[1], rgb[2]), g: channel(rgb[3], rgb[4]), b: channel(rgb[5], rgb[6]), a: alpha(rgb[7], rgb[8]) };
+  }
+  const hsl = HSL.exec(value);
+  if (hsl) {
+    // Saturation and lightness are 0..100 with or without "%" (CSS Color 4).
+    const pct = (v: string) => Math.max(0, Math.min(1, parseFloat(v) / 100));
+    const [r, g, b] = hslToRgb(parseFloat(hsl[1]), pct(hsl[3]), pct(hsl[5]));
+    return { r, g, b, a: alpha(hsl[7], hsl[8]) };
+  }
+  return null;
+}
+
+const hex2 = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+
+export function toHex(c: Rgba): string {
+  const base = `#${hex2(c.r)}${hex2(c.g)}${hex2(c.b)}`;
+  return c.a < 1 ? base + hex2(c.a * 255) : base;
+}
+
+/** "r, g, b" for Bootstrap's --bs-*-rgb variables. */
+export function rgbTriplet(color: string): string {
+  const c = parseColor(color) ?? { r: 0, g: 0, b: 0, a: 1 };
+  return `${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}`;
+}
+
+/** Mix two colours; weight 0 = a, 1 = b. */
+export function mix(a: string, b: string, weight: number): string {
+  const x = parseColor(a);
+  const y = parseColor(b);
+  if (!x || !y) return a;
+  const w = Math.max(0, Math.min(1, weight));
+  return toHex({
+    r: x.r + (y.r - x.r) * w, g: x.g + (y.g - x.g) * w, b: x.b + (y.b - x.b) * w, a: x.a + (y.a - x.a) * w,
+  });
+}
+
+export const darken = (c: string, amount: number) => mix(c, '#000000', amount);
+export const lighten = (c: string, amount: number) => mix(c, '#ffffff', amount);
+
+export function withAlpha(color: string, a: number): string {
+  const c = parseColor(color);
+  return c ? toHex({ ...c, a: Math.max(0, Math.min(1, a)) }) : color;
+}
+
+/** WCAG relative luminance (0 black .. 1 white). */
+export function luminance(color: string): number {
+  const c = parseColor(color);
+  if (!c) return 0;
+  const lin = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}
+
+/** WCAG contrast ratio, 1..21. */
+export function contrast(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Black or white text, whichever reads better on the background. */
+export function textOn(background: string, dark = '#212529', light = '#ffffff'): string {
+  return contrast(background, dark) >= contrast(background, light) ? dark : light;
+}
+
+export const isDark = (color: string) => luminance(color) < 0.18;
+
+/** Hover/active shade the way Bootstrap does it: darker on light colours, lighter on dark ones. */
+export function shade(color: string, amount: number): string {
+  return luminance(color) < 0.08 ? lighten(color, amount) : darken(color, amount);
+}
+
+/** HSL saturation 0..1, used to tell accent colours from greys. */
+export function saturation(color: string): number {
+  const c = parseColor(color);
+  if (!c) return 0;
+  const max = Math.max(c.r, c.g, c.b) / 255;
+  const min = Math.min(c.r, c.g, c.b) / 255;
+  const l = (max + min) / 2;
+  if (max === min) return 0;
+  return l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
+}

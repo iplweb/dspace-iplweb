@@ -1,0 +1,2 @@
+# Local installs of the appearance build/test dependencies (installed again in the image)
+appearance/node_modules
