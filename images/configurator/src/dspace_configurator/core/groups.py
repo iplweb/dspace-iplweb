@@ -163,6 +163,8 @@ GROUPS: tuple[Group, ...] = (
         "search",
         (
             F(FRONTEND, "search.pageSize"),
+            F(FRONTEND, "search.quickSearch.enabled"),
+            F(FRONTEND, "search.quickSearch.resultsPerGroup"),
             F(FRONTEND, "search.defaultFiltersCount"),
             F(FRONTEND, "search.advancedFilters.enabled"),
             F(FRONTEND, "browseBy.pageSize"),
