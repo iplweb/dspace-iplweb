@@ -22,4 +22,5 @@ nav:
   - Scheduled tasks: cronicle.md
   - MCP server: mcp.md
   - Operations: operations.md
+  - Taking over an existing DSpace: adopt.md
   - Settings reference: reference/index.md

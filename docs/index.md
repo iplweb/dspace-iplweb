@@ -14,6 +14,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`
 - [MCP server](mcp.md) — AI clients acting as a DSpace user
 - [Operations](operations.md) — backup, import, upgrades, logs
+- [Taking over an existing DSpace 7/8/9](adopt.md) — `make adopt` on a server with a classic installation
 - Reference: [settings reference](reference/index.md) (all DSpace and UI settings,
   generated from the release)
 

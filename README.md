@@ -43,6 +43,10 @@ Rules:
 
 The first backend start creates the database schema. It takes a few minutes.
 
+Taking over a DSpace 7, 8 or 9 installed the classic way on the same server
+(Tomcat, pm2, system Solr and PostgreSQL): `make adopt-report`, `make adopt-propose`,
+`make adopt` — see [Taking over an existing DSpace](docs/adopt.md).
+
 ## Documentation
 
 In [`docs/`](docs/index.md) (Markdown; `mkdocs serve` with `mkdocs-material`
@@ -63,6 +67,9 @@ renders it as a site):
 - [MCP server](docs/mcp.md) — AI clients acting as the logged-in DSpace user
 - [Operations](docs/operations.md) — backup, import of an existing DSpace,
   upgrades, logs
+- [Taking over an existing DSpace 7/8/9](docs/adopt.md) — `make adopt`: discovery
+  and report, `.env`/`site/` proposal, migration with statistics, verification,
+  rollback
 - [Reference of all DSpace and UI settings](docs/reference/index.md), generated
   from the release (`make config-reference`)
 

@@ -37,7 +37,14 @@ restore the assetstore, `docker compose up -d`, `make dspace ARGS='index-discove
 
 See `scripts/import.sh`: it replaces the database, copies the assetstore, lets
 DSpace migrate the schema and rebuilds the search and OAI indexes. Usage
-statistics (Solr `statistics` core) and the handle server are not covered yet.
+statistics: export them on the old server with `[dspace]/bin/dspace
+solr-export-statistics` and pass the directory with the CSV files as
+`scripts/import.sh --statistics DIR`. The handle server is not covered.
+
+A DSpace 7, 8 or 9 on **the same server** (classic installation) is taken over with
+`make adopt`, which finds everything by itself, proposes `.env` and `site/`,
+migrates the statistics and verifies the result: see
+[Taking over an existing DSpace](adopt.md).
 
 ## Upgrading between stack versions
 
