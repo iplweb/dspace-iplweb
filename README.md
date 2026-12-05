@@ -12,7 +12,9 @@ news, and a configurator instead of hand-edited configuration files.
 **Comes with AI included:** an MCP server lets AI assistants (such as Claude)
 search, fix metadata and deposit files as the logged-in DSpace user, with that
 user's permissions and nothing more; every change is shown for approval first
-([MCP server](docs/mcp.md)).
+([MCP server](docs/mcp.md)). Just connect the AI and ask it to put a PDF in the
+repository: it reads the document and proposes the title, authors, abstract and
+keywords.
 
 📖 **Documentation: [iplweb.github.io/dspace-iplweb](https://iplweb.github.io/dspace-iplweb/)**
 · [Quick start](https://iplweb.github.io/dspace-iplweb/quick-start/)
