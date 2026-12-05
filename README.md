@@ -67,11 +67,22 @@ the unmodified upstream release tags, and everything below is added on top.
   and news count, all in the configurator. The RSS icon can be switched off.
 
 In development (branches, not released yet):
+- a *Cite* button on item pages: the reference in APA, MLA, Chicago, Harvard,
+  IEEE, Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for
+  reference managers (see [docs/citation.md](docs/citation.md));
 - a self-hosted *Share* button instead of the third-party AddToAny bar;
+- a *Follow* button on community and collection pages (e-mail notifications
+  through DSpace subscriptions, the RSS feed address to copy); upstream's RSS
+  icon hidden by default while the feeds and their autodiscovery tags stay
+  (also in the server-rendered HTML);
 - admin sidebar colours matching the theme;
 - header menus that stay on screen in every layout;
 - cleaner browse lists;
-- reading PDFs aloud with highlighting (planned).
+- reading PDFs aloud with highlighting (planned);
+- optional error reporting to GlitchTip or Sentry for the REST API, scheduled
+  tasks, the browser and server-side rendering, off until a DSN is pasted in
+  the configurator, with personal data removed
+  ([docs/error-reporting.md](docs/error-reporting.md)).
 
 ### Fixes from upstream not yet released
 

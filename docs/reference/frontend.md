@@ -490,6 +490,29 @@ Enable or disable the Discover filters on the homepage
 Number of news items shown on the home page (latest, pinned first); 0 hides the news block.  
 The items are edited by administrators in Administration &gt; News; all of them are at /news.
 
+## `citationExport`
+
+### `citationExport.enabled`
+
+`DSPACE_CITATIONEXPORT_ENABLED` · default: `true` · boolean
+
+dspace-iplweb: citation  
+"Cite" button next to the title of item pages (publications, datasets, plain items): a dialog  
+with the formatted reference (preview, copy, download) and files for reference managers.
+
+### `citationExport.defaultStyle`
+
+`DSPACE_CITATIONEXPORT_DEFAULTSTYLE` · default: `apa`
+
+Format selected until the visitor picks another one (the browser remembers the visitor's choice).
+
+### `citationExport.styles`
+
+`DSPACE_CITATIONEXPORT_STYLES` · default: empty
+
+Formats offered, in this order, separated by commas; empty: all of them.  
+Names: apa, mla, chicago, harvard, ieee, vancouver, iso690, iso690-numeric, bibtex, ris, csl-json
+
 ## `item`
 
 ### `item.edit.undoTimeout`
@@ -692,6 +715,14 @@ These elements indicate that some content will be loaded in their stead.
 Since we don't know how many filters will be loaded before we receive a response from the server we use this parameter for the skeletons count.  
 e.g. If we set 5 then 5 loading skeletons will be visualized before the actual filters are retrieved.
 
+### `search.pageSize`
+
+`DSPACE_SEARCH_PAGESIZE` · default: `10` · integer
+
+dspace-iplweb: settings  
+Number of results per page on the search pages, before the visitor picks another size.  
+Use one of the sizes of the page size menu: 5, 10, 20, 40, 60, 80, 100.
+
 ## `notifyMetrics`
 
 ### `notifyMetrics`
@@ -854,12 +885,26 @@ The maximum number of item to process when following authority metadata values.
 The maximum number of metadata values to process for each metadata key  
 when following authority metadata values.
 
+## `shareButton`
+
+### `shareButton.enabled`
+
+`DSPACE_SHAREBUTTON_ENABLED` · default: `true` · boolean
+
+"Share" button next to the title of items, collections, communities and news items.  
+Opens the system share sheet where the browser has one (phones, Safari, Chrome/Edge on Windows),  
+otherwise a small menu: copy link, send by e-mail. Self-hosted: no third-party script, no tracking.
+
 ## `addToAnyPlugin`
 
 ### `addToAnyPlugin.socialNetworksEnabled`
 
 `DSPACE_ADDTOANYPLUGIN_SOCIALNETWORKSENABLED` · default: `false` · boolean
 
+WARNING (dspace-iplweb): loads a third-party script (static.addtoany.com) into every page,  
+which sends visitors' data to AddToAny. Enabling it needs a mention in the privacy policy  
+and cookie consent. The self-hosted share button (shareButton.enabled) is the recommended  
+alternative.  
 This is enabled flag
 
 ### `addToAnyPlugin.scriptUrl`
@@ -890,3 +935,20 @@ Check available integrations, visit https://www.addtoany.com/buttons/for/website
 ### `addToAnyPlugin.title`
 
 `DSPACE_ADDTOANYPLUGIN_TITLE` · default: `DSpace demo`
+
+## `follow`
+
+### `follow.enabled`
+
+`DSPACE_FOLLOW_ENABLED` · default: `true` · boolean
+
+"Follow" button next to the title of communities and collections: e-mail notifications  
+about new items (DSpace subscriptions, needs mail settings) and the address of the RSS feed.
+
+### `follow.rssIcon`
+
+`DSPACE_FOLLOW_RSSICON` · default: `false` · boolean
+
+The RSS icon by search results, recent items and community/collection lists. Hidden by default:  
+the feeds keep working for feed readers and websites (switch the service off with  
+websvc.opensearch.enable), and pages still announce them in their head for feed readers.

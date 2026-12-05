@@ -21,6 +21,14 @@ export const HEADING_CASES = ['none', 'uppercase', 'small-caps'] as const;
 export const BUTTON_STYLES = ['rounded', 'pill', 'square'] as const;
 export const SHADOWS = ['none', 'soft', 'strong'] as const;
 export const DENSITIES = ['compact', 'normal', 'spacious'] as const;
+/**
+ * Colours of the administrator sidebar: `theme` = derived from the palette
+ * (surface, text, primary) in each mode, `neutral` = greys (light in light
+ * mode, dark in dark mode), `dark` = dark in both modes, tinted with the
+ * primary colour, `dspace` = upstream DSpace navy, `custom` = admin.bg /
+ * admin.text / admin.accent in both modes.
+ */
+export const ADMIN_SIDEBAR_STYLES = ['theme', 'neutral', 'dark', 'dspace', 'custom'] as const;
 
 export type HeaderVariant = typeof HEADER_VARIANTS[number];
 export type BannerStyle = typeof BANNER_STYLES[number];
@@ -56,6 +64,7 @@ export type ItemLayout = typeof ITEM_LAYOUTS[number];
 export type FooterVariant = typeof FOOTER_VARIANTS[number];
 export type Mode = typeof MODES[number];
 export type SchemeDefault = typeof SCHEME_DEFAULTS[number];
+export type AdminSidebarStyle = typeof ADMIN_SIDEBAR_STYLES[number];
 
 export interface ThemeColors {
   /** buttons, active states, pagination */
@@ -156,6 +165,18 @@ export interface Theme {
   footer: {
     variant: FooterVariant;
   };
+  /**
+   * The administrator sidebar (absent in themes saved before it: `theme`).
+   * bg/text/accent are used by the `custom` style only; hover, open
+   * sections and the current page are derived from them.
+   */
+  admin: {
+    sidebar: AdminSidebarStyle;
+    bg: string;
+    text: string;
+    /** current page marker and its tint, focus ring */
+    accent: string;
+  };
   customCss: string;
   /** allow @import and url() to other hosts in customCss */
   customCssExternal: boolean;
@@ -239,6 +260,12 @@ export const DEFAULT_THEME: Theme = {
   },
   footer: {
     variant: 'default',
+  },
+  admin: {
+    sidebar: 'theme',
+    bg: '#1f2933',
+    text: '#f5f7fa',
+    accent: '#7cc4fa',
   },
   customCss: '',
   customCssExternal: false,

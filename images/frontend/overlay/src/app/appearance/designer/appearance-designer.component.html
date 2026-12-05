@@ -270,6 +270,61 @@
             <ng-container *ngTemplateOutlet="choice; context: { group: 'headingCase', path: 'typography.headingCase' }"></ng-container>
           }
 
+          @case ('admin') {
+            <p class="small text-muted">{{ 'appearance.admin.intro' | translate }}</p>
+            <ng-container *ngTemplateOutlet="choice; context: { group: 'adminSidebar', path: 'admin.sidebar', large: true }"></ng-container>
+            @if (draft.admin.sidebar === 'custom') {
+              <div class="ap-colors">
+                @for (key of adminColorKeys; track key) {
+                  <div class="ap-color">
+                    <input type="color" class="form-control form-control-color" [id]="'ap-adm-' + key"
+                      [ngModel]="adminHex(key)" (ngModelChange)="setAdminColor(key, $event)">
+                    <label [for]="'ap-adm-' + key">
+                      <span class="ap-color-name">{{ 'appearance.admin.color.' + key | translate }}</span>
+                      <span class="ap-color-desc">{{ 'appearance.admin.color.' + key + '.desc' | translate }}</span>
+                    </label>
+                  </div>
+                }
+              </div>
+            } @else {
+              <button type="button" class="btn btn-sm btn-outline-primary mt-2" (click)="customizeAdmin()">
+                <i class="fas fa-sliders" aria-hidden="true"></i> {{ 'appearance.admin.customize' | translate }}
+              </button>
+            }
+            @if (adminWarnings.length) {
+              <ul class="ap-warnings">
+                @for (w of adminWarnings; track w) {
+                  <li><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ w }}</li>
+                }
+              </ul>
+            }
+            <h3 class="ap-subhead">{{ 'appearance.admin.sample' | translate }}</h3>
+            <div class="ap-admin-samples">
+              @for (sm of adminSamples; track sm.mode) {
+                <div class="ap-admin-sample" [style.background]="sm.a.bg" [style.color]="sm.a.text" [style.borderColor]="sm.a.border"
+                  aria-hidden="true">
+                  <div class="ap-adm-head" [style.background]="sm.a.headerBg" [style.color]="sm.a.headerText">
+                    <i class="fas" [class.fa-sun]="sm.mode === 'light'" [class.fa-moon]="sm.mode === 'dark'"></i>
+                    {{ 'menu.header.admin' | translate }}
+                  </div>
+                  <div class="ap-adm-item"><i class="fas fa-plus fa-fw" [style.color]="sm.a.icon"></i> {{ 'appearance.admin.sample.item' | translate }}</div>
+                  <div class="ap-adm-item" [style.background]="sm.a.hoverBg" [style.color]="sm.a.hoverText">
+                    <i class="fas fa-pen fa-fw"></i> {{ 'appearance.admin.sample.hover' | translate }}</div>
+                  <div [style.background]="sm.a.openBg">
+                    <div class="ap-adm-item"><i class="fas fa-key fa-fw" [style.color]="sm.a.icon"></i> {{ 'appearance.admin.sample.open' | translate }}
+                      <i class="fas fa-chevron-down fa-xs ms-auto"></i></div>
+                    <div class="ap-adm-sub">{{ 'appearance.admin.sample.sub' | translate }}</div>
+                    <div class="ap-adm-sub" [style.background]="sm.a.activeBg" [style.color]="sm.a.activeText"
+                      [style.boxShadow]="'inset 3px 0 0 ' + sm.a.marker">{{ 'appearance.admin.sample.current' | translate }}</div>
+                  </div>
+                  <div class="ap-adm-item" [style.outline]="'2px solid ' + sm.a.focus" style="outline-offset: -2px">
+                    <i class="fas fa-palette fa-fw" [style.color]="sm.a.icon"></i> {{ 'appearance.admin.sample.focus' | translate }}</div>
+                </div>
+              }
+            </div>
+            <p class="small text-muted mt-2">{{ 'appearance.admin.frame' | translate }}</p>
+          }
+
           @case ('shape') {
             <ng-container *ngTemplateOutlet="range; context: { path: 'shape.radius', min: 0, max: 32, step: 1, unit: 'px' }"></ng-container>
             <ng-container *ngTemplateOutlet="choice; context: { group: 'buttons', path: 'shape.buttons' }"></ng-container>

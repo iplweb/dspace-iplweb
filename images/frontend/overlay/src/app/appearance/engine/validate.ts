@@ -10,6 +10,7 @@ import { isThemeColor } from './color';
 import { fontById } from './fonts';
 import { checkCustomCss } from './sanitize';
 import {
+  ADMIN_SIDEBAR_STYLES,
   BANNER_STYLES,
   BUTTON_STYLES,
   cloneTheme,
@@ -227,6 +228,23 @@ export function validateTheme(input: unknown, base: Theme = DEFAULT_THEME): Them
   oneOf(group('item'), 'item', 'layout', ITEM_LAYOUTS, (v) => out.item.layout = v);
   oneOf(group('footer'), 'footer', 'variant', FOOTER_VARIANTS, (v) => out.footer.variant = v);
 
+  // Themes saved before the admin sidebar setting have no "admin": defaults.
+  const adm = group('admin');
+  out.admin = { ...DEFAULT_THEME.admin, ...(out.admin ?? {}) };
+  oneOf(adm, 'admin', 'sidebar', ADMIN_SIDEBAR_STYLES, (v) => out.admin.sidebar = v);
+  for (const key of ['bg', 'text', 'accent'] as const) {
+    const v = adm[key];
+    if (v === undefined) continue;
+    if (!isThemeColor(v)) {
+      errors.push(`admin.${key}: "${String(v)}" is not a colour (#rrggbb, #rgb, rgb() or rgba())`);
+      continue;
+    }
+    out.admin[key] = v;
+  }
+  for (const key of Object.keys(adm)) {
+    if (!['sidebar', 'bg', 'text', 'accent'].includes(key)) errors.push(`admin.${key}: unknown field, ignored`);
+  }
+
   bool(input, 'theme', 'customCssExternal', (v) => out.customCssExternal = v);
   if (input.customCss !== undefined) {
     if (typeof input.customCss !== 'string') {
@@ -248,7 +266,7 @@ export function validateTheme(input: unknown, base: Theme = DEFAULT_THEME): Them
   str(meta, 'meta', 'note', 500, (v) => out.meta.note = v);
 
   const known = ['version', 'name', 'preset', 'mode', 'colors', 'scheme', 'typography', 'shape', 'layout', 'header', 'home',
-    'results', 'item', 'footer', 'customCss', 'customCssExternal', 'meta'];
+    'results', 'item', 'footer', 'admin', 'customCss', 'customCssExternal', 'meta'];
   for (const key of Object.keys(input)) {
     if (!known.includes(key)) errors.push(`${key}: unknown field, ignored`);
   }

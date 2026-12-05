@@ -1,0 +1,13 @@
+// dspace-iplweb citation export button: the theme's outline button colours
+// (Bootstrap / appearance variables), the same look as "Share".
+:host {
+  display: inline-block;
+}
+
+.iplweb-citation-toggle {
+  white-space: nowrap;
+}
+
+.iplweb-citation-text {
+  margin-left: .35rem;
+}

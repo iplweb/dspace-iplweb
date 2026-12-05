@@ -18,12 +18,16 @@ nav:
   - Configuration: configuration.md
   - Site content: site.md
   - News: news.md
+  - Share button: share.md
   - Quick search: quick-search.md
+  - Follow and RSS: follow.md
+  - Citation export: citation.md
   - Configurator: configurator.md
   - Database: database.md
   - Scheduled tasks: cronicle.md
   - MCP server: mcp.md
   - Handle server: handle-server.md
+  - Error reporting: error-reporting.md
   - Operations: operations.md
   - Taking over an existing DSpace: adopt.md
   - Releasing: releasing.md

@@ -378,7 +378,9 @@ def _widget(s: Setting, f: Featured | None, value: str) -> str:
         return "password"
     if "${" in value or "\n" in value or len(value) > 90:
         return "textarea" if ("\n" in value or len(value) > 90) else "text"
-    return {"integer": "number", "number": "number", "url": "url", "email": "email"}.get(s.type, "text")
+    return {"integer": "number", "number": "number", "fraction": "number", "url": "url", "email": "email"}.get(
+        s.type, "text"
+    )
 
 
 def field_view(
@@ -850,6 +852,7 @@ def edit_page(
         back=back,
         recreate=ws.services_to_recreate([setting.env]),
         note=i18n.core_message(t.lang, setting.note) if setting.note else "",
+        warning=t.setting_warning(setting),
         CHANGED=CHANGED,
     )
 

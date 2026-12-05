@@ -8,6 +8,8 @@
 //        src/app/admin/admin-routes.ts   /admin/appearance
 //        server.ts                       seed theme + POST /appearance-api/imitate
 //        header components (dspace, base, custom)  light/dark switch
+//        menu links, admin sidebar links  class "ap-current" on the current page
+//        language and log-in drop-downs   placements that fit the window
 //      (the dspace theme's Google Fonts import is replaced after the build,
 //      in the built CSS: post-build.js)
 //   2. merge i18n/<lang>.json5 into src/assets/i18n/<lang>.json5;
@@ -111,6 +113,42 @@ patch('src/app/header/header.component.ts', [
     "import { ContextHelpToggleComponent } from './context-help-toggle/context-help-toggle.component';\n" +
     `// ${MARK}\nimport { AppearanceModeToggleComponent } from '../appearance/mode-toggle.component';\n`],
   ['  imports: [\n    AsyncPipe,\n', '  imports: [\n    AppearanceModeToggleComponent,\n    AsyncPipe,\n'],
+]);
+
+// Current page in the menus: menu links (top menu, its drop-downs, admin
+// sidebar sub-items) and the admin sidebar's top-level links get the class
+// "ap-current" and aria-current="page" when their route is active, so the
+// theme can mark where the visitor is (upstream marks nothing).
+const CURRENT = '\n   routerLinkActive="ap-current"\n   ariaCurrentWhenActive="page"';
+patch('src/app/shared/menu/menu-item/link-menu-item.component.html', [
+  ['<a class="ds-menu-item" role="menuitem"\n', `<!-- ${MARK}: routerLinkActive -->\n<a class="ds-menu-item" role="menuitem"\n`],
+  ['   [routerLink]="getRouterLink()"', `   [routerLink]="getRouterLink()"${CURRENT}`],
+]);
+patch('src/app/admin/admin-sidebar/admin-sidebar-section/admin-sidebar-section.component.html', [
+  ['<div>\n  <a class="sidebar-section-wrapper"\n', `<!-- ${MARK}: routerLinkActive -->\n<div>\n  <a class="sidebar-section-wrapper"\n`],
+  ['     [routerLink]="itemModel.link"', `     [routerLink]="itemModel.link"${CURRENT.replace(/\n {3}/g, '\n     ')}`],
+]);
+for (const rel of ['src/app/shared/menu/menu-item/link-menu-item.component.ts',
+  'src/app/admin/admin-sidebar/admin-sidebar-section/admin-sidebar-section.component.ts']) {
+  patch(rel, [
+    ['  RouterLink,\n} from \'@angular/router\';\n', `  RouterLink,\n  RouterLinkActive, // ${MARK}\n} from '@angular/router';\n`],
+    ['    RouterLink,\n    TranslateModule,\n', '    RouterLink,\n    RouterLinkActive,\n    TranslateModule,\n'],
+  ]);
+}
+
+// Header drop-downs (language, log in, user menu) open where there is room:
+// upstream fixes them to "bottom-right", which is cut off when the menu is at
+// the bottom of the window or in a side column. Popper flips through the list.
+const PLACEMENT = 'placement="bottom-end bottom-start top-end top-start"';
+patch('src/app/shared/lang-switch/lang-switch.component.html', [
+  ['<div ngbDropdown class="navbar-nav" display="dynamic" placement="bottom-right">',
+    `<!-- ${MARK}: placement -->\n  <div ngbDropdown class="navbar-nav" display="dynamic" ${PLACEMENT}>`],
+]);
+patch('src/app/shared/auth-nav-menu/auth-nav-menu.component.html', [
+  ['<div ngbDropdown #loginDrop="ngbDropdown" display="dynamic" placement="bottom-right"',
+    `<!-- ${MARK}: placement -->\n        <div ngbDropdown #loginDrop="ngbDropdown" display="dynamic" ${PLACEMENT}`],
+  ['<div ngbDropdown #loggedInDrop="ngbDropdown" display="dynamic" placement="bottom-right"',
+    `<div ngbDropdown #loggedInDrop="ngbDropdown" display="dynamic" ${PLACEMENT}`],
 ]);
 
 // --------------------------------------------------------------------- i18n

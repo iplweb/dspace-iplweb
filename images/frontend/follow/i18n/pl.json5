@@ -1,0 +1,20 @@
+// dspace-iplweb follow button (images/frontend/follow/build.js merges these
+// into src/assets/i18n/pl.json5)
+{
+  "iplweb.follow.button": "Obserwuj",
+  "iplweb.follow.button.label": "Obserwuj nowe pozycje: powiadomienia e-mailem lub kanał RSS",
+  "iplweb.follow.email.heading": "Powiadomienia e-mailem",
+  "iplweb.follow.email.subscribe": "Powiadamiaj mnie o nowych pozycjach",
+  "iplweb.follow.email.manage": "Zmień powiadomienia",
+  "iplweb.follow.email.active": "Dostajesz e-maile o nowych pozycjach.",
+  "iplweb.follow.email.login-hint": "Zaloguj się, aby dostawać e-mailem informacje o nowych pozycjach: codziennie, co tydzień lub co miesiąc.",
+  "iplweb.follow.email.login": "Zaloguj się",
+  "iplweb.follow.email.unavailable": "Powiadomienia e-mailem nie są tu dostępne dla Twojego konta.",
+  "iplweb.follow.email.loading": "Sprawdzam…",
+  "iplweb.follow.email.admin-hint": "Dla administratorów: e-maile wysyłają zadania zaplanowane (Cronicle, dspace_subscription_*), potrzebne są ustawienia poczty w konfiguratorze.",
+  "iplweb.follow.rss.heading": "Kanał RSS",
+  "iplweb.follow.rss.copy": "Kopiuj adres kanału RSS",
+  "iplweb.follow.rss.hint": "Wklej go do czytnika RSS (np. Feedly, Inoreader, Thunderbird) lub na stronę WWW, aby widzieć nowe pozycje.",
+  "iplweb.follow.rss.copied": "Adres kanału skopiowany",
+  "iplweb.follow.rss.copy-manually": "Skopiuj adres (Ctrl+C):",
+}

@@ -1,4 +1,9 @@
 # Local installs of the appearance build/test dependencies (installed again in the image)
 appearance/node_modules
 news/node_modules
+share/node_modules
 quick-search/node_modules
+follow/node_modules
+citation/node_modules
+error-reporting/node_modules
+error-reporting/dist

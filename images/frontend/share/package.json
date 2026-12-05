@@ -1,0 +1,12 @@
+{
+  "name": "dspace-iplweb-share-build",
+  "private": true,
+  "description": "Unit tests of the share button logic; the build step (build.js) needs no dependencies of its own",
+  "license": "BSD-3-Clause",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

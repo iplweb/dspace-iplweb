@@ -9,11 +9,19 @@ _EMAIL = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
 _URL_KEY = re.compile(r"(^|[._])(url|uri)$", re.IGNORECASE)
 _EMAIL_KEY = re.compile(r"(email|e-mail|mail\.admin|mail\.from\.address|recipient)$", re.IGNORECASE)
 _INT_KEY = re.compile(r"(_PORT|_TTL|_MB|_AGE|_INSTANCES)$")
+_DSN_KEY = re.compile(r"^SENTRY_DSN(_[A-Z]+)?$")
+_FRACTION_KEY = re.compile(r"_SAMPLE_RATE$")
+# Sentry DSN: http(s)://<public key>@<host>[:port][/path]/<project id>
+_DSN_PATH = re.compile(r"^/(?:.*/)?\d+/?$")
 
 
 def infer_type(key: str, default: str | None) -> str:
     """Guess the type of a setting from its default value and its name."""
     value = (default or "").strip()
+    if _DSN_KEY.match(key):
+        return "dsn"
+    if _FRACTION_KEY.search(key):
+        return "fraction"
     if value.lower() in ("true", "false"):
         return "boolean"
     if value and "${" not in value:
@@ -57,9 +65,31 @@ def validate(type_: str, value: str) -> str | None:
     elif type_ == "email":
         if not _EMAIL.match(value):
             return "expected an e-mail address"
+    elif type_ == "dsn":
+        if not is_dsn(value) and value.strip().lower() not in ("off", "none"):
+            return "expected a Sentry DSN: https://<key>@<host>/<project number>"
+    elif type_ == "fraction":
+        if not _NUMBER.match(value.strip()) or not 0 <= float(value) <= 1:
+            return "expected a number from 0 to 1"
     elif type_ == "array":
         return "arrays cannot be set through environment variables"
     return None
+
+
+def is_dsn(value: str) -> bool:
+    """A Sentry/GlitchTip DSN, as the project settings show it."""
+    parts = urlsplit(value.strip())
+    try:
+        parts.port  # noqa: B018 - raises ValueError for a malformed port
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("http", "https")
+        and bool(parts.username)
+        and bool(parts.hostname)
+        and not parts.query
+        and bool(_DSN_PATH.match(parts.path))
+    )
 
 
 def normalize(type_: str, value: str | None) -> str | None:

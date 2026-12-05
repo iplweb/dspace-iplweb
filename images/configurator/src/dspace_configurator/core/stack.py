@@ -190,6 +190,11 @@ _PREFIX_RULES = (
     # POSTGRESQL_CONF_* live in postgres/postgresql*.env, not in .env.
     (("DB_", "POSTGRES_"), ("db",)),
     (("CADDY_", "HTTP_PORT", "HTTPS_PORT"), ("proxy",)),
+    # Error reporting (docs/error-reporting.md): the REST API and the CLI (cron)
+    # read the backend DSN, the UI (browser + SSR) the frontend one, both the rest.
+    (("SENTRY_DSN_BACKEND",), ("backend", "cron")),
+    (("SENTRY_DSN_FRONTEND",), ("frontend",)),
+    (("SENTRY_",), ("backend", "cron", "frontend")),
     (("DSPACE_", "UI_"), ("frontend",)),
 )
 

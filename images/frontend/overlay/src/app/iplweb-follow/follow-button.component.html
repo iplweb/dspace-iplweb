@@ -1,0 +1,61 @@
+@if (enabled) {
+  <div class="iplweb-follow" ngbDropdown [placement]="placement" container="body" autoClose="outside"
+       (openChange)="onOpenChange($event)">
+    <button ngbDropdownToggle type="button" class="btn btn-sm btn-outline-secondary iplweb-follow-toggle"
+            [title]="'iplweb.follow.button.label' | translate" data-test="iplweb-follow">
+      <i class="fas fa-bell" aria-hidden="true"></i>
+      <span class="iplweb-follow-text">{{ 'iplweb.follow.button' | translate }}</span>
+    </button>
+    <div ngbDropdownMenu class="iplweb-follow-menu" data-test="iplweb-follow-menu">
+      <h2 class="dropdown-header" [id]="id + '-email'">{{ 'iplweb.follow.email.heading' | translate }}</h2>
+      @switch (email()) {
+        @case ('anonymous') {
+          <p class="iplweb-follow-note" data-test="iplweb-follow-login-hint">{{ 'iplweb.follow.email.login-hint' | translate }}</p>
+          <a ngbDropdownItem href="/login" (click)="login($event)" data-test="iplweb-follow-login">
+            <i class="fas fa-sign-in-alt fa-fw me-2" aria-hidden="true"></i>{{ 'iplweb.follow.email.login' | translate }}
+          </a>
+        }
+        @case ('subscribe') {
+          <button ngbDropdownItem type="button" (click)="subscribe()" data-test="iplweb-follow-subscribe">
+            <i class="fas fa-envelope fa-fw me-2" aria-hidden="true"></i>{{ 'iplweb.follow.email.subscribe' | translate }}
+          </button>
+        }
+        @case ('manage') {
+          <p class="iplweb-follow-note">
+            <i class="fas fa-check fa-fw me-1" aria-hidden="true"></i>{{ 'iplweb.follow.email.active' | translate }}
+          </p>
+          <button ngbDropdownItem type="button" (click)="subscribe()" data-test="iplweb-follow-subscribe">
+            <i class="fas fa-envelope fa-fw me-2" aria-hidden="true"></i>{{ 'iplweb.follow.email.manage' | translate }}
+          </button>
+        }
+        @case ('unavailable') {
+          <p class="iplweb-follow-note">{{ 'iplweb.follow.email.unavailable' | translate }}</p>
+        }
+        @default {
+          <p class="iplweb-follow-note" aria-busy="true">{{ 'iplweb.follow.email.loading' | translate }}</p>
+        }
+      }
+      @if (admin()) {
+        <p class="iplweb-follow-note iplweb-follow-admin" data-test="iplweb-follow-admin-hint">
+          <i class="fas fa-info-circle fa-fw me-1" aria-hidden="true"></i>{{ 'iplweb.follow.email.admin-hint' | translate }}
+        </p>
+      }
+      @if (feed(); as url) {
+        <div class="dropdown-divider"></div>
+        <h2 class="dropdown-header">{{ 'iplweb.follow.rss.heading' | translate }}</h2>
+        <button ngbDropdownItem type="button" (click)="copyFeed()" data-test="iplweb-follow-copy">
+          <i class="fas fa-rss fa-fw me-2" aria-hidden="true"></i>{{ 'iplweb.follow.rss.copy' | translate }}
+        </button>
+        <p class="iplweb-follow-note">{{ 'iplweb.follow.rss.hint' | translate }}</p>
+        @if (manual()) {
+          <div class="iplweb-follow-manual">
+            <label class="form-label" [for]="id + '-url'">{{ 'iplweb.follow.rss.copy-manually' | translate }}</label>
+            <input #urlField class="form-control form-control-sm" type="text" readonly [id]="id + '-url'"
+                   [value]="url" (focus)="urlField.select()" data-test="iplweb-follow-url">
+          </div>
+        }
+      }
+    </div>
+    <span class="visually-hidden" aria-live="polite">{{ status() }}</span>
+  </div>
+}

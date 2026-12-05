@@ -16,6 +16,31 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
     rest` (DSpace#12987, PR 13468); the default `ui` is unchanged.
   - DOI lookups no longer leak memory (DSpace#13130, PR 13466).
   The two new settings are in the configurator (*Address and proxy* and *OAI-PMH*).
+- Citation export ([docs/citation.md](docs/citation.md)): a *Cite* button
+  next to the title of item pages (publications, datasets, plain items; simple
+  and full page) opens a dialog with the reference in APA 7, MLA 9, Chicago
+  (author-date), Harvard, IEEE, Vancouver or ISO 690 (PN-ISO 690), with a live
+  preview, copy (formatted and plain text) and download, and BibTeX, RIS and
+  CSL-JSON files for reference managers. Edited volumes are cited under their
+  editors; missing title, authors or date are pointed out. Polish terms with
+  the Polish UI. citation-js and the CSL styles are bundled and loaded only
+  when the dialog opens, no requests to other sites. Settings
+  `citationExport.enabled`, `citationExport.defaultStyle` and
+  `citationExport.styles` (also in the configurator's *Appearance* group).
+- Optional error reporting to GlitchTip or Sentry
+  ([docs/error-reporting.md](docs/error-reporting.md)), off until a DSN is set:
+  `SENTRY_DSN` (or `SENTRY_DSN_BACKEND` / `SENTRY_DSN_FRONTEND`),
+  `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE`, in the
+  configurator's new *Error reporting* group (DSNs validated, all nine
+  languages). The REST API and the `dspace` command line / Cronicle jobs report
+  `ERROR` log lines and uncaught exceptions (Sentry Java SDK, log4j2 appender,
+  request URL attached); the UI reports browser errors (`@sentry/angular`, loaded
+  only with a DSN) and SSR errors (`@sentry/node-core`, light mode). Release
+  `dspace-iplweb@<version>`; e-mails, IP addresses, tokens, cookies, request
+  bodies and the user are removed before sending; client errors, 404s,
+  authorization failures, broken pipes, chunk load errors after a deploy and
+  browser extension errors are not reported. `make error-reporting-test` sends
+  a test error from both. The privacy statement template has a paragraph for it.
 
 - Quick search ([docs/quick-search.md](docs/quick-search.md)): the `/` key or
   the header magnifier opens a search window; while typing, results appear in
@@ -24,6 +49,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   searches, and a full-screen sheet on phones. Settings
   `search.quickSearch.enabled` and `search.quickSearch.resultsPerGroup` (also in
   the configurator's *Search* group).
+- Follow button ([docs/follow.md](docs/follow.md)): *Follow* next to the
+  title of communities and collections. Its menu offers e-mail notifications
+  about new items (DSpace's own subscriptions and subscription dialog; logged
+  out: a hint and *Log in*, back to the same page) and *Copy RSS feed address*
+  (with a selectable field where the browser does not allow copying). Feed
+  autodiscovery tags (`<link rel="alternate">`, RSS and Atom) for the
+  community or collection, now also in the server-rendered HTML. New UI
+  settings `follow.enabled` (default on, `DSPACE_FOLLOW_ENABLED`) and
+  `follow.rssIcon` (default off, `DSPACE_FOLLOW_RSSICON`), featured in the
+  configurator's *Search* group in all its languages.
 
 - Appearance designer: eight more presets (scientific journal, national
   heritage, brutalist, Scandinavian, high contrast (WCAG AAA), open science
@@ -47,8 +82,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   `scripts/appearance-contrast.py` for a running site).
 - UI setting `search.pageSize` (`DSPACE_SEARCH_PAGESIZE`): results per page of
   the search pages (upstream fixed at 10).
-- Configurator, *Search* group: results per search page and the RSS icon
-  (`websvc.opensearch.enable`, which also switches the OpenSearch/RSS service).
+- Configurator, *Search* group: results per search page.
 - News ("Aktualności", [docs/news.md](docs/news.md)): administrators write
   news items in *Administration → News* (visual editor, date, language or all
   languages, address, pin, hide, delete); the home page shows the latest ones
@@ -62,13 +96,83 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Appearance designer: the news block is a home page section (*News* in the
   *Home page* step) that can be moved or hidden; themes saved before show it
   before the community list, all layouts include it.
+- Share button ([docs/share.md](docs/share.md)): *Share* next to the title of
+  items (every entity type, simple and full page), collections, communities
+  and news items. Where the browser has a system share sheet (phones, Safari
+  on macOS/iOS, Chrome/Edge on Windows, ChromeOS, Android) it opens it with the
+  title and the persistent (handle) address; elsewhere (desktop Firefox,
+  Chrome on Linux) a small menu copies the link (or shows it selected when
+  copying is not allowed) or opens an e-mail. Self-hosted: no third-party
+  script, no tracking. New UI setting `shareButton.enabled` (default on;
+  `DSPACE_SHAREBUTTON_ENABLED`), featured in the configurator's *Appearance*
+  group in all its languages instead of AddToAny.
+
+### Changed
+
+- Configurator: AddToAny (`addToAnyPlugin.socialNetworksEnabled`, still off)
+  is no longer featured; its page in the full list warns that it loads a
+  third-party script and needs a mention in the privacy policy and cookie
+  consent, and points to the share button.
+
+### Changed
+
+- Upstream's RSS icon (search results, recent items, community and
+  collection lists) is hidden by default (`follow.rssIcon`); the feeds and the
+  OpenSearch service stay on. The configurator no longer calls
+  `websvc.opensearch.enable` "RSS icon": it is *RSS/OpenSearch feed service*,
+  with help saying that switching it off stops the feeds for everyone.
+- `ds-rss` removes only its own feed `<link>` tags from the page head
+  (upstream removed every `rel="alternate"` link).
 
 ### Fixed
 
+- Dark mode: green/red text of success and error notifications (e.g. "Link
+  copied", "Saved") and alerts was a fixed dark colour from upstream, 2.9:1 on
+  the dark alert background; it now uses Bootstrap's dark-mode emphasis
+  colours.
 - Header search: the field the magnifier expanded slid off the screen to the
   left in the side-menu, bottom-menu and centered header layouts; the
   magnifier now opens the quick search window (or the search page when it is
   switched off).
+- Appearance designer, *Admin panel* step: colours of the administrators'
+  left sidebar — like the site (default: from the palette, light in light
+  mode and dark in dark mode), neutral greys, dark, the classic DSpace navy,
+  or custom background/text/highlight. Hover, open sections, the current page,
+  the focus ring and the title bar are derived and contrast checked in both
+  modes; the preview shows the sidebar in that step. Themes saved before use
+  the palette-based style.
+- The current page is marked in the admin sidebar and in the top menu
+  (`aria-current="page"`).
+
+### Fixed
+
+- Admin sidebar: links got dimmer on hover and stayed dim after a click; an
+  open section kept a navy background whatever the theme.
+- Browse by subject / author: each value was drawn as a separate card with
+  misaligned text in the cards and gallery results layouts; values are now an
+  even list (term, count on the right, columns on wide screens) in every
+  layout. The results layouts no longer restyle the lists of the page-size
+  drop-down.
+- Header drop-downs (language, log in, user menu) were cut off when the menu
+  is at the bottom of the window or in a side column; they now open where
+  there is room. Drop-down items keep their highlight inside rounded menus.
+  The e-mail address in the user menu was grey on the menu colour (now a
+  muted menu colour, contrast checked).
+- The side or bottom menu of a published theme covered the appearance
+  designer.
+- Phones: on pages rendered in the browser (browse, search, admin) the header
+  stayed in desktop mode and the page was wider than the screen, and the page
+  did not make room for the collapsed admin sidebar. DSpace read its CSS
+  variables (breakpoints, sidebar widths) before the theme stylesheet had
+  loaded; they are read again when a stylesheet loads.
+- Other things that made the page wider than a phone screen: hidden
+  screen-reader texts of the recent items scroller, the side shades of the
+  home banner (300px beyond the content), the bottom footer links (now wrap),
+  a hidden button of the date range filter, the pagination with large type
+  (now wraps).
+- Admin menu entries *Appearance* and *News* have fixed section ids (one entry
+  each even if registered twice); the build fails if either is listed twice.
+
 - Statistics pages (site, item, collection) in dark themes: light text on white
   table rows (DSpace's `--bs-table-accent-bg: #fff` painted the cells).
   Also readable: hover colours, links and muted text on surfaces, badges,

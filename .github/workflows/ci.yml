@@ -52,8 +52,20 @@ jobs:
       - name: news pages (unit tests of the parsing, sanitiser and ordering)
         working-directory: images/frontend/news
         run: npm ci --no-audit --no-fund && npm test
+      - name: share button (unit tests of share sheet vs copy fallback, address choice)
+        working-directory: images/frontend/share
+        run: npm ci --no-audit --no-fund && npm test
       - name: quick search (unit tests of the query, grouping and keyboard logic)
         working-directory: images/frontend/quick-search
+        run: npm ci --no-audit --no-fund && npm test
+      - name: follow button (unit tests of settings, feed address, head links, e-mail state, copying)
+        working-directory: images/frontend/follow
+        run: npm ci --no-audit --no-fund && npm test
+      - name: citation export (unit tests of the metadata mapping, settings and formatting with the bundled styles)
+        working-directory: images/frontend/citation
+        run: npm ci --no-audit --no-fund && npm test
+      - name: error reporting (unit tests of the scrubbing, noise filters and settings)
+        working-directory: images/frontend/error-reporting
         run: npm ci --no-audit --no-fund && npm test
 
   compose:

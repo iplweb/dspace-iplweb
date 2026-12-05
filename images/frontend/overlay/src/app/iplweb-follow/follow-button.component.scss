@@ -1,0 +1,65 @@
+// dspace-iplweb follow button. Colours from Bootstrap / DSpace variables only
+// (appearance themes, light and dark mode): the outline button and the
+// dropdown use the theme's --bs-* colours, whose pairs the appearance engine
+// checks (contrastPairs: outline secondary buttons, menu text, menu headings,
+// form fields). Same look as the share button next to it.
+:host {
+  display: inline-block;
+  align-self: flex-start;
+}
+
+.iplweb-follow-toggle {
+  white-space: nowrap;
+
+  &::after {
+    // no caret: same as the share button next to it
+    display: none;
+  }
+}
+
+.iplweb-follow-text {
+  margin-left: .35rem;
+}
+
+.iplweb-follow-menu {
+  min-width: 16rem;
+  max-width: min(22rem, calc(100vw - 1rem));
+  // themes round the menu corners: inset the items and round them too, so the
+  // hover highlight stays inside the menu outline
+  --bs-dropdown-padding-x: .35rem;
+  --bs-dropdown-item-border-radius: calc(var(--bs-dropdown-border-radius, var(--bs-border-radius)) * .6);
+  overflow: hidden;
+
+  .dropdown-item {
+    border-radius: var(--bs-dropdown-item-border-radius);
+    white-space: normal;
+  }
+
+  .dropdown-header {
+    // an h2 for screen readers' heading navigation, styled as a menu heading
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin: 0;
+    padding: .35rem var(--bs-dropdown-item-padding-x) .25rem;
+  }
+}
+
+// the menu's own text colour (some themes paint menus dark in light mode)
+.iplweb-follow-note {
+  color: var(--bs-dropdown-color);
+  font-size: .8125rem;
+  line-height: 1.35;
+  margin: 0;
+  padding: .15rem var(--bs-dropdown-item-padding-x) .4rem;
+}
+
+.iplweb-follow-manual {
+  padding: .25rem var(--bs-dropdown-item-padding-x) .35rem;
+
+  .form-label {
+    font-size: .8125rem;
+    color: var(--bs-dropdown-color);
+  }
+}

@@ -137,6 +137,8 @@ CORE_MESSAGES: tuple[tuple[str, re.Pattern], ...] = tuple(
         ("expected_number", r"^expected a number$"),
         ("expected_url", r"^expected an http:// or https:// URL$"),
         ("expected_email", r"^expected an e-mail address$"),
+        ("expected_dsn", r"^expected a Sentry DSN: https://<key>@<host>/<project number>$"),
+        ("expected_fraction", r"^expected a number from 0 to 1$"),
         ("arrays_not_env", r"^arrays cannot be set through environment variables$"),
         ("required_by_compose", r"^required by docker-compose.yml, cannot be unset$"),
         ("not_settable", r"^this setting cannot be set through .env$"),
@@ -223,6 +225,10 @@ class Translator:
 
     def featured_help(self, featured) -> str:
         return self.optional(f"{featured.i18n_key}.help")
+
+    def setting_warning(self, setting) -> str:
+        """A warning shown on the page of one setting (e.g. a third-party script): "" when none."""
+        return self.optional(f"warning.{setting.scope}.{setting.key}")
 
     def choice_label(self, featured, value: str) -> str:
         return self(f"{featured.i18n_key}.choice:{value}")

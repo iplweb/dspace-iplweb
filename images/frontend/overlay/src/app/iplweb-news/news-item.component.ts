@@ -33,6 +33,7 @@ import {
   tap,
 } from 'rxjs';
 
+import { ShareButtonComponent } from '../iplweb-share/share-button.component';
 import {
   excerpt,
   formatNewsDate,
@@ -57,6 +58,7 @@ interface ItemView {
   imports: [
     AsyncPipe,
     RouterLink,
+    ShareButtonComponent,
     TranslateModule,
   ],
 })

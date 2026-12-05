@@ -67,6 +67,10 @@ import {
   Preset,
   PRESETS,
 } from '../engine/presets';
+import {
+  AdminColors,
+  adminColors,
+} from '../engine/admin';
 import { renderTheme } from '../engine/render';
 import {
   FONT_SETS,
@@ -90,6 +94,7 @@ import {
 } from '../engine/schemes';
 import { checkCustomCss } from '../engine/sanitize';
 import {
+  ADMIN_SIDEBAR_STYLES,
   BANNER_STYLES,
   BUTTON_STYLES,
   cloneTheme,
@@ -163,6 +168,7 @@ export const STEPS: Step[] = [
   { id: 'shape', icon: 'fa-shapes', preview: 'search', stage: 'layout' },
   { id: 'colors', icon: 'fa-palette', preview: 'home', stage: 'colors' },
   { id: 'fonts', icon: 'fa-font', preview: 'home', stage: 'colors' },
+  { id: 'admin', icon: 'fa-user-gear', stage: 'colors' },
   { id: 'css', icon: 'fa-code', stage: 'more' },
   { id: 'imitate', icon: 'fa-eye-dropper', stage: 'more' },
   { id: 'history', icon: 'fa-clock-rotate-left', stage: 'more' },
@@ -180,6 +186,7 @@ const ICONS: Record<string, Record<string, string>> = {
   recent: { list: 'fa-list', cards: 'fa-table-cells-large', scroller: 'fa-arrows-left-right' },
   communities: { list: 'fa-list', cards: 'fa-table-cells-large' },
   search: { standard: 'fa-magnifying-glass', large: 'fa-magnifying-glass-plus' },
+  adminSidebar: { theme: 'fa-palette', neutral: 'fa-circle-half-stroke', dark: 'fa-moon', dspace: 'fa-d', custom: 'fa-sliders' },
   results: { list: 'fa-list', compact: 'fa-bars', cards: 'fa-table-cells-large', gallery: 'fa-images' },
   filters: { left: 'fa-arrow-left', right: 'fa-arrow-right', top: 'fa-arrow-up', hidden: 'fa-eye-slash' },
   item: { classic: 'fa-table-columns', hero: 'fa-image', wide: 'fa-left-right', reading: 'fa-book-open', reversed: 'fa-right-left' },
@@ -228,7 +235,11 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     shadow: choices('shadow', SHADOWS),
     density: choices('density', DENSITIES),
     headingCase: choices('headingCase', HEADING_CASES),
+    adminSidebar: choices('adminSidebar', ADMIN_SIDEBAR_STYLES),
   };
+  readonly adminColorKeys = ['bg', 'text', 'accent'] as const;
+  /** the admin sidebar in both modes, for the samples of the admin step */
+  adminSamples: { mode: Mode, a: AdminColors }[] = [];
   readonly devices = Object.keys(DEVICES) as (keyof typeof DEVICES)[];
   readonly modes = MODES;
   readonly layouts: { layout: LayoutScheme, boxes: WireBox[] }[] = LAYOUTS.map((layout) => ({ layout, boxes: wireframe(layout.parts) }));
@@ -492,6 +503,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     this.shownColors = schemeColors(this.draft, this.shownMode);
     const rendered = renderTheme(this.draft);
     this.warnings = rendered.warnings;
+    this.adminSamples = MODES.map((mode) => ({ mode, a: adminColors(this.draft, schemeColors(this.draft, mode), mode) }));
     this.cssErrors = this.draft.customCss ? checkCustomCss(this.draft.customCss, this.draft.customCssExternal).errors : [];
     this.colorText = Object.fromEntries(this.colorKeys.map((k) => [k, this.shownColor(k)]));
     this.sections = [
@@ -531,7 +543,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     }
     const send = () => {
       this.postPending = false;
-      const message: PreviewMessage = { type: 'ap-preview', theme: this.draft, mode: this.shownMode };
+      const message: PreviewMessage = { type: 'ap-preview', theme: this.draft, mode: this.shownMode, admin: this.step.id === 'admin' };
       this.frame.nativeElement.contentWindow?.postMessage(message, this.doc.defaultView.location.origin);
     };
     if (now) {
@@ -555,7 +567,12 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
   }
 
   openStep(step: Step): void {
+    const adminBefore = this.step.id === 'admin';
     this.step = step;
+    // the frame shows the admin sidebar only in the admin step
+    if (adminBefore !== (step.id === 'admin')) {
+      this.postPreview(true);
+    }
     // the samples of the step's cards are set in their own fonts
     if (step.id === 'fonts') {
       FONT_SETS.forEach((f) => this.loadFont(f.typography.headings));
@@ -587,6 +604,8 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     // Keep the administrator's custom CSS when switching styles.
     theme.customCss = this.draft.customCss;
     theme.customCssExternal = this.draft.customCssExternal;
+    // and the admin sidebar's colours (they are not part of the sets)
+    theme.admin = cloneTheme(this.draft.admin);
     this.replaceDraft(theme);
   }
 
@@ -963,5 +982,31 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       return;
     }
     throw e;
+  }
+
+  // --------------------------------------------------------- admin sidebar
+
+  /** A custom colour of the admin sidebar as #rrggbb for the colour picker. */
+  adminHex(key: 'bg' | 'text' | 'accent'): string {
+    const c = parseColor(this.draft.admin[key]);
+    return c ? toHex({ ...c, a: 1 }) : '#000000';
+  }
+
+  setAdminColor(key: 'bg' | 'text' | 'accent', value: string): void {
+    if (isThemeColor(value)) {
+      this.set(`admin.${key}`, value);
+    }
+  }
+
+  /** Start custom colours from what the current style shows in the mode previewed. */
+  customizeAdmin(): void {
+    const a = adminColors(this.draft, schemeColors(this.draft, this.shownMode), this.shownMode);
+    this.snapshot(`admin-custom-${Date.now()}`);
+    this.draft.admin = { sidebar: 'custom', bg: a.bg, text: a.text, accent: a.marker };
+    this.afterChange();
+  }
+
+  get adminWarnings(): string[] {
+    return this.warnings.filter((w) => w.includes('admin sidebar'));
   }
 }

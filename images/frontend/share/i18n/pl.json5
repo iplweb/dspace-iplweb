@@ -1,0 +1,10 @@
+// Teksty przycisku „Udostępnij” (src/app/iplweb-share, docs/share.md),
+// dołączane do src/assets/i18n/pl.json5 przy budowaniu obrazu przez ../build.js.
+{
+  "iplweb.share.button": "Udostępnij",
+  "iplweb.share.button.label": "Udostępnij link do tej strony",
+  "iplweb.share.copy": "Kopiuj link",
+  "iplweb.share.email": "Wyślij e-mailem",
+  "iplweb.share.copied": "Link skopiowany",
+  "iplweb.share.copy-manually": "Skopiuj link (Ctrl+C lub ⌘+C):",
+}

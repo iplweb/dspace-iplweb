@@ -34,8 +34,11 @@ if [ -z "${DSPACE_APP_CONFIG_PATH:-}" ] && [ -f /site/ui/config.yml ]; then
 fi
 
 # Upstream uses "instances": "max" (one process per CPU); make it configurable.
+# The error reporting instrumentation (docs/error-reporting.md) is preloaded in
+# every server process; it does nothing without SENTRY_DSN_FRONTEND/SENTRY_DSN.
 cat > /tmp/dspace-ui.json <<EOF
 {"apps": [{"name": "dspace-ui", "cwd": "/app", "script": "dist/server/main.js",
+           "node_args": ["--require", "/app/error-reporting/instrument.cjs"],
            "instances": ${UI_INSTANCES:-2}, "exec_mode": "cluster"}]}
 EOF
 exec pm2-runtime start /tmp/dspace-ui.json --json
