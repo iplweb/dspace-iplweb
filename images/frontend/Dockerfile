@@ -52,6 +52,13 @@ RUN node /tmp/news/build.js /app
 COPY quick-search/build.js /tmp/quick-search/build.js
 COPY quick-search/i18n/ /tmp/quick-search/i18n/
 RUN node /tmp/quick-search/build.js /app
+# Follow button and RSS icon (docs/follow.md; code in overlay src/app/iplweb-follow):
+# "Follow" (e-mail notifications, RSS feed address) next to the title of
+# communities and collections, feed links in the page head, upstream's RSS
+# icon hidden by follow.rssIcon; settings and translations (follow/build.js).
+COPY follow/build.js /tmp/follow/build.js
+COPY follow/i18n/ /tmp/follow/i18n/
+RUN node /tmp/follow/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \

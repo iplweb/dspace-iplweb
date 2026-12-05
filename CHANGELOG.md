@@ -15,6 +15,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   searches, and a full-screen sheet on phones. Settings
   `search.quickSearch.enabled` and `search.quickSearch.resultsPerGroup` (also in
   the configurator's *Search* group).
+- Follow button ([docs/follow.md](docs/follow.md)): *Follow* next to the
+  title of communities and collections. Its menu offers e-mail notifications
+  about new items (DSpace's own subscriptions and subscription dialog; logged
+  out: a hint and *Log in*, back to the same page) and *Copy RSS feed address*
+  (with a selectable field where the browser does not allow copying). Feed
+  autodiscovery tags (`<link rel="alternate">`, RSS and Atom) for the
+  community or collection, now also in the server-rendered HTML. New UI
+  settings `follow.enabled` (default on, `DSPACE_FOLLOW_ENABLED`) and
+  `follow.rssIcon` (default off, `DSPACE_FOLLOW_RSSICON`), featured in the
+  configurator's *Search* group in all its languages.
 
 - Appearance designer: eight more presets (scientific journal, national
   heritage, brutalist, Scandinavian, high contrast (WCAG AAA), open science
@@ -38,8 +48,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   `scripts/appearance-contrast.py` for a running site).
 - UI setting `search.pageSize` (`DSPACE_SEARCH_PAGESIZE`): results per page of
   the search pages (upstream fixed at 10).
-- Configurator, *Search* group: results per search page and the RSS icon
-  (`websvc.opensearch.enable`, which also switches the OpenSearch/RSS service).
+- Configurator, *Search* group: results per search page.
 - News ("Aktualności", [docs/news.md](docs/news.md)): administrators write
   news items in *Administration → News* (visual editor, date, language or all
   languages, address, pin, hide, delete); the home page shows the latest ones
@@ -53,6 +62,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Appearance designer: the news block is a home page section (*News* in the
   *Home page* step) that can be moved or hidden; themes saved before show it
   before the community list, all layouts include it.
+
+### Changed
+
+- Upstream's RSS icon (search results, recent items, community and
+  collection lists) is hidden by default (`follow.rssIcon`); the feeds and the
+  OpenSearch service stay on. The configurator no longer calls
+  `websvc.opensearch.enable` "RSS icon": it is *RSS/OpenSearch feed service*,
+  with help saying that switching it off stops the feeds for everyone.
+- `ds-rss` removes only its own feed `<link>` tags from the page head
+  (upstream removed every `rel="alternate"` link).
 
 ### Fixed
 

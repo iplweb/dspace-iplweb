@@ -64,6 +64,10 @@ the unmodified upstream release tags, and everything below is added on top.
 
 In development (branches, not released yet):
 - a self-hosted *Share* button instead of the third-party AddToAny bar;
+- a *Follow* button on community and collection pages (e-mail notifications
+  through DSpace subscriptions, the RSS feed address to copy); upstream's RSS
+  icon hidden by default while the feeds and their autodiscovery tags stay
+  (also in the server-rendered HTML);
 - admin sidebar colours matching the theme;
 - header menus that stay on screen in every layout;
 - cleaner browse lists;

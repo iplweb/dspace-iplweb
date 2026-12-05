@@ -890,3 +890,20 @@ Check available integrations, visit https://www.addtoany.com/buttons/for/website
 ### `addToAnyPlugin.title`
 
 `DSPACE_ADDTOANYPLUGIN_TITLE` · default: `DSpace demo`
+
+## `follow`
+
+### `follow.enabled`
+
+`DSPACE_FOLLOW_ENABLED` · default: `true` · boolean
+
+"Follow" button next to the title of communities and collections: e-mail notifications  
+about new items (DSpace subscriptions, needs mail settings) and the address of the RSS feed.
+
+### `follow.rssIcon`
+
+`DSPACE_FOLLOW_RSSICON` · default: `false` · boolean
+
+The RSS icon by search results, recent items and community/collection lists. Hidden by default:  
+the feeds keep working for feed readers and websites (switch the service off with  
+websvc.opensearch.enable), and pages still announce them in their head for feed readers.
