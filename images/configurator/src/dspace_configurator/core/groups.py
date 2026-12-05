@@ -289,6 +289,16 @@ GROUPS: tuple[Group, ...] = (
         ),
     ),
     Group(
+        "errors",
+        (
+            F(STACK, "SENTRY_DSN"),
+            F(STACK, "SENTRY_DSN_BACKEND"),
+            F(STACK, "SENTRY_DSN_FRONTEND"),
+            F(STACK, "SENTRY_ENVIRONMENT"),
+            F(STACK, "SENTRY_TRACES_SAMPLE_RATE"),
+        ),
+    ),
+    Group(
         "resources",
         (
             F(STACK, "BACKEND_JAVA_OPTS"),
@@ -432,6 +442,7 @@ _STACK_RULES = (
     (re.compile(r"^(\w+_JAVA_OPTS|UI_INSTANCES|\w+_MEM_LIMIT|\w+_CPU_LIMIT)$"), "resources"),
     (re.compile(r"^CRON_\w+$"), "tasks"),
     (re.compile(r"^MCP_\w+$"), "mcp"),
+    (re.compile(r"^SENTRY_\w+$"), "errors"),
     (re.compile(r"^(POSTGRES_\w+|DB_\w+)$"), "database"),
 )
 

@@ -1,0 +1,16 @@
+{
+  "name": "dspace-iplweb-error-reporting-build",
+  "private": true,
+  "description": "Error reporting of the UI (docs/error-reporting.md): SSR instrumentation bundle (build.js) and unit tests of the scrubbing and settings",
+  "license": "BSD-3-Clause",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@sentry/node-core": "10.78.0",
+    "esbuild": "0.28.1"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

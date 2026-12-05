@@ -31,6 +31,8 @@ const TOOLS = path.dirname(__filename);
 
 // Upstream defaults extracted at build time (extract-defaults.js).
 const DEFAULTS = JSON.parse(fs.readFileSync(path.join(TOOLS, 'defaults.json'), 'utf8'));
+// Error reporting settings from SENTRY_* (images/frontend/error-reporting/settings.js).
+const { errorReportingSettings } = require(path.join(TOOLS, 'error-reporting-settings.js'));
 
 const TEXT_PAGES = {
   'privacy': 'iplweb.site.privacy',
@@ -353,6 +355,19 @@ function applyConfig() {
     metadataList: [...new Set([...DEFAULTS.cmsMetadataList, 'dspace.cms.footer-bottom',
       'dc.rights', 'dspace.cms.privacy-statement', 'dspace.cms.deposit-license'])],
   };
+  // Error reporting (docs/error-reporting.md): the browser gets the DSN with
+  // the rest of the configuration; the SSR server reads SENTRY_* itself.
+  const reporting = errorReportingSettings(process.env);
+  reporting.problems.forEach(warn);
+  if (reporting.dsn) {
+    config.errorReporting = {
+      dsn: reporting.dsn,
+      environment: reporting.environment,
+      release: reporting.release,
+      tracesSampleRate: reporting.tracesSampleRate,
+    };
+    log(`error reporting: on (environment ${reporting.environment}, release ${reporting.release})`);
+  }
   writeFile('config/config.prod.yml', '# Generated at container start by apply-site.js; do not edit.\n' +
     JSON.stringify(config, null, 2) + '\n');
 }
