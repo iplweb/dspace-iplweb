@@ -483,6 +483,13 @@ This will always round to the nearest number from the list of page sizes. e.g. i
 
 Enable or disable the Discover filters on the homepage
 
+### `homePage.news.pageSize`
+
+`DSPACE_HOMEPAGE_NEWS_PAGESIZE` · default: `5` · integer
+
+Number of news items shown on the home page (latest, pinned first); 0 hides the news block.  
+The items are edited by administrators in Administration &gt; News; all of them are at /news.
+
 ## `item`
 
 ### `item.edit.undoTimeout`

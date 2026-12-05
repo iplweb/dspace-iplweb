@@ -358,6 +358,8 @@
   "groups.appearance.description": "Логотип, значки, банер, тексти (ліцензія, політика приватності), CSS, переклади та що показують головна сторінка й сторінки документів.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Нові надходження на головній сторінці",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "Скільки документів показувати (0 приховує розділ).",
+  "featured.frontend.homePage.news.pageSize.label": "Новини на головній сторінці",
+  "featured.frontend.homePage.news.pageSize.help": "Скільки найновіших новин показує головна сторінка, закріплені першими (0 приховує блок). Адміністратори пишуть їх у розділі Адміністрування > Новини; усі вони на /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Фонди на головній сторінці",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "Скільки фондів верхнього рівня на сторінці.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Пошукові фільтри на головній сторінці",

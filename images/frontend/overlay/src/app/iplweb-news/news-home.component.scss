@@ -1,0 +1,51 @@
+// dspace-iplweb news: home page block. Colours from Bootstrap / DSpace
+// variables only (appearance themes, light and dark mode).
+:host {
+  display: block;
+}
+
+// The appearance designer orders the home page sections with flex "order"
+// (1 = header ... 4 = communities, 5 = recent submissions). The block sits
+// before the community list in the template; give it the same order so it
+// stays there when a theme is published.
+:host-context(html[data-ap]) {
+  order: 4;
+}
+
+.iplweb-news-home {
+  margin: 1.5rem 0 2rem;
+}
+
+.iplweb-news-home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.iplweb-news-home-heading {
+  margin: 0;
+  color: var(--bs-emphasis-color, var(--bs-body-color));
+}
+
+.iplweb-news-home-all {
+  color: var(--bs-link-color);
+}
+
+.iplweb-news-home-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+
+    > ds-iplweb-news-entry {
+      flex: 1;
+    }
+  }
+}

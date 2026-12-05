@@ -358,6 +358,8 @@
   "groups.appearance.description": "标志、图标、横幅、文本（许可协议、隐私声明）、CSS、翻译，以及首页和条目页面显示的内容。",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "首页的最新提交",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "显示多少个条目（0 表示隐藏该区块）。",
+  "featured.frontend.homePage.news.pageSize.label": "首页新闻",
+  "featured.frontend.homePage.news.pageSize.help": "首页显示多少条最新新闻，置顶的排在前面（0 表示隐藏该区块）。管理员在“管理 > 新闻”中撰写，全部新闻位于 /news。",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "首页的社区",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "每页显示多少个顶级社区。",
   "featured.frontend.homePage.showDiscoverFilters.label": "首页的搜索筛选器",

@@ -1,0 +1,171 @@
+<div class="container iplweb-news-admin" data-test="iplweb-news-admin">
+  @if (editing) {
+    <h1 class="h2 mb-3">{{ (isNew ? 'iplweb.news.admin.new' : 'iplweb.news.admin.edit') | translate }}</h1>
+    <form (ngSubmit)="save()" novalidate>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="news-title">{{ 'iplweb.news.admin.field.title' | translate }}</label>
+          <input id="news-title" name="title" class="form-control form-control-lg" required
+                 [maxlength]="limits.title" [class.is-invalid]="errors.includes('title-required') || errors.includes('title-too-long')"
+                 [ngModel]="editing.title" (ngModelChange)="onTitleChange($event)">
+          @if (errors.includes('title-required')) {
+            <div class="invalid-feedback">{{ 'iplweb.news.error.title-required' | translate }}</div>
+          }
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <label class="form-label" for="news-date">{{ 'iplweb.news.admin.field.date' | translate }}</label>
+          <input id="news-date" name="date" type="date" class="form-control" required
+                 [class.is-invalid]="errors.includes('date')" [(ngModel)]="editing.date">
+          @if (errors.includes('date')) {
+            <div class="invalid-feedback">{{ 'iplweb.news.error.date' | translate }}</div>
+          }
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <label class="form-label" for="news-lang">{{ 'iplweb.news.admin.field.language' | translate }}</label>
+          <select id="news-lang" name="lang" class="form-select" [(ngModel)]="editing.lang">
+            <option value="">{{ 'iplweb.news.admin.all-languages' | translate }}</option>
+            @for (lang of languages; track lang.code) {
+              <option [value]="lang.code">{{ lang.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-lg-6">
+          <label class="form-label" for="news-slug">{{ 'iplweb.news.admin.field.slug' | translate }}</label>
+          <div class="input-group" [class.has-validation]="errors.includes('slug') || errors.includes('slug-taken')">
+            <span class="input-group-text">/news/</span>
+            <input id="news-slug" name="slug" class="form-control font-monospace" required [maxlength]="limits.slug"
+                   [class.is-invalid]="errors.includes('slug') || errors.includes('slug-taken')"
+                   [ngModel]="editing.slug" (ngModelChange)="onSlugChange($event)" aria-describedby="news-slug-help">
+            <button type="button" class="btn btn-outline-secondary" (click)="regenerateSlug()"
+                    [title]="'iplweb.news.admin.slug-from-title' | translate">
+              <i class="fas fa-sync-alt" aria-hidden="true"></i>
+              <span class="visually-hidden">{{ 'iplweb.news.admin.slug-from-title' | translate }}</span>
+            </button>
+            @for (key of ['slug', 'slug-taken']; track key) {
+              @if (errors.includes(key)) {
+                <div class="invalid-feedback">{{ 'iplweb.news.error.' + key | translate }}</div>
+              }
+            }
+          </div>
+          <div id="news-slug-help" class="form-text">{{ 'iplweb.news.admin.slug-help' | translate }}</div>
+        </div>
+        <div class="col-12 d-flex flex-wrap gap-4">
+          <div class="form-check">
+            <input id="news-pinned" name="pinned" type="checkbox" class="form-check-input" [(ngModel)]="editing.pinned">
+            <label class="form-check-label" for="news-pinned">{{ 'iplweb.news.admin.field.pinned' | translate }}</label>
+          </div>
+          <div class="form-check">
+            <input id="news-hidden" name="hidden" type="checkbox" class="form-check-input" [(ngModel)]="editing.hidden">
+            <label class="form-check-label" for="news-hidden">{{ 'iplweb.news.admin.field.hidden' | translate }}</label>
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" id="news-body-label">{{ 'iplweb.news.admin.field.body' | translate }}</label>
+          <ds-iplweb-html-editor [label]="'iplweb.news.admin.field.body' | translate" [value]="editing.html"
+                                 (valueChange)="editing.html = $event"></ds-iplweb-html-editor>
+          <div class="form-text d-flex justify-content-between flex-wrap gap-2">
+            <span>{{ 'iplweb.news.admin.body-help' | translate }}</span>
+            <span [class.text-danger]="editing.html.length > limits.html">
+              {{ 'iplweb.news.admin.size' | translate: { used: editing.html.length, max: limits.html } }}
+            </span>
+          </div>
+          @if (errors.includes('html-too-long')) {
+            <div class="text-danger small">{{ 'iplweb.news.error.html-too-long' | translate }}</div>
+          }
+        </div>
+      </div>
+      <div class="d-flex justify-content-end flex-wrap gap-2 mt-4 mb-4">
+        @if (!isNew) {
+          <a class="btn btn-link me-auto" [routerLink]="['/news', editing.slug]" target="_blank">
+            {{ 'iplweb.news.admin.view' | translate }} <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+          </a>
+        }
+        <button type="button" class="btn btn-outline-secondary" (click)="cancel()" [disabled]="busy">
+          <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{{ 'iplweb.news.admin.cancel' | translate }}
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy" data-test="iplweb-news-save">
+          <i class="fas fa-save me-1" aria-hidden="true"></i>{{ 'iplweb.news.admin.save' | translate }}
+        </button>
+      </div>
+    </form>
+  } @else {
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <h1 class="h2 mb-0">{{ 'iplweb.news.admin.title' | translate }}</h1>
+      <button type="button" class="btn btn-primary" (click)="add()" [disabled]="!news || busy || news.items.length >= limits.items"
+              data-test="iplweb-news-add">
+        <i class="fas fa-plus me-1" aria-hidden="true"></i>{{ 'iplweb.news.admin.add' | translate }}
+      </button>
+    </div>
+    <p class="iplweb-news-admin-intro">
+      {{ 'iplweb.news.admin.intro' | translate }}
+      <a routerLink="/news" target="_blank">{{ 'iplweb.news.admin.view-archive' | translate }} <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+    </p>
+    @if (loadError) {
+      <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+        {{ 'iplweb.news.error.load' | translate }}
+        <button type="button" class="btn btn-sm btn-outline-danger ms-auto" (click)="load()">{{ 'iplweb.news.admin.retry' | translate }}</button>
+      </div>
+    } @else if (!news) {
+      <p class="iplweb-news-admin-muted">{{ 'iplweb.news.admin.loading' | translate }}</p>
+    } @else if (news.items.length === 0) {
+      <p class="iplweb-news-admin-muted">{{ 'iplweb.news.admin.none' | translate }}</p>
+    } @else {
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'iplweb.news.admin.field.title' | translate }}</th>
+              <th scope="col">{{ 'iplweb.news.admin.field.date' | translate }}</th>
+              <th scope="col">{{ 'iplweb.news.admin.field.language' | translate }}</th>
+              <th scope="col" class="text-end">{{ 'iplweb.news.admin.actions' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items; track item.id) {
+              <tr [class.iplweb-news-admin-hidden]="item.hidden">
+                <td>
+                  <a href="#" class="fw-semibold" (click)="$event.preventDefault(); edit(item)">{{ item.title }}</a>
+                  @if (item.pinned) {
+                    <span class="badge iplweb-news-admin-badge ms-2"><i class="fas fa-thumbtack me-1" aria-hidden="true"></i>{{ 'iplweb.news.pinned' | translate }}</span>
+                  }
+                  @if (item.hidden) {
+                    <span class="badge iplweb-news-admin-badge-muted ms-2"><i class="fas fa-eye-slash me-1" aria-hidden="true"></i>{{ 'iplweb.news.admin.is-hidden' | translate }}</span>
+                  }
+                  <div class="small iplweb-news-admin-muted font-monospace">/news/{{ item.slug }}</div>
+                </td>
+                <td class="text-nowrap"><time [attr.datetime]="item.date">{{ date(item) }}</time></td>
+                <td>{{ languageLabel(item.lang) }}</td>
+                <td class="text-end text-nowrap">
+                  <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-secondary" (click)="edit(item)" [disabled]="busy"
+                            [title]="'iplweb.news.admin.edit' | translate">
+                      <i class="fas fa-edit" aria-hidden="true"></i><span class="visually-hidden">{{ 'iplweb.news.admin.edit' | translate }}: {{ item.title }}</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="togglePinned(item)" [disabled]="busy"
+                            [class.active]="item.pinned" [attr.aria-pressed]="item.pinned" [title]="(item.pinned ? 'iplweb.news.admin.unpin' : 'iplweb.news.admin.pin') | translate">
+                      <i class="fas fa-thumbtack" aria-hidden="true"></i><span class="visually-hidden">{{ (item.pinned ? 'iplweb.news.admin.unpin' : 'iplweb.news.admin.pin') | translate }}: {{ item.title }}</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="toggleHidden(item)" [disabled]="busy"
+                            [attr.aria-pressed]="item.hidden" [title]="(item.hidden ? 'iplweb.news.admin.show' : 'iplweb.news.admin.hide') | translate">
+                      <i class="fas" [class.fa-eye]="item.hidden" [class.fa-eye-slash]="!item.hidden" aria-hidden="true"></i><span class="visually-hidden">{{ (item.hidden ? 'iplweb.news.admin.show' : 'iplweb.news.admin.hide') | translate }}: {{ item.title }}</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" (click)="remove(item)" [disabled]="busy"
+                            [title]="'iplweb.news.admin.delete' | translate" data-test="iplweb-news-delete">
+                      <i class="fas fa-trash-alt" aria-hidden="true"></i><span class="visually-hidden">{{ 'iplweb.news.admin.delete' | translate }}: {{ item.title }}</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="small iplweb-news-admin-muted">
+        {{ 'iplweb.news.admin.usage' | translate: { count: news.items.length, max: limits.items, percent: usedPercent } }}
+      </p>
+      @if (news.invalid.length) {
+        <div class="alert alert-warning small" role="status">{{ 'iplweb.news.admin.invalid' | translate: { count: news.invalid.length } }}</div>
+      }
+    }
+  }
+</div>

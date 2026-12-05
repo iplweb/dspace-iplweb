@@ -358,6 +358,8 @@
   "groups.appearance.description": "Logotipo, iconos, banner, textos (licencia, declaración de privacidad), CSS, traducciones y lo que muestran la página de inicio y las páginas de ítem.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Envíos recientes en la página de inicio",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "Cuántos ítems mostrar (0 oculta la sección).",
+  "featured.frontend.homePage.news.pageSize.label": "Noticias en la página de inicio",
+  "featured.frontend.homePage.news.pageSize.help": "Cuántas de las noticias más recientes muestra la página de inicio, primero las fijadas (0 oculta el bloque). Los administradores las escriben en Administración > Noticias; todas están en /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Comunidades en la página de inicio",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "Cuántas comunidades de primer nivel por página.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Filtros de búsqueda en la página de inicio",

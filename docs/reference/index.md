@@ -4,7 +4,7 @@
 
 All settings of the release that can be set in `.env` (`make configure` edits them interactively).
 
-- [UI settings (config.yml)](frontend.md): 125 settings
+- [UI settings (config.yml)](frontend.md): 126 settings
 
 ## Backend (dspace.cfg and modules)
 

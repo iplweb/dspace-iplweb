@@ -107,6 +107,7 @@ GROUPS: tuple[Group, ...] = (
         "appearance",
         (
             F(FRONTEND, "homePage.recentSubmissions.pageSize", unit="poz."),
+            F(FRONTEND, "homePage.news.pageSize"),
             F(FRONTEND, "homePage.topLevelCommunityList.pageSize"),
             F(FRONTEND, "homePage.showDiscoverFilters"),
             F(FRONTEND, "item.showAccessStatuses"),

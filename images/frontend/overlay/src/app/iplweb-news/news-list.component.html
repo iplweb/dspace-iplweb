@@ -1,0 +1,42 @@
+<div class="container iplweb-news-page" data-test="iplweb-news-list">
+  <h1 class="iplweb-news-page-title">{{ 'iplweb.news.title' | translate }}</h1>
+  @let page = page$ | async;
+  @if (page) {
+    @if (page.total === 0) {
+      <p class="iplweb-news-empty">{{ 'iplweb.news.empty' | translate }}</p>
+    } @else {
+      <ul class="iplweb-news-archive list-unstyled">
+        @for (item of page.items; track item.id) {
+          <li><ds-iplweb-news-entry [item]="item" [lang]="page.lang" [level]="2"></ds-iplweb-news-entry></li>
+        }
+      </ul>
+      @if (page.pages > 1) {
+        <nav [attr.aria-label]="'iplweb.news.pagination' | translate">
+          <ul class="pagination flex-wrap">
+            <!-- no disabled "previous"/"next" items: the themes do not all style them for dark mode -->
+            @if (page.page > 1) {
+              <li class="page-item">
+                <a class="page-link" routerLink="/news" [queryParams]="{ page: page.page - 1 === 1 ? null : page.page - 1 }" rel="prev">
+                  <span aria-hidden="true">&laquo;</span> {{ 'iplweb.news.previous' | translate }}
+                </a>
+              </li>
+            }
+            @for (n of page.numbers; track n) {
+              <li class="page-item" [class.active]="n === page.page">
+                <a class="page-link" routerLink="/news" [queryParams]="{ page: n === 1 ? null : n }"
+                   [attr.aria-current]="n === page.page ? 'page' : null">{{ n }}</a>
+              </li>
+            }
+            @if (page.page < page.pages) {
+              <li class="page-item">
+                <a class="page-link" routerLink="/news" [queryParams]="{ page: page.page + 1 }" rel="next">
+                  {{ 'iplweb.news.next' | translate }} <span aria-hidden="true">&raquo;</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </nav>
+      }
+    }
+  }
+</div>

@@ -358,6 +358,8 @@
   "groups.appearance.description": "Logo, Icons, Banner, Texte (Lizenz, Datenschutzerklärung), CSS, Übersetzungen und was Startseite und Item-Seiten anzeigen.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Neue Einreichungen auf der Startseite",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "Wie viele Items angezeigt werden (0 blendet den Abschnitt aus).",
+  "featured.frontend.homePage.news.pageSize.label": "Neuigkeiten auf der Startseite",
+  "featured.frontend.homePage.news.pageSize.help": "Wie viele der neuesten Neuigkeiten die Startseite zeigt, angeheftete zuerst (0 blendet den Block aus). Administratoren schreiben sie unter Administration > Neuigkeiten; alle stehen unter /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Bereiche auf der Startseite",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "Wie viele Hauptbereiche pro Seite.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Suchfilter auf der Startseite",

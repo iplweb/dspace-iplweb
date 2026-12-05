@@ -358,6 +358,8 @@
   "groups.appearance.description": "Logo, ikony, banner, texty (licence, prohlášení o ochraně osobních údajů), CSS, překlady a co zobrazuje domovská stránka a stránka záznamu.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Nedávné příspěvky na domovské stránce",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "Kolik záznamů zobrazit (0 sekci skryje).",
+  "featured.frontend.homePage.news.pageSize.label": "Novinky na domovské stránce",
+  "featured.frontend.homePage.news.pageSize.help": "Kolik nejnovějších novinek domovská stránka zobrazí, připnuté jako první (0 blok skryje). Správci je píší v Administrace > Novinky; všechny jsou na /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Komunity na domovské stránce",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "Kolik komunit nejvyšší úrovně na stránku.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Filtry vyhledávání na domovské stránce",

@@ -1,0 +1,27 @@
+<div class="container iplweb-news-page" data-test="iplweb-news-item">
+  @let view = view$ | async;
+  @if (view) {
+    <article class="iplweb-news-article">
+      <h1 class="iplweb-news-page-title mb-2">{{ view.item.title }}</h1>
+      <div class="iplweb-news-article-meta">
+        <time [attr.datetime]="view.item.date">{{ view.date }}</time>
+        @if (view.item.pinned) {
+          <span class="iplweb-news-badge ms-2"><i class="fas fa-thumbtack me-1" aria-hidden="true"></i>{{ 'iplweb.news.pinned' | translate }}</span>
+        }
+      </div>
+      @if (view.item.hidden) {
+        <div class="alert alert-warning" role="status">{{ 'iplweb.news.hidden-notice' | translate }}</div>
+      }
+      <div class="iplweb-news-body" [innerHTML]="view.html"></div>
+    </article>
+    <a class="iplweb-news-back" routerLink="/news">
+      <i class="fas fa-angle-left me-1" aria-hidden="true"></i>{{ 'iplweb.news.all' | translate }}
+    </a>
+  } @else if (view === null) {
+    <h1 class="iplweb-news-page-title">{{ 'iplweb.news.not-found' | translate }}</h1>
+    <p>{{ 'iplweb.news.not-found.hint' | translate }}</p>
+    <a class="iplweb-news-back mt-0" routerLink="/news">
+      <i class="fas fa-angle-left me-1" aria-hidden="true"></i>{{ 'iplweb.news.all' | translate }}
+    </a>
+  }
+</div>

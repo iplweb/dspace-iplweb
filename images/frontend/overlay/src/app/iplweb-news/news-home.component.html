@@ -1,0 +1,16 @@
+@let news = news$ | async;
+@if (news?.items?.length) {
+  <section class="iplweb-news-home" aria-labelledby="iplweb-news-home-heading" data-test="iplweb-news-home">
+    <div class="iplweb-news-home-head">
+      <h2 id="iplweb-news-home-heading" class="iplweb-news-home-heading">{{ 'iplweb.news.title' | translate }}</h2>
+      <a class="iplweb-news-home-all" routerLink="/news">
+        {{ 'iplweb.news.all' | translate }}<i class="fas fa-angle-right ms-1" aria-hidden="true"></i>
+      </a>
+    </div>
+    <ul class="iplweb-news-home-list list-unstyled">
+      @for (item of news.items; track item.id) {
+        <li><ds-iplweb-news-entry [item]="item" [lang]="news.lang" [level]="3"></ds-iplweb-news-entry></li>
+      }
+    </ul>
+  </section>
+}

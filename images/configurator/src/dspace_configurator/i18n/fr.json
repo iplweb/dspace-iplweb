@@ -358,6 +358,8 @@
   "groups.appearance.description": "Logo, icônes, bannière, textes (licence, déclaration de confidentialité), CSS, traductions et contenu de la page d'accueil et des pages d'items.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Dépôts récents sur la page d'accueil",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "Nombre d'items affichés (0 masque la section).",
+  "featured.frontend.homePage.news.pageSize.label": "Actualités sur la page d'accueil",
+  "featured.frontend.homePage.news.pageSize.help": "Nombre d'actualités récentes affichées sur la page d'accueil, les épinglées d'abord (0 masque le bloc). Les administrateurs les rédigent dans Administration > Actualités ; toutes sont sur /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Communautés sur la page d'accueil",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "Nombre de communautés de premier niveau par page.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Filtres de recherche sur la page d'accueil",

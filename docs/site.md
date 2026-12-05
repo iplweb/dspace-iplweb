@@ -229,6 +229,9 @@ empty), and the bottom bar is the footer component in the overlay
 (`src/app/footer/`) with its template patched there too. The copying is `SeedSiteTexts` in the backend overlay, run by
 `dspace-seed-site-texts` from the entrypoint.
 
+News items ("Aktualności") are edited on their own administrator page and
+stored in their own Site field: see [News](news.md).
+
 ## Privacy statement and end user agreement files
 
 `texts/privacy.<lang>.html` and `texts/end-user-agreement.<lang>.html` are HTML
