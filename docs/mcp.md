@@ -74,3 +74,35 @@ pages. The server is a separate project with its own releases and documentation 
 `MCP_*` setting: [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp). The stack
 uses its published image `ghcr.io/iplweb/dspace-mcp`, version `MCP_VERSION` (default
 `0.2.0`).
+
+## Connecting an AI client
+
+**Claude.ai and Claude Desktop connectors** (*Settings → Connectors → Add custom
+connector*, address `https://<host>/mcp`) connect from Anthropic's servers, not from
+your computer. The repository must therefore be reachable from the internet. A
+repository on a private network (an intranet, a VPN such as Tailscale, or a local test
+installation) cannot be added as a connector.
+
+**On a private network**, run the connection from your own computer instead:
+
+- **Claude Desktop** through the `mcp-remote` bridge (needs Node.js). In
+  *Settings → Developer → Edit Config* (`claude_desktop_config.json`):
+
+  ```json
+  {
+    "mcpServers": {
+      "repository": {
+        "command": "npx",
+        "args": ["-y", "mcp-remote", "https://<host>/mcp",
+                 "--resource", "https://<host>/mcp"]
+      }
+    }
+  }
+  ```
+
+  Restart Claude Desktop; it opens the consent page in the browser. `--resource` is
+  required: without it `mcp-remote` asks for the site address (`https://<host>/`)
+  instead of the MCP server's, and the consent page answers *unknown resource*.
+
+- **Claude Code**: `claude mcp add --transport http repository https://<host>/mcp`,
+  then `/mcp` in a session to log in.
