@@ -12,7 +12,7 @@
           @for (button of group; track button.title) {
             <button type="button" class="btn btn-outline-secondary" [class.active]="button.active ? button.active(editor) : false"
                     [title]="button.title | translate" [attr.aria-label]="button.title | translate"
-                    (click)="button.run(editor)">
+                    (mousedown)="$event.preventDefault()" (click)="button.run(editor)">
               <i [class]="button.icon" aria-hidden="true"></i>
             </button>
           }

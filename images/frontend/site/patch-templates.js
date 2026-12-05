@@ -88,11 +88,34 @@ patch(FOOTER, (src) => {
   if (!src.includes(before)) {
     throw new Error(`${FOOTER}: expected the "@if (showTopFooter)" block with footerMetadataValue$`);
   }
-  return `${MARK}\n@let footerText = footerMetadataValue$ | async;\n` + src.replace(before,
+  let out = `${MARK}\n@let footerText = footerMetadataValue$ | async;\n` +
+    '@let footerBottomText = footerBottomText$ | async;\n' + src.replace(before,
     '  @if (showTopFooter || footerText) {\n    <div class="top-footer">\n' +
     '      @if (footerText; as footerMetadataValue) {\n' +
     '        <div class="container py-3"><ds-markdown-viewer [value]="footerMetadataValue"></ds-markdown-viewer></div>\n');
+  // Bottom bar: Site "dspace.cms.footer-bottom" (footerBottomText$ from the
+  // overlay component) replaces the copyright line and the links when set.
+  const start = '    <div class="content-container align-self-center">\n';
+  const end = '      </ul>\n    </div>\n';
+  const i = out.indexOf(start);
+  const j = i < 0 ? -1 : out.indexOf(end, i);
+  if (i < 0 || j < 0 || out.indexOf(start, i + 1) >= 0) {
+    throw new Error(`${FOOTER}: expected one "content-container" block (copyright line and links)`);
+  }
+  const stock = out.slice(i, j + end.length);
+  out = out.slice(0, i) +
+    '    @if (footerBottomText) {\n' +
+    '      <div class="content-container align-self-center iplweb-footer-bottom" (click)="onFooterBottomClick($event)">\n' +
+    '        <ds-markdown-viewer [value]="footerBottomText"></ds-markdown-viewer>\n' +
+    '      </div>\n' +
+    '    } @else {\n' + stock + '    }\n' + out.slice(j + end.length);
+  return out;
 });
+
+// The footer component comes from images/frontend/overlay (footerBottomText$).
+if (!fs.readFileSync(path.join(root, FOOTER.replace(/\.html$/, '.ts')), 'utf8').includes('footerBottomText$')) {
+  throw new Error(`${FOOTER.replace(/\.html$/, '.ts')} is not the dspace-iplweb overlay version (no footerBottomText$)`);
+}
 
 // The two components come from images/frontend/overlay (Site metadata with the
 // dspace-iplweb language rule); fail if the overlay was not applied.

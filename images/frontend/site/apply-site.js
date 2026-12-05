@@ -346,11 +346,11 @@ function applyConfig() {
     }
   }
   // Let administrators edit the end user agreement (Site dc.rights), the
-  // privacy statement and the default deposit licence (fields added by the
-  // backend image) in "Edit CMS metadata", next to the upstream home page and
-  // footer texts.
+  // privacy statement, the default deposit licence and the bottom footer bar
+  // (fields added by the backend image) in "Edit CMS metadata", next to the
+  // upstream home page and footer texts.
   config.cms = {
-    metadataList: [...new Set([...DEFAULTS.cmsMetadataList,
+    metadataList: [...new Set([...DEFAULTS.cmsMetadataList, 'dspace.cms.footer-bottom',
       'dc.rights', 'dspace.cms.privacy-statement', 'dspace.cms.deposit-license'])],
   };
   writeFile('config/config.prod.yml', '# Generated at container start by apply-site.js; do not edit.\n' +

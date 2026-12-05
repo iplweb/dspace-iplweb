@@ -1,0 +1,46 @@
+<div class="container">
+  <h2>{{'admin.edit-user-agreement.header' | translate}}</h2>
+  <ds-alert [type]="'alert-info'" [dismissible]="true" [content]="'admin.edit-user-agreement.markdown' | translate"></ds-alert>
+  @if (site) {
+    <ul class="nav nav-tabs" role="tablist">
+      @for (userAgreementText of userAgreementTexts; track userAgreementText[0]) {
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link" role="tab" [class.active]="userAgreementText[0] === activeLanguage"
+                  [attr.aria-selected]="userAgreementText[0] === activeLanguage" (click)="activeLanguage = userAgreementText[0]">
+            {{ userAgreementText[1].languageLabel }}
+          </button>
+        </li>
+      }
+    </ul>
+    <div class="border border-top-0 p-3 mb-3">
+      @for (userAgreementText of userAgreementTexts; track userAgreementText[0]) {
+        <div role="tabpanel" [hidden]="userAgreementText[0] !== activeLanguage">
+          <ds-iplweb-html-editor [label]="userAgreementText[1].languageLabel" [value]="userAgreementText[1].text"
+                                 (valueChange)="userAgreementText[1].text = $event"></ds-iplweb-html-editor>
+        </div>
+      }
+    </div>
+    <div class="d-flex justify-content-end mb-4">
+      <button class="btn btn-primary" (click)="$event.preventDefault();confirmEdit(content)" >
+        <span>
+          <i class="fas fa-save me-1"></i>
+          {{ 'admin.edit-user-agreement.save-button' | translate }}
+        </span>
+      </button>
+    </div>
+  }
+</div>
+
+<ng-template #content let-c="close" let-d="dismiss">
+  <div class="modal-header">
+    <h4 class="modal-title text-info">{{'admin.edit-user-agreement.confirm.title' | translate}}</h4>
+  </div>
+  <div class="modal-body">
+    <p>{{'admin.edit-user-agreement.confirm.info' | translate}}</p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="c('cancel')">{{'admin.edit-user-agreement.confirm.cancel' | translate}}</button>
+    <button type="button" class="btn btn-primary" (click)="c('edit-without-reset')">{{'admin.edit-user-agreement.confirm.no' | translate}}</button>
+    <button type="button" class="btn btn-danger" (click)="c('edit-with-reset')">{{'admin.edit-user-agreement.confirm.yes' | translate}}</button>
+  </div>
+</ng-template>

@@ -114,6 +114,7 @@ it appears, which languages are filled in, and a *View on site* link:
 | Home page header | home page, above the banner | `dspace.cms.home-header` | visual |
 | Home page text | home page, over the banner (replaces the DSpace description) | `dspace.cms.home-news` | visual |
 | Footer | every page, above the bottom footer bar (nothing when empty) | `dspace.cms.footer` | visual |
+| Bottom footer bar (copyright and links) | every page, the dark bar at the bottom (the standard bar when empty) | `dspace.cms.footer-bottom` | visual |
 | Privacy statement | `/info/privacy` | `dspace.cms.privacy-statement` | visual |
 | End user agreement | `/info/end-user-agreement` (accepted when creating an account) | `dc.rights` | visual |
 | Deposit licence | licence step of a new submission (collections without their own licence) | `dspace.cms.deposit-license` | plain text |
@@ -124,6 +125,29 @@ one without a language, else the one in the default UI language
 (`UI_DEFAULT_LANGUAGE`, else the first of `UI_LANGUAGES`), else the English one
 (for the licence: else any). (Home page texts and the footer follow the
 upstream rule: the reader's language only.)
+
+### Bottom footer bar
+
+The dark bar at the bottom of every page shows, upstream, "DSpace software
+copyright © 2002-… LYRASIS" and the links *Cookie settings*, *Accessibility
+settings*, *Privacy policy*, *End User Agreement* and *Send Feedback*. When
+*Bottom footer bar* has text, it replaces all of that (the COAR Notify badge,
+if enabled, stays); empty (the default, nothing is copied from `site/`) shows
+the standard bar. It is one HTML text rather than a copyright line plus
+switches for each link, so the links can be renamed, reordered, removed or
+added in the same editor:
+
+- *Insert the standard bar* (above the editor) puts the current bar, in the
+  language of the tab, into the editor as a starting point: a paragraph with
+  the copyright line and a bulleted list of the links enabled now.
+- A list is shown as one line of links separated by thin rules, as upstream.
+- A link to `#cookie-settings` opens the cookie settings (upstream this is a
+  button, not a page); `{year}` in the text becomes the current year.
+- Links to pages of the repository start with `/` (`/info/privacy`,
+  `/info/end-user-agreement`, `/info/accessibility`, `/info/feedback`) and open
+  without reloading the UI. Unlike the standard bar, the text does not hide
+  links whose feature is switched off later (e.g. feedback without
+  `feedback.recipient`): remove such a link from the text.
 
 ### Initial texts: copied from `site/` once
 
@@ -175,8 +199,9 @@ Home page texts and the footer have no files and are not touched.
   `license.txt`, so avoid HTML. Per-collection licences (*Edit collection* →
   *Licence*) still take precedence over it.
 - *End user agreement* in the administrator menu (upstream page) edits the
-  same `dc.rights` values as a plain text box per language; use it when all
-  users must accept a changed agreement again (it offers that when saving).
+  same `dc.rights` values, with the same visual editor and one tab per
+  language; use it when all users must accept a changed agreement again (it
+  offers that when saving).
 
 When does a change show up:
 
@@ -189,16 +214,19 @@ When does a change show up:
 
 The values are stored on the DSpace *Site* object (`/server/api/core/sites`), so
 they are kept in database backups and are public, like the pages they feed.
-The stack defines the `dspace.cms.privacy-statement`, `dspace.cms.deposit-license`
-and `dspace.cms.seeded` fields (backend image, registry file
+The stack defines the `dspace.cms.privacy-statement`, `dspace.cms.deposit-license`,
+`dspace.cms.footer-bottom` and `dspace.cms.seeded` fields (backend image, registry file
 `iplweb-cms-types.xml`, loaded at every start).
 
 How it works: the *Site texts* page and its editor are a frontend overlay
-(`images/frontend/overlay/src/app/admin/admin-edit-cms-metadata/`; the editor is
-[TipTap](https://tiptap.dev), loaded only in the browser, so server-side
-rendering is unaffected); the footer template is patched to show its text
+(`images/frontend/overlay/src/app/admin/admin-edit-cms-metadata/`; the editor,
+`src/app/shared/iplweb-html-editor/`, is [TipTap](https://tiptap.dev), loaded
+only in the browser, so server-side rendering is unaffected; the upstream
+*End user agreement* page is overlaid in `admin/admin-edit-user-agreement/` to
+use it, its saving and re-acceptance unchanged); the footer template is patched to show its text
 without `homePage.showTopFooter` (which would also show placeholder text when
-empty). The copying is `SeedSiteTexts` in the backend overlay, run by
+empty), and the bottom bar is the footer component in the overlay
+(`src/app/footer/`) with its template patched there too. The copying is `SeedSiteTexts` in the backend overlay, run by
 `dspace-seed-site-texts` from the entrypoint.
 
 ## Privacy statement and end user agreement files

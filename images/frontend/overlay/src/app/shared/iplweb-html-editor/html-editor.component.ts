@@ -1,5 +1,6 @@
-// dspace-iplweb: a small WYSIWYG editor for the HTML texts of "Site texts"
-// (Edit CMS metadata), built on TipTap (ProseMirror). It has no Angular peer
+// dspace-iplweb: a small WYSIWYG editor for HTML texts, used by "Site texts"
+// (Edit CMS metadata) and "End user agreement" (Edit User Agreement), built
+// on TipTap (ProseMirror). It has no Angular peer
 // dependency, so it does not tie the UI to an Angular version.
 //
 // TipTap needs the DOM: it is imported dynamically in the browser only, so
@@ -18,9 +19,11 @@ import {
   EventEmitter,
   Inject,
   Input,
+  OnChanges,
   OnDestroy,
   Output,
   PLATFORM_ID,
+  SimpleChanges,
   ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -93,7 +96,7 @@ interface ToolbarButton {
     TranslateModule,
   ],
 })
-export class HtmlEditorComponent implements AfterViewInit, OnDestroy {
+export class HtmlEditorComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   @Input() value = '';
   @Output() valueChange = new EventEmitter<string>();
@@ -107,6 +110,8 @@ export class HtmlEditorComponent implements AfterViewInit, OnDestroy {
   /** the visual editor could not be loaded or the text does not fit it */
   notice: string | null = null;
   editor: Editor | null = null;
+  /** the HTML last emitted, to tell our own changes coming back from the parent from new ones */
+  private emitted: string | null = null;
 
   readonly buttons: ToolbarButton[][] = [
     [
@@ -189,12 +194,32 @@ export class HtmlEditorComponent implements AfterViewInit, OnDestroy {
       this.cdr.detectChanges();
       return;
     }
+    this.chooseMode();
+    this.cdr.detectChanges();
+  }
+
+  /**
+   * A value set by the parent after the editor was created (e.g. loaded after
+   * the page was shown) replaces the content; the mode is chosen again.
+   */
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes.value;
+    if (!this.editor || !change || (change.currentValue ?? '') === (this.emitted ?? '')) {
+      return;
+    }
+    this.editor.commands.setContent(this.value || '', { emitUpdate: false });
+    this.chooseMode();
+  }
+
+  /** Visual mode if the editor keeps the text as it is, else the HTML source with a notice. */
+  private chooseMode() {
     if (this.fitsEditor(this.value)) {
       this.source = false;
+      this.notice = null;
     } else {
+      this.source = true;
       this.notice = 'iplweb.editor.source-only';
     }
-    this.cdr.detectChanges();
   }
 
   ngOnDestroy(): void {
@@ -211,6 +236,7 @@ export class HtmlEditorComponent implements AfterViewInit, OnDestroy {
 
   private emit(html: string) {
     this.value = html;
+    this.emitted = html;
     this.valueChange.emit(html);
   }
 

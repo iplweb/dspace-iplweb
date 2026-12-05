@@ -12,7 +12,8 @@ ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
 COPY overlay/ /app/
 RUN --mount=type=cache,target=/root/.npm npm ci
-# Visual editor of "Site texts" (overlay src/app/admin/admin-edit-cms-metadata):
+# Visual HTML editor of "Site texts" and "End user agreement" (overlay
+# src/app/shared/iplweb-html-editor):
 # TipTap, framework-independent (no Angular peer dependency), pinned.
 RUN --mount=type=cache,target=/root/.npm \
     npm install --no-save --no-audit --no-fund \
