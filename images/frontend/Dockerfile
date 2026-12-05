@@ -12,12 +12,18 @@ ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
 COPY overlay/ /app/
 RUN --mount=type=cache,target=/root/.npm npm ci
-# Visual HTML editor of "Site texts" and "End user agreement" (overlay
-# src/app/shared/iplweb-html-editor):
-# TipTap, framework-independent (no Angular peer dependency), pinned.
+# Packages the overlay adds, in ONE install (a later "npm install --no-save"
+# would prune the packages an earlier one added):
+# - visual HTML editor of "Site texts" and "End user agreement" (overlay
+#   src/app/shared/iplweb-html-editor): TipTap, framework-independent (no
+#   Angular peer dependency), pinned;
+# - optional error reporting (docs/error-reporting.md): @sentry/angular, loaded
+#   in its own chunk only when a DSN is set.
+ARG SENTRY_JS_VERSION=10.78.0
 RUN --mount=type=cache,target=/root/.npm \
     npm install --no-save --no-audit --no-fund \
-        @tiptap/core@3.35.1 @tiptap/pm@3.35.1 @tiptap/starter-kit@3.35.1 @tiptap/extension-image@3.35.1
+        @tiptap/core@3.35.1 @tiptap/pm@3.35.1 @tiptap/starter-kit@3.35.1 @tiptap/extension-image@3.35.1 \
+        @sentry/angular@${SENTRY_JS_VERSION}
 # Translation fixes (i18n/<lang>.overrides.json5) on top of upstream files.
 COPY i18n/ /tmp/i18n/
 RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
@@ -52,6 +58,15 @@ RUN node /tmp/news/build.js /app
 COPY quick-search/build.js /tmp/quick-search/build.js
 COPY quick-search/i18n/ /tmp/quick-search/i18n/
 RUN node /tmp/quick-search/build.js /app
+# Optional error reporting to Sentry/GlitchTip (docs/error-reporting.md; code in
+# overlay src/app/iplweb-error-reporting; @sentry/angular is installed above):
+# the error handler and SSR hooks in upstream files, and the SSR instrumentation
+# bundle (error-reporting/build.js, @sentry/node-core light mode, preloaded by PM2).
+COPY error-reporting/package.json error-reporting/package-lock.json /tmp/error-reporting/
+RUN --mount=type=cache,target=/root/.npm \
+    cd /tmp/error-reporting && npm ci --omit=dev --no-audit --no-fund
+COPY error-reporting/ /tmp/error-reporting/
+RUN node /tmp/error-reporting/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \
@@ -68,9 +83,13 @@ RUN npm install --global pm2@${PM2_VERSION}
 COPY --chown=node:node --from=build /app/dist /app/dist
 COPY --chown=node:node --from=build /app/config /app/config
 COPY --from=build /tmp/site/apply-site.js /tmp/site/defaults.json /app/site-tools/
+COPY --from=build /tmp/error-reporting/settings.js /app/site-tools/error-reporting-settings.js
+COPY --from=build /tmp/error-reporting/dist/instrument.cjs /tmp/error-reporting/dist/send-test.cjs /app/error-reporting/
 COPY entrypoint.sh /usr/local/bin/dspace-ui-entrypoint
 WORKDIR /app
 USER node
-ENV NODE_ENV=production
+# DSPACE_IPLWEB_VERSION: the release of error reports (dspace-iplweb@<version>).
+ENV NODE_ENV=production \
+    DSPACE_IPLWEB_VERSION=${STACK_VERSION}-dspace${DSPACE_VERSION}
 EXPOSE 4000
 ENTRYPOINT ["/usr/local/bin/dspace-ui-entrypoint"]

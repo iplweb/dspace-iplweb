@@ -2,3 +2,5 @@
 appearance/node_modules
 news/node_modules
 quick-search/node_modules
+error-reporting/node_modules
+error-reporting/dist
