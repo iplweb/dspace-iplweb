@@ -52,6 +52,13 @@ RUN node /tmp/news/build.js /app
 COPY share/build.js /tmp/share/build.js
 COPY share/i18n/ /tmp/share/i18n/
 RUN node /tmp/share/build.js /app
+# Quick search (docs/quick-search.md; code in overlay src/app/iplweb-quick-search):
+# the header magnifier and "/" open a search dialog with grouped results
+# instead of upstream's sliding input; search.quickSearch settings and
+# translations (quick-search/build.js).
+COPY quick-search/build.js /tmp/quick-search/build.js
+COPY quick-search/i18n/ /tmp/quick-search/i18n/
+RUN node /tmp/quick-search/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \

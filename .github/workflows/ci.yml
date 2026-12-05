@@ -55,6 +55,9 @@ jobs:
       - name: share button (unit tests of share sheet vs copy fallback, address choice)
         working-directory: images/frontend/share
         run: npm ci --no-audit --no-fund && npm test
+      - name: quick search (unit tests of the query, grouping and keyboard logic)
+        working-directory: images/frontend/quick-search
+        run: npm ci --no-audit --no-fund && npm test
 
   compose:
     runs-on: ubuntu-24.04

@@ -1,0 +1,99 @@
+<div class="iplweb-qs" data-test="quick-search">
+  <h2 id="iplweb-qs-title" class="visually-hidden">{{ 'iplweb.quick-search.title' | translate }}</h2>
+  <div class="iplweb-qs-head">
+    <i class="fas fa-search iplweb-qs-icon" aria-hidden="true"></i>
+    <input #input ngbAutofocus type="text" class="iplweb-qs-input" data-test="quick-search-input"
+      role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+      aria-controls="iplweb-qs-list" [attr.aria-expanded]="choices().list.length > 0"
+      [attr.aria-activedescendant]="activeId()"
+      [attr.aria-label]="'iplweb.quick-search.input.label' | translate"
+      [placeholder]="'iplweb.quick-search.input.placeholder' | translate"
+      autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+      (input)="onInput(input.value)" (keydown)="onKeydown($event)">
+    @if (state() === 'loading') {
+      <span class="spinner-border spinner-border-sm iplweb-qs-spinner" aria-hidden="true"></span>
+    }
+    <button type="button" class="btn-close iplweb-qs-close" (click)="close()"
+      [attr.aria-label]="'iplweb.quick-search.close' | translate"></button>
+  </div>
+
+  <div class="iplweb-qs-body" [attr.aria-busy]="state() === 'loading'">
+    <div id="iplweb-qs-list" role="listbox" [attr.aria-label]="'iplweb.quick-search.results' | translate">
+      @if (showRecent()) {
+        <div role="group" aria-labelledby="qs-group-recent" class="iplweb-qs-group">
+          <div class="iplweb-qs-group-head">
+            <span id="qs-group-recent" class="iplweb-qs-group-title">{{ 'iplweb.quick-search.recent' | translate }}</span>
+            <button type="button" class="btn btn-link btn-sm iplweb-qs-clear" tabindex="-1" (click)="clearRecent()">
+              {{ 'iplweb.quick-search.recent.clear' | translate }}
+            </button>
+          </div>
+          @for (r of recent(); track r; let i = $index) {
+            <div class="iplweb-qs-option" role="option" [id]="'qs-recent-' + i"
+              [class.active]="activeId() === 'qs-recent-' + i" [attr.aria-selected]="activeId() === 'qs-recent-' + i"
+              (mousemove)="hover('qs-recent-' + i)" (click)="choose({ kind: 'recent', query: r })">
+              <i class="fas fa-history iplweb-qs-option-icon" aria-hidden="true"></i>
+              <span class="iplweb-qs-title-text">{{ r }}</span>
+            </div>
+          }
+        </div>
+      }
+
+      @if (searchable()) {
+        @for (g of groups(); track g.id) {
+          <div role="group" class="iplweb-qs-group" [attr.aria-labelledby]="'qs-group-' + g.id" [attr.data-test]="'quick-search-group-' + g.id">
+            <div class="iplweb-qs-group-head">
+              <span class="iplweb-qs-group-title" [id]="'qs-group-' + g.id">{{ ('iplweb.quick-search.group.' + g.id) | translate }}</span>
+            </div>
+            @for (r of g.results; track r.id) {
+              <a class="iplweb-qs-option" role="option" tabindex="-1" [id]="r.id"
+                [routerLink]="r.path" [queryParams]="r.queryParams"
+                [class.active]="activeId() === r.id" [attr.aria-selected]="activeId() === r.id"
+                (mousemove)="hover(r.id)" (click)="followed()">
+                <span class="iplweb-qs-main">
+                  <span class="iplweb-qs-title-text">@for (s of r.title; track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</span>
+                  @if (r.detail.length) {
+                    <span class="iplweb-qs-detail">@for (s of r.detail; track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</span>
+                  }
+                </span>
+                @if (r.badge) {
+                  <span class="iplweb-qs-badge">{{ badgeIsKey(r.badge) ? (r.badge | translate) : r.badge }}</span>
+                }
+                @if (r.count) {
+                  <span class="iplweb-qs-count" [attr.aria-label]="'iplweb.quick-search.count' | translate: { count: r.count }">{{ r.count }}</span>
+                }
+              </a>
+            }
+          </div>
+        }
+        <a class="iplweb-qs-option iplweb-qs-all" role="option" tabindex="-1" id="qs-all" data-test="quick-search-all"
+          routerLink="/search" [queryParams]="{ query: query().trim() }"
+          [class.active]="activeId() === 'qs-all'" [attr.aria-selected]="activeId() === 'qs-all'"
+          (mousemove)="hover('qs-all')" (click)="followed()">
+          <i class="fas fa-arrow-right iplweb-qs-option-icon" aria-hidden="true"></i>
+          <span>{{ 'iplweb.quick-search.all' | translate: { query: query().trim() } }}</span>
+        </a>
+      }
+    </div>
+
+    @if (searchable() && state() === 'done' && groups().length === 0) {
+      <p class="iplweb-qs-message" data-test="quick-search-empty">{{ 'iplweb.quick-search.empty' | translate: { query: shownQuery() } }}</p>
+    }
+    @if (!searchable() && !showRecent()) {
+      <p class="iplweb-qs-message">{{ 'iplweb.quick-search.hint' | translate }}</p>
+    }
+    <div class="visually-hidden" role="status" aria-live="polite">
+      @if (state() === 'loading') {
+        {{ 'iplweb.quick-search.loading' | translate }}
+      } @else if (state() === 'done') {
+        {{ 'iplweb.quick-search.status' | translate: { count: resultCount() } }}
+      }
+    </div>
+  </div>
+
+  <div class="iplweb-qs-foot" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> {{ 'iplweb.quick-search.keys.move' | translate }}</span>
+    <span><kbd>Tab</kbd> {{ 'iplweb.quick-search.keys.group' | translate }}</span>
+    <span><kbd>Enter</kbd> {{ 'iplweb.quick-search.keys.open' | translate }}</span>
+    <span><kbd>Esc</kbd> {{ 'iplweb.quick-search.keys.close' | translate }}</span>
+  </div>
+</div>

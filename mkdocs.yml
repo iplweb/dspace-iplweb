@@ -19,6 +19,7 @@ nav:
   - Site content: site.md
   - News: news.md
   - Share button: share.md
+  - Quick search: quick-search.md
   - Configurator: configurator.md
   - Database: database.md
   - Scheduled tasks: cronicle.md
