@@ -24,6 +24,7 @@ nav:
   - Scheduled tasks: cronicle.md
   - MCP server: mcp.md
   - Handle server: handle-server.md
+  - Error reporting: error-reporting.md
   - Operations: operations.md
   - Taking over an existing DSpace: adopt.md
   - Releasing: releasing.md

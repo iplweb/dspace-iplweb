@@ -8,6 +8,21 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Optional error reporting to GlitchTip or Sentry
+  ([docs/error-reporting.md](docs/error-reporting.md)), off until a DSN is set:
+  `SENTRY_DSN` (or `SENTRY_DSN_BACKEND` / `SENTRY_DSN_FRONTEND`),
+  `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE`, in the
+  configurator's new *Error reporting* group (DSNs validated, all nine
+  languages). The REST API and the `dspace` command line / Cronicle jobs report
+  `ERROR` log lines and uncaught exceptions (Sentry Java SDK, log4j2 appender,
+  request URL attached); the UI reports browser errors (`@sentry/angular`, loaded
+  only with a DSN) and SSR errors (`@sentry/node-core`, light mode). Release
+  `dspace-iplweb@<version>`; e-mails, IP addresses, tokens, cookies, request
+  bodies and the user are removed before sending; client errors, 404s,
+  authorization failures, broken pipes, chunk load errors after a deploy and
+  browser extension errors are not reported. `make error-reporting-test` sends
+  a test error from both. The privacy statement template has a paragraph for it.
+
 - Quick search ([docs/quick-search.md](docs/quick-search.md)): the `/` key or
   the header magnifier opens a search window; while typing, results appear in
   groups (items, authors with Person entities, communities and collections,

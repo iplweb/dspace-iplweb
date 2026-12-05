@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify
+.PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
 
 help:
 	@echo "dspace-iplweb $(TAG)"
@@ -20,6 +20,7 @@ help:
 	@echo "  make dspace ARGS=…  run the DSpace CLI, e.g. ARGS='index-discovery -b'"
 	@echo "  make create-admin   create the first administrator from ADMIN_* in .env"
 	@echo "  make reseed-texts   overwrite the UI-edited privacy statement, user agreement and licence with site/ (asks first)"
+	@echo "  make error-reporting-test  send one test error from the backend and the frontend (SENTRY_DSN* in .env)"
 	@echo "  make backup         pg_dump (+ the handle server directory, if any) into backups/"
 	@echo "  make import DB=… ASSETSTORE=… [STATISTICS=dir]   import an existing DSpace (see scripts/import.sh)"
 	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
@@ -76,6 +77,12 @@ logs:
 
 dspace:
 	$(COMPOSE) exec backend /dspace/bin/dspace $(ARGS)
+
+# One test error report from the backend and one from the frontend, with the
+# settings in .env (docs/error-reporting.md); prints the event ids.
+error-reporting-test:
+	$(COMPOSE) exec backend java -cp '/dspace/lib/*' pl.iplweb.dspace.sentry.SendTestEvent
+	$(COMPOSE) exec frontend node /app/error-reporting/send-test.cjs
 
 # Value of a key in .env (not sourced: values may contain spaces).
 envval = $(shell sed -n 's/^$(1)=//p' .env | tail -1)

@@ -55,6 +55,9 @@ jobs:
       - name: quick search (unit tests of the query, grouping and keyboard logic)
         working-directory: images/frontend/quick-search
         run: npm ci --no-audit --no-fund && npm test
+      - name: error reporting (unit tests of the scrubbing, noise filters and settings)
+        working-directory: images/frontend/error-reporting
+        run: npm ci --no-audit --no-fund && npm test
 
   compose:
     runs-on: ubuntu-24.04

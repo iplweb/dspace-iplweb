@@ -67,7 +67,11 @@ In development (branches, not released yet):
 - admin sidebar colours matching the theme;
 - header menus that stay on screen in every layout;
 - cleaner browse lists;
-- reading PDFs aloud with highlighting (planned).
+- reading PDFs aloud with highlighting (planned);
+- optional error reporting to GlitchTip or Sentry for the REST API, scheduled
+  tasks, the browser and server-side rendering, off until a DSN is pasted in
+  the configurator, with personal data removed
+  ([docs/error-reporting.md](docs/error-reporting.md)).
 
 ### For administrators (installation and operations)
 
