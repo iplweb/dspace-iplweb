@@ -14,6 +14,14 @@ FROM docker.io/maven:3-eclipse-temurin-${JDK_VERSION} AS build
 ARG DSPACE_VERSION
 ADD https://github.com/DSpace/DSpace.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
+# dspace-iplweb: fixes sent upstream but not in this DSpace release yet
+# (patches/*.patch, see the header of each file). git apply refuses a patch
+# whose context does not match exactly, so the build fails instead of
+# drifting when upstream changes the patched code.
+COPY patches/ /tmp/patches/
+RUN for p in /tmp/patches/*.patch; do \
+        git apply --check "$p" && git apply --verbose "$p" || exit 1; \
+    done
 COPY overlay/ /app/
 # dspace-iplweb: default deposit licence editable in the UI (Site metadata
 # dspace.cms.deposit-license, see overlay/dspace/modules/additions) and the

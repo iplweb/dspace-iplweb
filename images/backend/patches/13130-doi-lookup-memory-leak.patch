@@ -1,0 +1,246 @@
+dspace-iplweb: DSpace/DSpace commit ff2714e847 (backport to dspace-10_x of
+upstream PR https://github.com/DSpace/DSpace/pull/13466, issue #13130),
+without its unit test. Applies unchanged to the dspace-10.1 tag.
+
+From ff2714e8474f11d9a6198dae57803e010fbe3466 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
+Date: Sat, 5 Dec 2026 17:57:53 +0100
+Subject: [PATCH] Do not keep DOI entities in the session on DOI lookup
+ (#13130)
+
+DOIIdentifierProvider#lookup() loaded the DOI entity only to read its
+doi string. The entity stayed in the Hibernate session and, through its
+eager dSpaceObject association, kept the looked up object referenced.
+Context#uncacheEntity() evicts the object itself (and its handles,
+bundles and bitstreams) but not the DOI pointing to it, so the object and
+everything reachable from it could not be garbage collected. Iterating
+over many items with IdentifierService#lookup() and uncaching them grew
+the heap without bound.
+
+lookup() now uses a new DOIService/DOIDAO method,
+findDOIStringByDSpaceObject(), that selects only the doi column, so no
+DOI entity is loaded. The DSpace Object is bound as a query parameter:
+passed as a value to the CriteriaBuilder it becomes part of the criteria
+tree, which Hibernate uses as the key of its query plan cache (bounded by
+hibernate.query.plan_cache_max_size, 2048 by default), and that kept up to
+2048 looked up objects reachable.
+
+The interface methods have default implementations based on
+findDOIByDSpaceObject(), so custom implementations keep compiling.
+mint(), delete() and getDOIByObject() are not changed.
+
+(cherry picked from commit c1be35b809e00de5ae3fbbd4aed6969f277dd0f6)
+---
+ .../identifier/DOIIdentifierProvider.java     |  6 ++-
+ .../org/dspace/identifier/DOIServiceImpl.java |  6 +++
+ .../org/dspace/identifier/dao/DOIDAO.java     | 32 ++++++++++++
+ .../identifier/dao/impl/DOIDAOImpl.java       | 52 ++++++++++++++++---
+ .../dspace/identifier/service/DOIService.java | 32 ++++++++++++
+ 5 files changed, 118 insertions(+), 10 deletions(-)
+
+diff --git a/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java b/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java
+index 5a0f61454d..8661e9693e 100644
+--- a/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java
++++ b/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java
+@@ -684,7 +684,9 @@ public class DOIIdentifierProvider extends FilteredIdentifierProvider {
+             throws IdentifierNotFoundException, IdentifierNotResolvableException {
+         String doi = null;
+         try {
+-            doi = getDOIByObject(context, dso);
++            // Only the DOI string is needed. A loaded DOI entity would stay in the Hibernate session with a
++            // reference to the dso, so Context#uncacheEntity could not release the dso any more (#13130).
++            doi = doiService.findDOIStringByDSpaceObject(context, dso, Arrays.asList(DELETED, TO_BE_DELETED));
+         } catch (SQLException e) {
+             throw new RuntimeException("Error retrieving DOI out of database.", e);
+         }
+@@ -695,7 +697,7 @@ public class DOIIdentifierProvider extends FilteredIdentifierProvider {
+                 " with ID " + dso.getID() + " found.");
+         }
+ 
+-        return doi;
++        return DOI.SCHEME + doi;
+     }
+ 
+     /**
+diff --git a/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java b/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java
+index a702494b74..1864dc4a60 100644
+--- a/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java
++++ b/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java
+@@ -83,6 +83,12 @@ public class DOIServiceImpl implements DOIService {
+         return doiDAO.findDOIByDSpaceObject(context, dso, statusToExclude);
+     }
+ 
++    @Override
++    public String findDOIStringByDSpaceObject(Context context, DSpaceObject dso, List<Integer> statusToExclude)
++        throws SQLException {
++        return doiDAO.findDOIStringByDSpaceObject(context, dso, statusToExclude);
++    }
++
+     @Override
+     public String DOIToExternalForm(String identifier) throws IdentifierException {
+         if (null == identifier) {
+diff --git a/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java b/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java
+index 52ef570d73..f6f8e5e57f 100644
+--- a/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java
++++ b/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java
+@@ -28,6 +28,38 @@ public interface DOIDAO extends GenericDAO<DOI> {
+     public DOI findDOIByDSpaceObject(Context context, DSpaceObject dso, List<Integer> statusToExclude)
+         throws SQLException;
+ 
++    /**
++     * Find the DOI string (without scheme) of the DOI assigned to a DSpace Object, using the same
++     * criteria as {@link #findDOIByDSpaceObject(Context, DSpaceObject, List)}.
++     * <P>
++     * Unlike {@link #findDOIByDSpaceObject(Context, DSpaceObject, List)}, this does not load a
++     * {@link DOI} entity into the Hibernate session. Such an entity keeps a reference to the DSpace
++     * Object, so the object could not be released by {@link Context#uncacheEntity} any more.
++     * It reads the database, so changes to DOIs which were not flushed yet are not seen (e.g. in a
++     * READ_ONLY context, whose session is not flushed automatically).
++     * <P>
++     * The default implementation loads the DOI entity; override it to avoid that.
++     *
++     * @param context         current DSpace context.
++     * @param dso             the DSpace Object.
++     * @param statusToExclude statuses passed to the status filter.
++     * @return the DOI string or null if no DOI was found.
++     * @throws SQLException          passed through.
++     * @throws IllegalStateException if the DOI found has no DOI string.
++     */
++    public default String findDOIStringByDSpaceObject(Context context, DSpaceObject dso,
++                                                      List<Integer> statusToExclude)
++        throws SQLException {
++        DOI doi = findDOIByDSpaceObject(context, dso, statusToExclude);
++        if (doi == null) {
++            return null;
++        }
++        if (doi.getDoi() == null) {
++            throw new IllegalStateException("DOI " + doi.getID() + " has an empty doi column.");
++        }
++        return doi.getDoi();
++    }
++
+     public List<DOI> findSimilarNotInState(Context context, String doi, List<Integer> statuses, boolean dsoNotNull)
+         throws SQLException;
+ 
+diff --git a/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java b/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java
+index 297086f16d..d8f3e78621 100644
+--- a/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java
++++ b/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java
+@@ -11,8 +11,10 @@ import java.sql.SQLException;
+ import java.util.ArrayList;
+ import java.util.List;
+ 
++import jakarta.persistence.TypedQuery;
+ import jakarta.persistence.criteria.CriteriaBuilder;
+ import jakarta.persistence.criteria.CriteriaQuery;
++import jakarta.persistence.criteria.ParameterExpression;
+ import jakarta.persistence.criteria.Predicate;
+ import jakarta.persistence.criteria.Root;
+ import org.dspace.content.DSpaceObject;
+@@ -52,6 +54,47 @@ public class DOIDAOImpl extends AbstractHibernateDAO<DOI> implements DOIDAO {
+         Root<DOI> doiRoot = criteriaQuery.from(DOI.class);
+         criteriaQuery.select(doiRoot);
+ 
++        criteriaQuery.where(criteriaBuilder.and(statusPredicate(criteriaBuilder, doiRoot, statusToExclude),
++                                                criteriaBuilder.equal(doiRoot.get(DOI_.dSpaceObject), dso)
++                            )
++        );
++
++        return singleResult(context, criteriaQuery);
++    }
++
++    @Override
++    public String findDOIStringByDSpaceObject(Context context, DSpaceObject dso, List<Integer> statusToExclude)
++        throws SQLException {
++        CriteriaBuilder criteriaBuilder = getCriteriaBuilder(context);
++        CriteriaQuery<String> criteriaQuery = criteriaBuilder.createQuery(String.class);
++        Root<DOI> doiRoot = criteriaQuery.from(DOI.class);
++        // Select the doi column only, so no DOI entity is loaded into the session.
++        criteriaQuery.select(doiRoot.get(DOI_.doi));
++        // Bind the DSpace Object as a parameter. A value given directly to the CriteriaBuilder becomes part
++        // of the criteria tree, and Hibernate uses that tree as key in its query plan cache (as long as
++        // hibernate.criteria.copy_tree is off), which would keep the DSpace Object referenced.
++        ParameterExpression<DSpaceObject> dsoParameter = criteriaBuilder.parameter(DSpaceObject.class);
++        criteriaQuery.where(criteriaBuilder.and(statusPredicate(criteriaBuilder, doiRoot, statusToExclude),
++                                                criteriaBuilder.equal(doiRoot.get(DOI_.dSpaceObject), dsoParameter)
++                            )
++        );
++
++        TypedQuery<String> query = getHibernateSession(context).createQuery(criteriaQuery);
++        query.setParameter(dsoParameter, dso);
++        query.setMaxResults(1);
++        List<String> result = query.getResultList();
++        if (result.isEmpty()) {
++            return null;
++        }
++        if (result.get(0) == null) {
++            throw new IllegalStateException("A DOI with an empty doi column was found for DSpace Object "
++                + dso.getID() + ".");
++        }
++        return result.get(0);
++    }
++
++    private Predicate statusPredicate(CriteriaBuilder criteriaBuilder, Root<DOI> doiRoot,
++                                      List<Integer> statusToExclude) {
+         List<Predicate> listToIncludeInOrPredicate = new ArrayList<>(statusToExclude.size() + 1);
+ 
+         for (Integer status : statusToExclude) {
+@@ -59,14 +102,7 @@ public class DOIDAOImpl extends AbstractHibernateDAO<DOI> implements DOIDAO {
+         }
+         listToIncludeInOrPredicate.add(criteriaBuilder.isNull(doiRoot.get(DOI_.status)));
+ 
+-        Predicate orPredicate = criteriaBuilder.or(listToIncludeInOrPredicate.toArray(new Predicate[] {}));
+-
+-        criteriaQuery.where(criteriaBuilder.and(orPredicate,
+-                                                criteriaBuilder.equal(doiRoot.get(DOI_.dSpaceObject), dso)
+-                            )
+-        );
+-
+-        return singleResult(context, criteriaQuery);
++        return criteriaBuilder.or(listToIncludeInOrPredicate.toArray(new Predicate[] {}));
+     }
+ 
+     @Override
+diff --git a/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java b/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java
+index 19b92e843c..82ab201506 100644
+--- a/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java
++++ b/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java
+@@ -93,6 +93,38 @@ public interface DOIService {
+     public DOI findDOIByDSpaceObject(Context context, DSpaceObject dso, List<Integer> statusToExclude)
+         throws SQLException;
+ 
++    /**
++     * Find the DOI string (without scheme) of the DOI assigned to a DSpace Object, using the same
++     * criteria as {@link #findDOIByDSpaceObject(Context, DSpaceObject, List)}.
++     * <P>
++     * Unlike {@link #findDOIByDSpaceObject(Context, DSpaceObject, List)}, this does not load a
++     * {@link DOI} entity into the Hibernate session. Such an entity keeps a reference to the DSpace
++     * Object, so the object could not be released by {@link Context#uncacheEntity} any more.
++     * It reads the database, so changes to DOIs which were not flushed yet are not seen (e.g. in a
++     * READ_ONLY context, whose session is not flushed automatically).
++     * <P>
++     * The default implementation loads the DOI entity; override it to avoid that.
++     *
++     * @param context current DSpace context.
++     * @param dso the DSpace Object.
++     * @param statusToExclude statuses passed to the status filter.
++     * @return the DOI string or null if no DOI was found.
++     * @throws SQLException passed through.
++     * @throws IllegalStateException if the DOI found has no DOI string.
++     */
++    public default String findDOIStringByDSpaceObject(Context context, DSpaceObject dso,
++                                                      List<Integer> statusToExclude)
++        throws SQLException {
++        DOI doi = findDOIByDSpaceObject(context, dso, statusToExclude);
++        if (doi == null) {
++            return null;
++        }
++        if (doi.getDoi() == null) {
++            throw new IllegalStateException("DOI " + doi.getID() + " has an empty doi column.");
++        }
++        return doi.getDoi();
++    }
++
+     /**
+      * This method helps to convert a DOI into a URL. It takes DOIs in one of
+      * the following formats  and returns it as URL (f.e.
