@@ -19,6 +19,9 @@ services:
     image: postgres:${POSTGRES_VERSION:-17}
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    env_file:
+      - path: postgres/postgresql.env
+        required: false
   backend:
     image: backend
     env_file: [.env]

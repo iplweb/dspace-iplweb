@@ -4,7 +4,7 @@
 # ============================================================================
 # Adapted from bpp-deploy (iplweb) scripts/db-autotune.sh.
 #
-#   make db-autotune                     # compute and write into .env
+#   make db-autotune                     # compute and write postgres/postgresql.env
 #   make db-autotune DRY_RUN=1           # only print what would change
 #   make db-autotune DIR=/path           # measure the disk in this directory
 #   make db-autotune FORCE=1             # even with the db container running
@@ -21,11 +21,13 @@
 #     8 kB reads (PostgreSQL page size), queue depth 1, O_DIRECT, ~5 s.
 #     Latency -> class -> settings: scripts/lib-db-tune.sh.
 #
-# Output: a block of POSTGRESQL_CONF_<parameter>=<value> lines in .env between
-# the markers "# >>> make db-autotune" / "# <<< make db-autotune". Running it
-# again replaces only that block. The container (postgres/entrypoint.sh) just
-# renders these variables into a config file; it computes nothing. Parameters
-# the operator set OUTSIDE the block are skipped (the operator wins).
+# Output: postgres/postgresql.env, POSTGRESQL_CONF_<parameter>=<value> lines,
+# rewritten WHOLE on every run (git-ignored; only the db service reads it,
+# docker-compose.yml env_file). The container (postgres/entrypoint.sh) just
+# renders these variables into a config file; it computes nothing.
+# The operator's own settings go in postgres/postgresql.local.env (never
+# touched here, read after postgresql.env so it wins); parameters set there
+# are left out of postgresql.env.
 #
 # Measure with the db container STOPPED: database traffic and containers
 # starting in parallel inflate the latency. With the db running the script
@@ -41,13 +43,13 @@ REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib-db-tune.sh
 . "$REPO_DIR/scripts/lib-db-tune.sh"
 
-MARK_START="# >>> make db-autotune"
-MARK_END="# <<< make db-autotune"
 RAM_PERCENT=0.95       # share of DB_MEM_LIMIT PostgreSQL plans for
 TEST_SIZE_MB=256       # fio test file
 TEST_TIME_S=5          # fio read time
 
 ENV_FILE="$REPO_DIR/.env"
+OUT_FILE="$REPO_DIR/postgres/postgresql.env"
+LOCAL_FILE="$REPO_DIR/postgres/postgresql.local.env"
 DRY_RUN=0
 FORCE_RUN=0
 NO_DISK=0
@@ -56,14 +58,16 @@ BENCH_DIR="${DIR:-}"
 
 usage() {
     cat <<EOF
-Usage: $0 [--dry-run] [--dir DIR] [--force] [--no-disk] [--env-file FILE]
+Usage: $0 [--dry-run] [--dir DIR] [--force] [--no-disk] [--env-file FILE] [--out FILE]
 
-  --dry-run        compute and print the block and the .env diff, write nothing
+  --dry-run        compute and print the settings and the diff, write nothing
                    (fio is used if present, but not installed)
   --dir DIR        measure the disk in DIR (default: the pgdata volume)
   --force          run even if the db container is running (noisy measurement)
   --no-disk        skip the disk measurement (disk settings stay PostgreSQL defaults)
-  --env-file FILE  .env to read and update (default: $REPO_DIR/.env)
+  --env-file FILE  .env to read DB_MEM_LIMIT / DB_CPU_LIMIT from (default: $REPO_DIR/.env)
+  --out FILE       file to write (default: $REPO_DIR/postgres/postgresql.env);
+                   settings in postgresql.local.env next to it are left out
 
 Environment: DIR, FORCE=1 (as from make), COMPOSE_PROJECT_NAME.
 EOF
@@ -78,6 +82,8 @@ while [ $# -gt 0 ]; do
         --dir=*) BENCH_DIR="${1#--dir=}" ;;
         --env-file) [ $# -ge 2 ] || { usage >&2; exit 2; }; ENV_FILE="$2"; shift ;;
         --env-file=*) ENV_FILE="${1#--env-file=}" ;;
+        --out) [ $# -ge 2 ] || { usage >&2; exit 2; }; OUT_FILE="$2"; shift ;;
+        --out=*) OUT_FILE="${1#--out=}" ;;
         -h|--help) usage; exit 0 ;;
         *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -89,6 +95,14 @@ warn() { echo "  WARNING: $*" >&2; }
 die()  { echo "ERROR: $*" >&2; exit 1; }
 
 [ -f "$ENV_FILE" ] || die "$ENV_FILE not found (make init creates it)"
+if grep -qE '^[[:space:]]*POSTGRESQL_CONF_' "$ENV_FILE"; then
+    warn "$ENV_FILE has POSTGRESQL_CONF_* lines: the db service no longer reads .env, so they"
+    warn "  have no effect. Move your own ones to postgres/postgresql.local.env and delete the"
+    warn "  old '# >>> make db-autotune' block."
+fi
+OUT_DIR="$(cd "$(dirname "$OUT_FILE")" && pwd)" || die "no directory for $OUT_FILE"
+OUT_FILE="$OUT_DIR/$(basename "$OUT_FILE")"
+LOCAL_FILE="$OUT_DIR/postgresql.local.env"
 
 # get VAR - last value of VAR in .env, without \r, surrounding blanks and quotes
 get() {
@@ -358,17 +372,17 @@ if [ -n "$CLASS" ]; then
     LINES="$(dbtune_merge_lines "$LINES" "$(dbtune_disk_settings "$CLASS")")"
 fi
 
-# Parameters the operator set OUTSIDE our block - not duplicated (a later line
-# in .env would win over theirs).
-OUTSIDE="$(awk -v s="$MARK_START" -v e="$MARK_END" '
-    index($0, s) == 1 { w = 1; next } $0 == e { w = 0; next }
-    !w && /^POSTGRESQL_CONF_[A-Za-z0-9_.]+=/ { sub(/=.*/, ""); sub(/^POSTGRESQL_CONF_/, ""); print }
-' "$ENV_FILE")"
+# Parameters the operator set in postgresql.local.env - not duplicated (that
+# file wins anyway; this keeps postgresql.env honest about what applies).
+OWN=""
+if [ -f "$LOCAL_FILE" ]; then
+    OWN="$(sed -n 's/^[[:space:]]*POSTGRESQL_CONF_\([A-Za-z0-9_.]*\)=.*/\1/p' "$LOCAL_FILE")"
+fi
 
-BLOCK="$MARK_START ($(date '+%Y-%m-%d %H:%M')) - make db-autotune replaces this WHOLE block
-# postgres/entrypoint.sh renders these 1:1 into the PostgreSQL config. Put your
-# own changes and other parameters OUTSIDE the block as
-# POSTGRESQL_CONF_<parameter>=<value> - they win over the block.
+CONTENT="# Written by make db-autotune ($(date '+%Y-%m-%d %H:%M')); the next run rewrites
+# this WHOLE file. Your own settings: postgres/postgresql.local.env (same
+# format, wins over this file). postgres/entrypoint.sh renders these 1:1 into
+# the PostgreSQL config; apply with: docker compose up -d db
 # Database RAM: $RAM_DESC; cores: $CPU_DESC
 # Disk: ${DISK_DESC:-not measured}
 # Result: $DISK_RESULT
@@ -377,45 +391,40 @@ SKIPPED=""
 while IFS= read -r l; do
     [ -n "$l" ] || continue
     k="${l%% = *}"; v="${l#* = }"
-    if grep -qxF "$k" <<<"$OUTSIDE"; then
+    if [ -n "$OWN" ] && grep -qxF "$k" <<<"$OWN"; then
         SKIPPED="$SKIPPED $k"
         continue
     fi
-    BLOCK="$BLOCK
+    CONTENT="$CONTENT
 POSTGRESQL_CONF_$k=$v"
 done <<<"$LINES"
-BLOCK="$BLOCK
-$MARK_END"
 
-# New .env: old block out, trailing blank lines trimmed, new block appended.
 # Temp file in the same directory, owner-only (umask 077 in the subshell).
-tmp="$(cd "$(dirname "$ENV_FILE")" && pwd)/.env.db-autotune.$$"
+tmp="$OUT_DIR/.postgresql.env.db-autotune.$$"
 trap 'cleanup; rm -f "$tmp"' EXIT
-( umask 077
-  body="$(awk -v s="$MARK_START" -v e="$MARK_END" '
-      index($0, s) == 1 { w = 1; next }
-      w && $0 == e { w = 0; next }
-      !w { print }' "$ENV_FILE")"
-  printf '%s\n\n%s\n' "$body" "$BLOCK" > "$tmp"
-) || die "cannot write $tmp"
+( umask 077; printf '%s\n' "$CONTENT" > "$tmp" ) || die "cannot write $tmp"
 
 echo
 info "Database RAM: $RAM_DESC; cores: $CPU_DESC"
 info "Disk: $DISK_RESULT"
-[ -n "$SKIPPED" ] && info "Skipped (set by you outside the block):$SKIPPED"
+[ -n "$SKIPPED" ] && info "Skipped (set by you in $LOCAL_FILE):$SKIPPED"
 echo
-info "Changes to $ENV_FILE:"
-# diff exits 1 when the files differ - that is the expected case here
-diff -u --label "$ENV_FILE" --label "$ENV_FILE (new)" "$ENV_FILE" "$tmp" | sed 's/^/    /'
-[ "${PIPESTATUS[0]}" -le 1 ] || die "diff failed"
+if [ -f "$OUT_FILE" ]; then
+    info "Changes to $OUT_FILE:"
+    # diff exits 1 when the files differ - that is the expected case here
+    diff -u --label "$OUT_FILE" --label "$OUT_FILE (new)" "$OUT_FILE" "$tmp" | sed 's/^/    /'
+    [ "${PIPESTATUS[0]}" -le 1 ] || die "diff failed"
+else
+    info "New $OUT_FILE:"
+    sed 's/^/    /' "$tmp"
+fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
     echo
-    info "--dry-run: $ENV_FILE not changed."
+    info "--dry-run: $OUT_FILE not changed."
     exit 0
 fi
-# `cat >` keeps the mode and owner of .env
-cat "$tmp" > "$ENV_FILE" || die "cannot write $ENV_FILE"
+mv -f "$tmp" "$OUT_FILE" || die "cannot write $OUT_FILE"
 echo
 info "Written. Apply with: docker compose up -d db   (recreates the db container - short database outage)"
 exit 0

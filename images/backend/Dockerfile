@@ -15,6 +15,17 @@ ARG DSPACE_VERSION
 ADD https://github.com/DSpace/DSpace.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
 COPY overlay/ /app/
+# dspace-iplweb: default deposit licence editable in the UI (Site metadata
+# dspace.cms.deposit-license, see overlay/dspace/modules/additions) and the
+# registry file defining that field and dspace.cms.privacy-statement (loaded
+# with the upstream registries after migrations, and by our entrypoint).
+RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' dspace/config/spring/api/core-services.xml \
+    && sed -i 's|<bean class="org.dspace.core.LicenseServiceImpl"/>|<bean class="pl.iplweb.dspace.license.SiteLicenseServiceImpl"/>|' \
+        dspace/config/spring/api/core-services.xml \
+    && grep -q '^registry.metadata.load = journal-types.xml$' dspace/config/dspace.cfg \
+    && sed -i 's|^registry.metadata.load = journal-types.xml$|&\nregistry.metadata.load = iplweb-cms-types.xml|' \
+        dspace/config/dspace.cfg \
+    && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace/config/dspace.cfg
 ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
 RUN --mount=type=cache,target=/root/.m2 \
     mvn --no-transfer-progress package ${MAVEN_FLAGS} \
@@ -49,6 +60,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends host curl \
     && rm -rf /var/lib/apt/lists/*
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
+COPY site-env.sh /usr/local/lib/dspace-site-env.sh
 COPY entrypoint.sh /usr/local/bin/dspace-entrypoint
 EXPOSE 8080 8000
 ENTRYPOINT ["/usr/local/bin/dspace-entrypoint"]

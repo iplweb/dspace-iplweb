@@ -32,11 +32,11 @@ Rules common to all files:
 | `branding/banner.{jpg,jpeg,webp}` | home page banner | frontend |
 | `css/*.css` | appended to the theme stylesheet, in name order | frontend |
 | `i18n/<lang>.json` | translation overrides | frontend |
-| `texts/privacy.<lang>.html` | privacy statement | frontend |
-| `texts/end-user-agreement.<lang>.html` | end user agreement | frontend |
+| `texts/privacy.<lang>.html` | privacy statement (initial text, see below) | frontend |
+| `texts/end-user-agreement.<lang>.html` | end user agreement (initial text) | frontend |
 | `ui/config.yml` | extra UI configuration | frontend |
-| `license/default.license` | deposit licence | backend, cron |
-| `license/default_<lang>.license` | deposit licence for one language | backend, cron |
+| `license/default.license` | deposit licence (initial text) | backend, cron |
+| `license/default_<lang>.license` | deposit licence for one language (initial text) | backend, cron |
 | `dspace-config/<path>` | replaces `/dspace/config/<path>` | backend, cron |
 
 ## Branding
@@ -99,26 +99,75 @@ Keys are those of `src/assets/i18n/en.json5` in dspace-angular. (Polish fixes th
 should go to every installation belong in `images/frontend/i18n/pl.overrides.json5`,
 applied at build time.)
 
-## Privacy statement and end user agreement
+## Texts administrators edit in the UI
+
+The privacy statement, the end user agreement and the default deposit licence
+can be changed by a DSpace administrator, without touching files or restarting
+anything: log in, open *Edit CMS metadata* (administrator menu, or the pencil on
+the home page) and pick the field:
+
+| Field | Shown in |
+|---|---|
+| `dspace.cms.privacy-statement` | `/info/privacy` |
+| `dc.rights` | `/info/end-user-agreement` |
+| `dspace.cms.deposit-license` | the licence step of a new submission (collections without their own licence) |
+
+Each field has one value per UI language (`UI_LANGUAGES`; the editor shows a
+text box per language). Which value is used: the one in the reader's UI
+language, else one without a language, else the one in the default UI language
+(`UI_DEFAULT_LANGUAGE`, else the first of `UI_LANGUAGES`), else the English one
+(for the licence: else any). So filling in only the default language is enough.
+With no value at all, the file in `site/` is used (sections
+below), and without the file the upstream DSpace text. So the files in `site/`
+are only the initial content: once an administrator saves a text in the UI, it
+wins; deleting it there brings the file back.
+
+The values are stored on the DSpace *Site* object (`/server/api/core/sites`), so
+they are kept in database backups and are public, like the pages they feed.
+The stack defines the two `dspace.cms.*` fields (backend image, registry file
+`iplweb-cms-types.xml`, loaded at every start) and adds all three to the UI's
+*Edit CMS metadata* list.
+
+Format and safety:
+
+- Privacy statement and end user agreement: HTML (paragraphs, `<h2>`, lists,
+  links), rendered like the upstream home page news: Angular's sanitizer removes
+  scripts, styles, event attributes and `javascript:` links. With
+  `DSPACE_MARKDOWN_ENABLED=true` Markdown works too.
+- Deposit licence: plain text. The submitter sees it as written (line breaks
+  kept); the accepted text is stored with the item as `license.txt`, so avoid
+  HTML. Per-collection licences (*Edit collection* → *Licence*) still take
+  precedence over it.
+
+When does a change show up:
+
+- `/info/privacy`, `/info/end-user-agreement`: at the next page load. Pages
+  rendered on the server for search engine bots are cached for up to a day (the
+  UI's `cache.serverSide.botCache`); people are not served from that cache.
+- Licence step: in a new submission; a browser tab that already showed it may
+  keep the old text until it is reloaded. Submissions already accepted keep the
+  licence they accepted.
+
+## Privacy statement and end user agreement files
 
 `texts/privacy.<lang>.html` and `texts/end-user-agreement.<lang>.html` are HTML
 fragments (paragraphs, headings `<h2>`, lists, links) shown on `/info/privacy`
-and `/info/end-user-agreement`. The page heading comes from the translations
-`info.privacy.head` / `info.end-user-agreement.head`. Angular removes scripts,
-styles and event attributes from them.
+and `/info/end-user-agreement` when no text was entered in the UI (above). The
+page heading comes from the translations `info.privacy.head` /
+`info.end-user-agreement.head`. Angular removes scripts, styles and event
+attributes from them.
 
 - A language without its own file falls back to the file of the default UI
   language (`UI_DEFAULT_LANGUAGE`, else the first of `UI_LANGUAGES`; `en` when
   `UI_LANGUAGES` is unset), if there is one, else to the upstream text.
-- End user agreement: text entered by an administrator in the UI (*Edit CMS
-  metadata* → `dc.rights`, per language; the stack adds `dc.rights` to that list)
-  takes precedence over the file. Without either, the upstream text is shown.
 - Templates with Polish and English examples are in `texts/*.example`; they
   contain placeholders in `[brackets]` that must be filled in.
 
 How it works: the image patches the two Angular templates at build time
-(`images/frontend/site/patch-templates.js`) to show a translation key if it is
-set; at start, `apply-site.js` puts the file contents into those keys.
+(`images/frontend/site/patch-templates.js`; the privacy page also gets a small
+component in `images/frontend/overlay/` that reads the Site field) to show the
+Site field, else a translation key if it is set; at start, `apply-site.js` puts
+the file contents into those keys.
 
 ## UI configuration
 
@@ -131,14 +180,24 @@ in `.env` still win over it. Use it for what `.env` cannot express: lists
 ## Deposit licence
 
 `license/default.license` is the licence the submitter accepts in the last step
-of a submission (DSpace `config/default.license`). DSpace looks for
+of a submission (DSpace `config/default.license`), unless an administrator set
+`dspace.cms.deposit-license` in the UI (above), which wins. DSpace looks for
 `default_<language>.license` for the submitter's UI language first, so
 `site.example/` ships a generic Polish licence as `default.license` and its
 English version as `default_en.license`. **Have the text reviewed by your
 institution** before going live.
 
+The backend learns the UI languages from `UI_LANGUAGES` / `UI_DEFAULT_LANGUAGE`
+(it sets DSpace's `webui.supported.locales` and `default.locale` from them, unless
+those are set in `.env`); without that, DSpace would answer every language with
+the English files.
+
 A collection can have its own licence: *Edit collection* → *Licence* in the UI
-(stored in the database, not in `site/`).
+(stored in the database, not in `site/`); it takes precedence over both.
+
+How it works: the backend image replaces DSpace's `LicenseServiceImpl` with a
+subclass (`images/backend/overlay/dspace/modules/additions/`) that reads the
+Site field on every call and falls back to the upstream file lookup.
 
 ## DSpace configuration files
 

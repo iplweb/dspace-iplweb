@@ -22,7 +22,7 @@ The first backend start creates the database schema; it takes a few minutes
 2. edit the home page text: *Edit CMS metadata* → `dspace.cms.home-news`;
 3. create the communities and collections;
 4. check the scheduled tasks at `DSPACE_PUBLIC_URL/cronicle/` ([Cronicle](cronicle.md));
-5. tune PostgreSQL: `docker compose stop db && make db-autotune && docker compose up -d`
+5. tune PostgreSQL: `docker compose stop db && make db-autotune && docker compose up -d db`
    ([Database](database.md)).
 
 ## Local test without a domain

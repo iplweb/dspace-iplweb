@@ -2,8 +2,9 @@
 # Entrypoint wrapper for the stock postgres image (bind-mounted, no custom image).
 # Adapted from bpp-deploy (iplweb) dbserver/conf-z-env.sh.
 #
-# Renders the container's POSTGRESQL_CONF_<name>=<value> variables (written
-# into .env by `make db-autotune`, or by hand) into /tmp/postgresql-env.conf:
+# Renders the container's POSTGRESQL_CONF_<name>=<value> variables (from
+# postgres/postgresql.env, written by `make db-autotune`, and
+# postgres/postgresql.local.env, by hand) into /tmp/postgresql-env.conf:
 #
 #     include '<PGDATA>/postgresql.conf'
 #     <name> = '<value>'
@@ -57,7 +58,7 @@ render() {
                 for (j = i - 1; j >= 1 && lines[j] > t; j--) lines[j + 1] = lines[j]
                 lines[j + 1] = t
             }
-            print "# Generated from POSTGRESQL_CONF_* (.env, make db-autotune) by postgres/entrypoint.sh."
+            print "# Generated from POSTGRESQL_CONF_* (postgres/postgresql*.env) by postgres/entrypoint.sh."
             print "include " q(pgdata "/postgresql.conf")
             for (i = 1; i <= n; i++) print lines[i]
         }

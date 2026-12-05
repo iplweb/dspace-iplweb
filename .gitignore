@@ -8,3 +8,5 @@ __pycache__/
 .ruff_cache/
 .configure-apply
 .env.bak
+postgres/postgresql.env
+postgres/postgresql.local.env

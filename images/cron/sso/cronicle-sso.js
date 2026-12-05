@@ -29,7 +29,7 @@ const PUBLIC_URL = (process.env.DSPACE_PUBLIC_URL || '').replace(/\/$/, '');
 const BASE = '/cronicle';
 const AUTH = `${BASE}/_auth`;
 const COOKIE = 'cronicle_sso';
-const SESSION_HOURS = Number(process.env.CRON_SSO_SESSION_HOURS || 8);
+const SESSION_HOURS = Number(process.env.CRON_SSO_SESSION_HOURS || 1);
 const SECURE = PUBLIC_URL.startsWith('https://');
 const SECRET = crypto.createHmac('sha256', process.env.CRON_SSO_SECRET || process.env.CRON_SECRET_KEY || '')
   .update('cronicle-sso').digest();

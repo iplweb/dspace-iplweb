@@ -105,7 +105,7 @@ config-reference: configurator-image
 	@$(CONFIGURATOR) $(CONFIGURATOR_IMAGE) reference --out /project/docs/reference
 
 # PostgreSQL tuning: DB_MEM_LIMIT / DB_CPU_LIMIT + fio disk measurement ->
-# POSTGRESQL_CONF_* block in .env. Run with the db container stopped.
+# postgres/postgresql.env (rewritten whole). Run with the db container stopped.
 #   make db-autotune [DRY_RUN=1] [DIR=/path] [FORCE=1]
 db-autotune:
 	@scripts/db-autotune.sh $(if $(DRY_RUN),--dry-run) $(if $(DIR),--dir "$(DIR)") $(if $(FORCE),--force)

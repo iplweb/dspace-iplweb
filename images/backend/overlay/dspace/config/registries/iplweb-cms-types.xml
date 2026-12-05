@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  dspace-iplweb: texts of the repository that administrators edit in the UI
+  ("Edit CMS metadata"), stored on the Site object, one value per language.
+  Loaded at every start (registry.metadata.load, added to dspace.cfg at
+  build time); next to the upstream dspace.cms.* fields.
+-->
+<dspace-dc-types>
+
+    <dspace-header>
+        <title>dspace-iplweb CMS Types Registry</title>
+    </dspace-header>
+
+    <dc-schema>
+        <name>dspace</name>
+        <namespace>http://dspace.org/dspace</namespace>
+    </dc-schema>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>privacy-statement</qualifier>
+        <scope_note>Privacy statement shown at /info/privacy (dspace-iplweb), per language</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>deposit-license</qualifier>
+        <scope_note>Default deposit licence granted at submission, replacing config/default.license (dspace-iplweb), per language</scope_note>
+    </dc-type>
+
+</dspace-dc-types>

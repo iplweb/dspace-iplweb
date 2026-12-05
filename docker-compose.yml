@@ -29,9 +29,15 @@ services:
   db:
     image: docker.io/postgres:${POSTGRES_VERSION:-17}
     restart: unless-stopped
-    # POSTGRESQL_CONF_* (make db-autotune) reach postgres/entrypoint.sh this way.
-    # `environment:` below wins over .env, so the POSTGRES_* wiring stays pinned.
-    env_file: [.env]
+    # PostgreSQL settings as POSTGRESQL_CONF_<parameter>=<value>, rendered by
+    # postgres/entrypoint.sh: postgresql.env is written whole by make db-autotune,
+    # postgresql.local.env is yours and wins. Both optional and git-ignored; the
+    # db service does not read .env (no secrets, no restart on unrelated edits).
+    env_file:
+      - path: postgres/postgresql.env
+        required: false
+      - path: postgres/postgresql.local.env
+        required: false
     environment:
       POSTGRES_DB: dspace
       POSTGRES_USER: dspace
@@ -170,7 +176,7 @@ services:
       DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL}
       DSPACE_REST_URL: http://backend:8080/server
       CRON_SECRET_KEY: ${CRON_SECRET_KEY}
-      CRON_SSO_SESSION_HOURS: ${CRON_SSO_SESSION_HOURS:-8}
+      CRON_SSO_SESSION_HOURS: ${CRON_SSO_SESSION_HOURS:-1}
       TZ: ${TZ:-Europe/Warsaw}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8090/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

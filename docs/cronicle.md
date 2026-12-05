@@ -26,7 +26,7 @@ you are logged in. Users who are logged in but are not administrators get a
 "forbidden" page. The panel user is created from the DSpace account (e-mail,
 name) with full Cronicle rights.
 
-A panel login lasts `CRON_SSO_SESSION_HOURS` (8 by default), independently of
+A panel login lasts `CRON_SSO_SESSION_HOURS` (1 hour by default), independently of
 the DSpace session (DSpace tokens last 30 minutes and are renewed only while the
 DSpace UI is open). Logging out of the panel ("Logout" in Cronicle) ends the panel
 login, not the DSpace one. Taking someone's administrator rights away in DSpace
