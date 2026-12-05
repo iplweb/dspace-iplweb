@@ -49,12 +49,6 @@ to be built:
     make up
     make create-admin    # asks for the password
 
-The configurator also runs straight from its image, e.g. the terminal version
-in an installation directory:
-
-    docker run --rm -it -e TERM --network none --user "$(id -u):$(id -g)" \
-        -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1 tui
-
 `make build` builds all images locally instead (for code changes in `images/`).
 Details: [Installation](docs/installation.md); how releases are made:
 [Releasing](docs/releasing.md), changes: [CHANGELOG.md](CHANGELOG.md).
