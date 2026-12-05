@@ -21,6 +21,15 @@
 
 .iplweb-share-menu {
   min-width: 14rem;
+  // themes round the menu corners: inset the items and round them too, so the
+  // hover highlight stays inside the menu outline
+  --bs-dropdown-padding-x: .35rem;
+  --bs-dropdown-item-border-radius: calc(var(--bs-dropdown-border-radius, var(--bs-border-radius)) * .6);
+  overflow: hidden;
+
+  .dropdown-item {
+    border-radius: var(--bs-dropdown-item-border-radius);
+  }
 }
 
 .iplweb-share-manual {
