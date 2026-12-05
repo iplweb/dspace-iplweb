@@ -1,0 +1,80 @@
+<div class="modal-header">
+  <h2 class="modal-title h5" id="iplweb-citation-title">
+    <i class="fas fa-quote-right me-2" aria-hidden="true"></i>{{ 'iplweb.citation.title' | translate }}
+  </h2>
+  <button type="button" class="btn-close" [attr.aria-label]="'iplweb.citation.close' | translate"
+          (click)="modal.dismiss()"></button>
+</div>
+
+<div class="modal-body iplweb-citation-body">
+  <label class="form-label" for="iplweb-citation-format">{{ 'iplweb.citation.format' | translate }}</label>
+  <select id="iplweb-citation-format" class="form-select" (change)="onSelect($event)" data-test="iplweb-citation-format">
+    @if (bibliographyStyles.length) {
+      <optgroup [label]="'iplweb.citation.group.styles' | translate">
+        @for (s of bibliographyStyles; track s.key) {
+          <option [value]="s.key" [selected]="s.key === style()?.key">{{ label(s) }}</option>
+        }
+      </optgroup>
+    }
+    @if (fileFormats.length) {
+      <optgroup [label]="'iplweb.citation.group.files' | translate">
+        @for (s of fileFormats; track s.key) {
+          <option [value]="s.key" [selected]="s.key === style()?.key">{{ label(s) }}</option>
+        }
+      </optgroup>
+    }
+  </select>
+
+  @if (missing().length) {
+    <div class="iplweb-citation-warning" role="note" data-test="iplweb-citation-missing">
+      <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>
+      <span>
+        {{ 'iplweb.citation.missing' | translate }}
+        @for (m of missing(); track m; let last = $last) {
+          <strong>{{ 'iplweb.citation.missing.' + m | translate }}</strong>@if (!last) {, }
+        }.
+        {{ 'iplweb.citation.missing.hint' | translate }}
+      </span>
+    </div>
+  }
+
+  <div class="form-label mt-3" id="iplweb-citation-preview-label">{{ 'iplweb.citation.preview' | translate }}</div>
+  <div class="iplweb-citation-preview" role="region" aria-labelledby="iplweb-citation-preview-label"
+       [attr.aria-busy]="loading() || null" data-test="iplweb-citation-preview">
+    @if (loading() && !result()) {
+      <div class="iplweb-citation-loading">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'iplweb.citation.loading' | translate }}
+      </div>
+    } @else if (error()) {
+      <p class="mb-0">{{ error() | translate }}</p>
+    } @else if (result(); as r) {
+      @if (r.html) {
+        <div class="iplweb-citation-formatted" [innerHTML]="r.html"></div>
+      } @else {
+        <div class="iplweb-citation-code">{{ r.text }}</div>
+      }
+    }
+  </div>
+
+  @if (manual()) {
+    <label class="form-label mt-3" for="iplweb-citation-manual">{{ 'iplweb.citation.copy-manually' | translate }}</label>
+    <textarea id="iplweb-citation-manual" class="form-control" rows="4" readonly
+              data-test="iplweb-citation-manual">{{ result()?.text }}</textarea>
+  }
+  <span class="visually-hidden" aria-live="polite">{{ status() }}</span>
+</div>
+
+<div class="modal-footer">
+  <button type="button" class="btn btn-primary" (click)="copy()" [disabled]="!result() || loading()"
+          data-test="iplweb-citation-copy">
+    <i class="fas fa-copy me-1" aria-hidden="true"></i>{{ 'iplweb.citation.copy' | translate }}
+  </button>
+  <button type="button" class="btn btn-outline-primary" (click)="download()" [disabled]="!result() || loading()"
+          data-test="iplweb-citation-download">
+    <i class="fas fa-download me-1" aria-hidden="true"></i>{{ 'iplweb.citation.download' | translate }}
+    @if (style(); as s) {<span class="iplweb-citation-ext">.{{ s.extension }}</span>}
+  </button>
+  <button type="button" class="btn btn-outline-secondary" (click)="modal.close()">
+    {{ 'iplweb.citation.close' | translate }}
+  </button>
+</div>

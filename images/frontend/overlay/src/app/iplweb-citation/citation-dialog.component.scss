@@ -1,0 +1,66 @@
+// dspace-iplweb citation export dialog. Colours from Bootstrap / appearance
+// variables only, so light and dark mode of every theme apply: the preview
+// and the warning are "text on surfaces" (--bs-body-color on
+// --bs-tertiary-bg), a pair the appearance contrast tests already check.
+.iplweb-citation-warning {
+  display: flex;
+  align-items: baseline;
+  margin-top: 1rem;
+  padding: .6rem .85rem;
+  color: var(--bs-body-color);
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-left-width: .25rem;
+  border-radius: var(--bs-border-radius);
+  font-size: .9rem;
+}
+
+.iplweb-citation-preview {
+  min-height: 6rem;
+  max-height: 22rem;
+  overflow: auto;
+  padding: .85rem 1rem;
+  color: var(--bs-body-color);
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+}
+
+.iplweb-citation-formatted {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  // citeproc's markup: one entry, hanging indent off, numbers inline
+  ::ng-deep .csl-entry {
+    margin: 0;
+  }
+
+  ::ng-deep .csl-left-margin {
+    display: inline;
+    margin-right: .4rem;
+  }
+
+  ::ng-deep .csl-right-inline {
+    display: inline;
+  }
+}
+
+// a div, not <pre>: the dark mode colour of code blocks does not apply here
+.iplweb-citation-code {
+  margin: 0;
+  font-family: var(--bs-font-monospace);
+  font-size: .85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.iplweb-citation-loading {
+  display: flex;
+  align-items: center;
+}
+
+.iplweb-citation-ext {
+  margin-left: .25rem;
+  font-family: var(--bs-font-monospace);
+  font-size: .85em;
+}

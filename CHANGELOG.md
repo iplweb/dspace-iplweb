@@ -8,6 +8,18 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Citation export ([docs/citation.md](docs/citation.md)): a *Cite* button
+  next to the title of item pages (publications, datasets, plain items; simple
+  and full page) opens a dialog with the reference in APA 7, MLA 9, Chicago
+  (author-date), Harvard, IEEE, Vancouver or ISO 690 (PN-ISO 690), with a live
+  preview, copy (formatted and plain text) and download, and BibTeX, RIS and
+  CSL-JSON files for reference managers. Edited volumes are cited under their
+  editors; missing title, authors or date are pointed out. Polish terms with
+  the Polish UI. citation-js and the CSL styles are bundled and loaded only
+  when the dialog opens, no requests to other sites. Settings
+  `citationExport.enabled`, `citationExport.defaultStyle` and
+  `citationExport.styles` (also in the configurator's *Appearance* group).
+
 - Quick search ([docs/quick-search.md](docs/quick-search.md)): the `/` key or
   the header magnifier opens a search window; while typing, results appear in
   groups (items, authors with Person entities, communities and collections,

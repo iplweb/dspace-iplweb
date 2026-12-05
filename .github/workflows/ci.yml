@@ -61,6 +61,9 @@ jobs:
       - name: follow button (unit tests of settings, feed address, head links, e-mail state, copying)
         working-directory: images/frontend/follow
         run: npm ci --no-audit --no-fund && npm test
+      - name: citation export (unit tests of the metadata mapping, settings and formatting with the bundled styles)
+        working-directory: images/frontend/citation
+        run: npm ci --no-audit --no-fund && npm test
 
   compose:
     runs-on: ubuntu-24.04

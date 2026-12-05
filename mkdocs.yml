@@ -21,6 +21,7 @@ nav:
   - Share button: share.md
   - Quick search: quick-search.md
   - Follow and RSS: follow.md
+  - Citation export: citation.md
   - Configurator: configurator.md
   - Database: database.md
   - Scheduled tasks: cronicle.md

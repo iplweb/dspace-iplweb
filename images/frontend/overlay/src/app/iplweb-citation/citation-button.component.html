@@ -1,0 +1,10 @@
+@if (visible) {
+  <button type="button" class="btn btn-sm btn-outline-secondary iplweb-citation-toggle"
+          aria-haspopup="dialog"
+          [title]="'iplweb.citation.button.title' | translate"
+          [attr.aria-busy]="loading() || null"
+          (click)="open()" data-test="iplweb-citation">
+    <i class="fas fa-quote-right" aria-hidden="true"></i>
+    <span class="iplweb-citation-text">{{ 'iplweb.citation.button' | translate }}</span>
+  </button>
+}
