@@ -27,9 +27,19 @@ RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
 COPY site/ /tmp/site/
 RUN node /tmp/site/patch-templates.js /app \
     && node /tmp/site/extract-defaults.js src/config/default-app-config.ts > /tmp/site/defaults.json
+# Appearance designer (docs/appearance.md; code in overlay src/app/appearance
+# and src/appearance-server): registers itself in upstream files, adds its
+# translations, the self-hosted fonts and the CSS editor bundle (own
+# package.json, separate from the app's node_modules).
+COPY appearance/package.json appearance/package-lock.json /tmp/appearance/
+RUN --mount=type=cache,target=/root/.npm \
+    cd /tmp/appearance && npm ci --omit=dev --no-audit --no-fund
+COPY appearance/ /tmp/appearance/
+RUN node /tmp/appearance/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
-RUN npm run build:prod
+RUN npm run build:prod \
+    && node /tmp/appearance/post-build.js /app
 
 FROM docker.io/node:${NODE_VERSION}-alpine
 ARG DSPACE_VERSION

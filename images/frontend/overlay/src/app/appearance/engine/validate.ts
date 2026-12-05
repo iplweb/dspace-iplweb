@@ -1,0 +1,234 @@
+// dspace-iplweb appearance: validation of theme documents.
+//
+// Input may come from the database, an imported file or the imitator, so it
+// is untrusted: every field is checked against its type (colours by strict
+// regex, enumerations, clamped numbers) and replaced by the default when
+// invalid. The result is always a complete, safe theme plus a list of what
+// was dropped, so a broken theme degrades to defaults instead of breaking CSS.
+
+import { isThemeColor } from './color';
+import { fontById } from './fonts';
+import { checkCustomCss } from './sanitize';
+import {
+  BANNER_STYLES,
+  BUTTON_STYLES,
+  cloneTheme,
+  COMMUNITY_STYLES,
+  DEFAULT_THEME,
+  DENSITIES,
+  FILTER_POSITIONS,
+  FOOTER_VARIANTS,
+  HEADER_VARIANTS,
+  HEADING_CASES,
+  HOME_SECTIONS,
+  HomeSection,
+  ITEM_LAYOUTS,
+  MODES,
+  RECENT_STYLES,
+  RESULT_LAYOUTS,
+  SEARCH_STYLES,
+  SHADOWS,
+  Theme,
+  THEME_VERSION,
+  WIDTHS,
+} from './theme.model';
+
+export interface ThemeParseResult {
+  theme: Theme;
+  /** human-readable problems, "path: message" */
+  errors: string[];
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Validate a theme. `base` supplies the values of missing fields (the
+ * defaults, or the current draft when merging a partial proposal).
+ */
+export function validateTheme(input: unknown, base: Theme = DEFAULT_THEME): ThemeParseResult {
+  const errors: string[] = [];
+  const out = cloneTheme(base);
+  if (!isObj(input)) {
+    return { theme: out, errors: ['theme: not a JSON object'] };
+  }
+
+  const group = (key: string): Obj => {
+    const v = input[key];
+    if (v === undefined) return {};
+    if (!isObj(v)) {
+      errors.push(`${key}: not an object`);
+      return {};
+    }
+    return v;
+  };
+  const str = (src: Obj, path: string, key: string, max: number, set: (v: string) => void) => {
+    const v = src[key];
+    if (v === undefined) return;
+    if (typeof v !== 'string' || v.length > max) {
+      errors.push(`${path}.${key}: expected text up to ${max} characters`);
+      return;
+    }
+    set(v);
+  };
+  const oneOf = <T extends string>(src: Obj, path: string, key: string, allowed: readonly T[], set: (v: T) => void) => {
+    const v = src[key];
+    if (v === undefined) return;
+    if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) {
+      errors.push(`${path}.${key}: "${String(v)}" is not one of ${allowed.join(', ')}`);
+      return;
+    }
+    set(v as T);
+  };
+  const num = (src: Obj, path: string, key: string, min: number, max: number, set: (v: number) => void, integer = false) => {
+    const v = src[key];
+    if (v === undefined) return;
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      errors.push(`${path}.${key}: expected a number`);
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, integer ? Math.round(v) : v));
+    if (clamped !== v) errors.push(`${path}.${key}: ${v} adjusted to ${clamped} (range ${min}–${max})`);
+    set(clamped);
+  };
+  const bool = (src: Obj, path: string, key: string, set: (v: boolean) => void) => {
+    const v = src[key];
+    if (v === undefined) return;
+    if (typeof v !== 'boolean') {
+      errors.push(`${path}.${key}: expected true or false`);
+      return;
+    }
+    set(v);
+  };
+  const font = (src: Obj, path: string, key: string, set: (v: string) => void) => {
+    const v = src[key];
+    if (v === undefined) return;
+    if (typeof v !== 'string' || !fontById(v)) {
+      errors.push(`${path}.${key}: unknown font "${String(v)}"`);
+      return;
+    }
+    set(v);
+  };
+
+  if (input.version !== undefined && input.version !== THEME_VERSION) {
+    errors.push(`version: ${String(input.version)} is not supported (expected ${THEME_VERSION}), read as ${THEME_VERSION}`);
+  }
+  str(input, 'theme', 'name', 120, (v) => out.name = v);
+  str(input, 'theme', 'preset', 40, (v) => out.preset = v);
+  oneOf(input, 'theme', 'mode', MODES, (v) => out.mode = v);
+
+  const colors = group('colors');
+  for (const key of Object.keys(colors)) {
+    if (!(key in out.colors)) {
+      errors.push(`colors.${key}: unknown colour`);
+      continue;
+    }
+    const v = colors[key];
+    if (!isThemeColor(v)) {
+      errors.push(`colors.${key}: "${String(v)}" is not a colour (#rrggbb, #rgb, rgb() or rgba())`);
+      continue;
+    }
+    (out.colors as unknown as Record<string, string>)[key] = v;
+  }
+
+  const t = group('typography');
+  font(t, 'typography', 'body', (v) => out.typography.body = v);
+  font(t, 'typography', 'headings', (v) => out.typography.headings = v);
+  num(t, 'typography', 'baseSize', 12, 22, (v) => out.typography.baseSize = v);
+  num(t, 'typography', 'headingWeight', 300, 900, (v) => out.typography.headingWeight = Math.round(v / 100) * 100, true);
+  oneOf(t, 'typography', 'headingCase', HEADING_CASES, (v) => out.typography.headingCase = v);
+  num(t, 'typography', 'headingSpacing', -0.05, 0.3, (v) => out.typography.headingSpacing = v);
+  num(t, 'typography', 'lineHeight', 1.2, 2, (v) => out.typography.lineHeight = v);
+
+  const s = group('shape');
+  num(s, 'shape', 'radius', 0, 32, (v) => out.shape.radius = v, true);
+  oneOf(s, 'shape', 'buttons', BUTTON_STYLES, (v) => out.shape.buttons = v);
+  oneOf(s, 'shape', 'shadow', SHADOWS, (v) => out.shape.shadow = v);
+  oneOf(s, 'shape', 'density', DENSITIES, (v) => out.shape.density = v);
+
+  oneOf(group('layout'), 'layout', 'width', WIDTHS, (v) => out.layout.width = v);
+
+  const h = group('header');
+  oneOf(h, 'header', 'variant', HEADER_VARIANTS, (v) => out.header.variant = v);
+  num(h, 'header', 'logoHeight', 20, 160, (v) => out.header.logoHeight = v, true);
+  bool(h, 'header', 'sticky', (v) => out.header.sticky = v);
+  bool(h, 'header', 'megaMenu', (v) => out.header.megaMenu = v);
+  bool(h, 'header', 'accentBar', (v) => out.header.accentBar = v);
+
+  const home = group('home');
+  oneOf(home, 'home', 'banner', BANNER_STYLES, (v) => out.home.banner = v);
+  if (home.order !== undefined) {
+    if (!Array.isArray(home.order)) {
+      errors.push('home.order: expected a list of sections');
+    } else {
+      const order: HomeSection[] = [];
+      for (const v of home.order) {
+        if (typeof v === 'string' && (HOME_SECTIONS as readonly string[]).includes(v) && !order.includes(v as HomeSection)) {
+          order.push(v as HomeSection);
+        } else {
+          errors.push(`home.order: "${String(v)}" ignored (known: ${HOME_SECTIONS.join(', ')}, each once)`);
+        }
+      }
+      out.home.order = order;
+    }
+  }
+  oneOf(home, 'home', 'recent', RECENT_STYLES, (v) => out.home.recent = v);
+  oneOf(home, 'home', 'communities', COMMUNITY_STYLES, (v) => out.home.communities = v);
+  oneOf(home, 'home', 'search', SEARCH_STYLES, (v) => out.home.search = v);
+
+  const r = group('results');
+  oneOf(r, 'results', 'layout', RESULT_LAYOUTS, (v) => out.results.layout = v);
+  num(r, 'results', 'columns', 2, 5, (v) => out.results.columns = v, true);
+  oneOf(r, 'results', 'filters', FILTER_POSITIONS, (v) => out.results.filters = v);
+  bool(r, 'results', 'thumbnails', (v) => out.results.thumbnails = v);
+
+  oneOf(group('item'), 'item', 'layout', ITEM_LAYOUTS, (v) => out.item.layout = v);
+  oneOf(group('footer'), 'footer', 'variant', FOOTER_VARIANTS, (v) => out.footer.variant = v);
+
+  bool(input, 'theme', 'customCssExternal', (v) => out.customCssExternal = v);
+  if (input.customCss !== undefined) {
+    if (typeof input.customCss !== 'string') {
+      errors.push('customCss: expected text');
+    } else {
+      const check = checkCustomCss(input.customCss, out.customCssExternal);
+      if (check.ok) {
+        out.customCss = input.customCss;
+      } else {
+        errors.push(...check.errors.map((e) => `customCss: ${e}`));
+      }
+    }
+  }
+
+  const meta = group('meta');
+  out.meta = {};
+  str(meta, 'meta', 'savedAt', 40, (v) => out.meta.savedAt = v);
+  str(meta, 'meta', 'savedBy', 200, (v) => out.meta.savedBy = v);
+  str(meta, 'meta', 'note', 500, (v) => out.meta.note = v);
+
+  const known = ['version', 'name', 'preset', 'mode', 'colors', 'typography', 'shape', 'layout', 'header', 'home',
+    'results', 'item', 'footer', 'customCss', 'customCssExternal', 'meta'];
+  for (const key of Object.keys(input)) {
+    if (!known.includes(key)) errors.push(`${key}: unknown field, ignored`);
+  }
+  out.version = THEME_VERSION;
+  return { theme: out, errors };
+}
+
+/**
+ * Parse stored JSON text. Empty text means "no theme" (theme null, no
+ * errors); text that is not JSON gives theme null and the error, so the site
+ * keeps its upstream look instead of a guessed theme.
+ */
+export function parseThemeJson(text: string | null | undefined): { theme: Theme | null, errors: string[] } {
+  if (!text || !text.trim()) return { theme: null, errors: [] };
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    if (e instanceof SyntaxError) {
+      return { theme: null, errors: [`not valid JSON: ${e.message}`] };
+    }
+    throw e;
+  }
+  return validateTheme(data);
+}

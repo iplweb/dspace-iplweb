@@ -1,0 +1,230 @@
+// Unit tests of the appearance engine (theme schema, colours, custom CSS
+// sanitiser, renderer, presets). Run: cd images/frontend/appearance && npm test
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+
+import {
+  contrast,
+  isThemeColor,
+  mix,
+  parseColor,
+  textOn,
+  toHex,
+} from '../../overlay/src/app/appearance/engine/color';
+import {
+  closestFont,
+  FONTS,
+  fontStack,
+} from '../../overlay/src/app/appearance/engine/fonts';
+import { PRESETS } from '../../overlay/src/app/appearance/engine/presets';
+import { renderTheme } from '../../overlay/src/app/appearance/engine/render';
+import {
+  checkCustomCss,
+  decodeCssEscapes,
+} from '../../overlay/src/app/appearance/engine/sanitize';
+import {
+  DEFAULT_THEME,
+  HEADER_VARIANTS,
+  ITEM_LAYOUTS,
+  RESULT_LAYOUTS,
+} from '../../overlay/src/app/appearance/engine/theme.model';
+import {
+  parseThemeJson,
+  validateTheme,
+} from '../../overlay/src/app/appearance/engine/validate';
+
+describe('colours', () => {
+  it('parses hex, rgb(a), hsl and names', () => {
+    assert.deepEqual(parseColor('#fff'), { r: 255, g: 255, b: 255, a: 1 });
+    assert.equal(toHex(parseColor('#336699')!), '#336699');
+    assert.equal(parseColor('rgba(0, 0, 0, 0.5)')!.a, 0.5);
+    assert.equal(parseColor('rgb(10 20 30 / 50%)')!.a, 0.5);
+    assert.equal(toHex(parseColor('hsl(0, 100%, 50%)')!), '#ff0000');
+    assert.equal(toHex(parseColor('navy')!), '#000080');
+    assert.equal(parseColor('url(x)'), null);
+  });
+  it('accepts only strict colour syntax in themes', () => {
+    for (const ok of ['#abc', '#aabbcc', '#aabbccdd', 'rgb(1, 2, 3)', 'rgba(1, 2, 3, .5)', 'transparent']) {
+      assert.ok(isThemeColor(ok), ok);
+    }
+    for (const bad of ['red', '#ggg', 'rgb(1,2,3);} body{x:y', 'url(javascript:alert(1))', 'expression(1)', '', 42]) {
+      assert.ok(!isThemeColor(bad), String(bad));
+    }
+  });
+  it('computes contrast and readable text', () => {
+    assert.ok(Math.abs(contrast('#000', '#fff') - 21) < 0.01);
+    assert.equal(textOn('#111111'), '#ffffff');
+    assert.equal(textOn('#f8f9fa'), '#212529');
+    assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
+  });
+});
+
+describe('theme validation', () => {
+  it('fills defaults for an empty object', () => {
+    const { theme, errors } = validateTheme({});
+    assert.deepEqual(errors, []);
+    assert.deepEqual(theme, DEFAULT_THEME);
+  });
+  it('rejects bad values but keeps good ones', () => {
+    const { theme, errors } = validateTheme({
+      colors: { primary: '#ff0000', link: 'red; } body { display:none', bogus: '#fff' },
+      header: { variant: 'side', logoHeight: 9999 },
+      results: { layout: 'carousel', columns: 3 },
+      typography: { body: 'comic-sans', headings: 'lora' },
+      home: { order: ['recent', 'banner', 'recent', 'evil'] },
+      extra: 1,
+    });
+    assert.equal(theme.colors.primary, '#ff0000');
+    assert.equal(theme.colors.link, DEFAULT_THEME.colors.link);
+    assert.equal(theme.header.variant, 'side');
+    assert.equal(theme.header.logoHeight, 160);
+    assert.equal(theme.results.layout, 'list');
+    assert.equal(theme.typography.body, DEFAULT_THEME.typography.body);
+    assert.equal(theme.typography.headings, 'lora');
+    assert.deepEqual(theme.home.order, ['recent', 'banner']);
+    for (const fragment of ['colors.link', 'colors.bogus', 'logoHeight', 'results.layout', 'typography.body', 'evil', 'extra']) {
+      assert.ok(errors.some((e) => e.includes(fragment)), `expected an error about ${fragment}: ${errors.join(' | ')}`);
+    }
+  });
+  it('treats non-objects and invalid JSON as no theme', () => {
+    assert.equal(parseThemeJson('').theme, null);
+    assert.equal(parseThemeJson('{oops').theme, null);
+    assert.match(parseThemeJson('{oops').errors[0], /not valid JSON/);
+    assert.ok(validateTheme([1, 2]).errors.length > 0);
+  });
+  it('drops custom CSS that fails the sanitiser', () => {
+    const { theme, errors } = validateTheme({ customCss: 'a { background: url(javascript:alert(1)) }' });
+    assert.equal(theme.customCss, '');
+    assert.ok(errors.some((e) => e.startsWith('customCss')));
+  });
+});
+
+describe('custom CSS sanitiser', () => {
+  const bad = [
+    'body { width: expression(alert(1)) }',
+    'a { background: url("javascript:alert(1)") }',
+    'a { background: url(\\6a avascript:alert(1)) }',
+    'a { background: url(java/**/script:alert(1)) }',
+    'a { -moz-binding: url(x.xml#xss) }',
+    'a { behavior: url(x.htc) }',
+    '</style><script>alert(1)</script>',
+    '@import url(https://evil.example/x.css);',
+    '@import "//evil.example/x.css";',
+    'a { background: url(https://evil.example/track.png) }',
+    'a { background: url(//evil.example/track.png) }',
+    'a { background: url(/\\\\evil.example/x.png) }',
+    'a { background: url(data:text/html,<script>) }',
+  ];
+  for (const css of bad) {
+    it(`rejects ${css}`, () => {
+      const r = checkCustomCss(css, false);
+      assert.equal(r.ok, false);
+      assert.equal(r.css, '');
+    });
+  }
+  it('allows external resources only when enabled', () => {
+    assert.equal(checkCustomCss('a { background: url(https://cdn.example/x.png) }', true).ok, true);
+    assert.equal(checkCustomCss('body { width: expression(1) }', true).ok, false);
+  });
+  it('keeps ordinary CSS and escapes "<"', () => {
+    const r = checkCustomCss('.x::before { content: "<b>"; } .y > .z { background: url(assets/a.png); color: #fff }', false);
+    assert.equal(r.ok, true);
+    assert.ok(!r.css.includes('<'));
+    assert.ok(r.css.includes('url(assets/a.png)'));
+    assert.equal(checkCustomCss('a { background: url(data:image/png;base64,AAAA) }', false).ok, true);
+  });
+  it('decodes CSS escapes', () => {
+    assert.equal(decodeCssEscapes('\\6a avascript'), 'javascript');
+    assert.equal(decodeCssEscapes('\\:x'), ':x');
+  });
+  it('limits the size', () => {
+    assert.equal(checkCustomCss('a{}'.repeat(40000), false).ok, false);
+  });
+});
+
+describe('renderer', () => {
+  it('renders the default theme with variables and attributes', () => {
+    const r = renderTheme(DEFAULT_THEME);
+    assert.match(r.css, /--bs-primary: #43515f;/);
+    assert.match(r.css, /--ds-header-bg: #ffffff;/);
+    assert.equal(r.attrs['data-ap-header'], 'classic');
+    assert.equal(r.attrs['data-bs-theme'], 'light');
+    assert.deepEqual(r.fontLinks, ['assets/appearance/fonts/nunito.css']);
+    assert.ok(!r.css.includes('undefined') && !r.css.includes('NaN'), 'no undefined/NaN in CSS');
+  });
+  it('emits only the selected variants', () => {
+    const side = renderTheme(validateTheme({ header: { variant: 'side' } }).theme).css;
+    assert.match(side, /data-ap-header="side"/);
+    assert.doesNotMatch(side, /data-ap-header="bottom"/);
+  });
+  it('never lets "</style" through custom CSS', () => {
+    const { theme } = validateTheme({ customCss: '.a::after { content: "</p>" }' });
+    const r = renderTheme(theme);
+    assert.ok(!/<\//.test(r.css));
+  });
+  it('renders every variant combination without undefined values', () => {
+    for (const variant of HEADER_VARIANTS) {
+      for (const layout of RESULT_LAYOUTS) {
+        for (const item of ITEM_LAYOUTS) {
+          const { theme } = validateTheme({ header: { variant, megaMenu: true, sticky: true }, results: { layout }, item: { layout: item } });
+          const css = renderTheme(theme).css;
+          assert.ok(!/undefined|NaN|\[object/.test(css), `${variant}/${layout}/${item}`);
+          // balanced braces = no fragment cut in half
+          assert.equal((css.match(/{/g) ?? []).length, (css.match(/}/g) ?? []).length, `${variant}/${layout}/${item}`);
+        }
+      }
+    }
+  });
+  it('warns about poor contrast', () => {
+    const { theme } = validateTheme({ colors: { text: '#eeeeee', background: '#ffffff' } });
+    assert.ok(renderTheme(theme).warnings.some((w) => w.includes('text on the page background')));
+  });
+});
+
+describe('presets', () => {
+  it('has at least six valid, distinct presets', () => {
+    assert.ok(PRESETS.length >= 6);
+    const looks = new Set(PRESETS.map((p) => JSON.stringify([p.theme.colors.primary, p.theme.header.variant, p.theme.results.layout])));
+    assert.equal(looks.size, PRESETS.length);
+    for (const p of PRESETS) {
+      assert.deepEqual(validateTheme(p.theme).errors, [], p.id);
+      const r = renderTheme(p.theme);
+      assert.ok(r.css.length > 1000, p.id);
+      assert.deepEqual(r.warnings, [], `${p.id}: ${r.warnings.join('; ')}`);
+    }
+  });
+});
+
+describe('fonts', () => {
+  it('maps font names to bundled fonts', () => {
+    assert.equal(closestFont('"Helvetica Neue", Arial, sans-serif'), 'inter');
+    assert.equal(closestFont("'Lora', serif"), 'lora');
+    assert.equal(closestFont('Georgia, serif'), 'source-serif-4');
+    assert.equal(closestFont('"Some Unknown Face", serif'), 'source-serif-4');
+    assert.equal(closestFont('"Some Unknown Face"'), null);
+    assert.match(fontStack('inter'), /^"Inter Variable", /);
+  });
+  it('lists every font package in package.json (installed at build time)', () => {
+    const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+    for (const f of FONTS.filter((x) => x.pkg)) {
+      const at = f.pkg.lastIndexOf('@');
+      assert.equal(pkg.dependencies[f.pkg.slice(0, at)], f.pkg.slice(at + 1), f.pkg);
+    }
+  });
+});
+
+describe('derived palettes', () => {
+  it('derives readable light and dark palettes from one colour', async () => {
+    const { derivePalette } = await import('../../overlay/src/app/appearance/engine/palette');
+    for (const primary of ['#1f3a5f', '#ffcc00', '#e91e63', '#00897b', '#777777']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const colors = derivePalette(primary, mode);
+        const { theme, errors } = validateTheme({ mode, colors });
+        assert.deepEqual(errors, [], `${primary} ${mode}`);
+        assert.deepEqual(renderTheme(theme).warnings, [], `${primary} ${mode}`);
+      }
+    }
+  });
+});
