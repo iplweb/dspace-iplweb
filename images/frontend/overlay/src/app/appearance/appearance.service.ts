@@ -79,6 +79,8 @@ export interface PreviewMessage {
   theme?: unknown;
   /** mode the designer previews (light or dark), whatever the visitor cookie says */
   mode?: Mode;
+  /** show the admin sidebar in the frame (the designer's admin sidebar step) */
+  admin?: boolean;
   url?: string;
 }
 
@@ -327,7 +329,9 @@ export class AppearanceService {
     const frameStyle = this.doc.createElement('style');
     frameStyle.id = FRAME_STYLE_ID;
     // The preview shows the site as visitors see it: no admin sidebar.
-    frameStyle.textContent = 'ds-admin-sidebar { display: none !important; } .outer-wrapper { padding-left: 0 !important; }';
+    // (except in the designer's admin sidebar step: html[data-ap-frame-admin])
+    frameStyle.textContent = 'html:not([data-ap-frame-admin]) ds-admin-sidebar { display: none !important; } ' +
+      'html:not([data-ap-frame-admin]) .outer-wrapper { padding-left: 0 !important; }';
     this.doc.head.appendChild(frameStyle);
     win.addEventListener('message', (event: MessageEvent<PreviewMessage>) => {
       if (event.origin !== origin || event.source !== win.parent || event.data?.type !== 'ap-preview') {
@@ -335,6 +339,7 @@ export class AppearanceService {
       }
       this.preview = event.data.theme ? validateTheme(event.data.theme).theme : null;
       this.previewMode = event.data.mode === 'light' || event.data.mode === 'dark' ? event.data.mode : null;
+      this.doc.documentElement.toggleAttribute('data-ap-frame-admin', event.data.admin === true);
       if (this.preview) {
         this.apply(this.preview);
       } else {

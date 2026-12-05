@@ -71,6 +71,17 @@ patch('src/app/app.menus.ts', [
   // before "Site texts"; the appearance step anchors on the lines after it
   ['    EditCMSMetadataMenuProvider,\n', '    NewsMenuProvider,\n    EditCMSMetadataMenuProvider,\n'],
 ]);
+// Each of our admin menu entries is listed exactly once (this step runs after
+// the appearance step, which patches the same list).
+{
+  const menus = fs.readFileSync(src('src/app/app.menus.ts'), 'utf8');
+  for (const provider of ['NewsMenuProvider', 'AppearanceMenuProvider']) {
+    const listed = menus.split(`    ${provider},\n`).length - 1;
+    if (listed > 1) {
+      throw new Error(`src/app/app.menus.ts: ${provider} listed ${listed} times`);
+    }
+  }
+}
 
 patch('src/app/admin/admin-routes.ts', [
   ["import { AdminEditCmsMetadataComponent } from './admin-edit-cms-metadata/admin-edit-cms-metadata.component';\n",

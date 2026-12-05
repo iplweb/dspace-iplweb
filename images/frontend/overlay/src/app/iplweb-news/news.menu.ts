@@ -26,6 +26,9 @@ export class NewsMenuProvider extends AbstractMenuProvider {
     return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
       map((isSiteAdmin) => [
         {
+          // a fixed id: the menu store keeps one section per id, so the entry
+          // cannot show twice even if the provider is registered twice
+          id: 'iplweb_news',
           visible: isSiteAdmin,
           model: {
             type: MenuItemType.LINK,

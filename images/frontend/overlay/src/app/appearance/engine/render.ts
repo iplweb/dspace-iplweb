@@ -21,6 +21,11 @@ import {
   fontStack,
   fontStylesheet,
 } from './fonts';
+import {
+  adminColors,
+  adminContrastPairs,
+  adminCss,
+} from './admin';
 import { layoutCss } from './layouts';
 import {
   defaultScheme,
@@ -230,7 +235,7 @@ export function contrastPairs(theme: Theme, mode: Mode): ContrastPair[] {
   add('header links (hover)', d.navHover, c.headerBg);
   add('menu text', c.navText, c.navBg);
   add('menu text (hover)', d.navTextHover, d.navHoverBg, 4.5, c.navBg);
-  add('menu headings', d.navHeading, c.navBg);
+  add('menu headings, e-mail in the user menu', d.navHeading, c.navBg);
   if (minimal) {
     add('footer text', c.muted, c.background);
     add('top footer text', c.text, c.background);
@@ -265,6 +270,7 @@ export function contrastPairs(theme: Theme, mode: Mode): ContrastPair[] {
   add('text-secondary on surfaces', d.secondary, c.surface);
   add('accordion (open)', c.text, c.surface);
   add('light/dark switch icon', c.headerText, c.headerBg, 3);
+  for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   if (d.dark) {
     add('light buttons', c.text, c.surface);
     add('light buttons (hover)', c.text, lighten(c.surface, 0.08));
@@ -364,6 +370,8 @@ function colorCss(theme: Theme, c: ThemeColors, mode: Mode, label: string, warni
     '--ds-user-menu-dropdown-link-color': c.navText,
     '--ds-user-menu-dropdown-link-color-hover': d.navTextHover,
     '--ds-user-menu-username-color': c.navText,
+    // upstream: --bs-secondary-color, unreadable on a dark menu
+    '--ds-user-menu-email-color': d.navHeading,
     '--ds-footer-bg': footerBg,
     '--ds-top-footer-bg': topFooterBg,
     '--ds-footer-border': `1px solid ${c.border}`,
@@ -446,6 +454,7 @@ function colorCss(theme: Theme, c: ThemeColors, mode: Mode, label: string, warni
   --bs-accordion-btn-color: ${c.text}; --bs-accordion-btn-bg: ${cardBg}; --bs-accordion-active-color: ${c.text};
   --bs-accordion-active-bg: ${c.surface}; }`,
   ];
+  css.push(adminCss(ap, adminColors(theme, c, mode)));
   if (dark) {
     // Upstream markup with fixed light utility classes, and components that
     // set their own light colours.
@@ -525,6 +534,22 @@ export function renderTheme(theme: Theme): RenderedTheme {
     'html[data-ap] #main-site-header { background-color: var(--ds-header-bg); }',
     'html[data-ap] img#header-logo { height: var(--ds-header-logo-height); }',
     `html[data-ap] .btn { --bs-btn-border-radius: ${btnRadius}; --bs-btn-font-family: ${bodyFont}; }`,
+    // drop-down items keep their highlight inside the menu's rounded outline
+    `html[data-ap] .dropdown-menu { --bs-dropdown-padding-x: .3rem; --bs-dropdown-padding-y: .3rem;
+  --bs-dropdown-item-border-radius: max(2px, calc(var(--bs-border-radius) - .3rem)); }
+html[data-ap] .dropdown-menu :is(.dropdown-item, a.ds-menu-item, .username-email-wrapper) { border-radius: var(--bs-dropdown-item-border-radius); }`,
+    // nothing widens the page on phones: the bottom footer links (cookies,
+    // accessibility, ...) wrap; the home banner's shades (.container::before
+    // and ::after, 300px beyond the container) are clipped
+    `html[data-ap] ds-footer .bottom-footer .content-container { max-width: 100%; }
+html[data-ap] ds-footer .bottom-footer .footer-info { flex-wrap: wrap; row-gap: .25rem; }
+html[data-ap] .background-image-container { overflow-x: clip; }`,
+    // current page in the top menu (class added at build time, see build.js):
+    // a bar in the link's own colour (below in the bar, on the left in
+    // drop-downs and the side column), so it reads wherever the menu is
+    `html[data-ap] #main-site-navigation a.ds-menu-item.ap-current:not(.dropdown-menu *, [role="menu"] *) { box-shadow: inset 0 -3px 0 currentColor; }
+html[data-ap] #main-site-navigation :is(.dropdown-menu, [role="menu"]) a.ds-menu-item.ap-current,
+html[data-ap][data-ap-header="side"] #main-site-navigation a.ds-menu-item.ap-current { box-shadow: inset 3px 0 0 currentColor; font-weight: 600; }`,
   ];
   css.push(layoutCss(theme));
 

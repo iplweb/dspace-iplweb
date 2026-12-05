@@ -45,8 +45,42 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Appearance designer: the news block is a home page section (*News* in the
   *Home page* step) that can be moved or hidden; themes saved before show it
   before the community list, all layouts include it.
+- Appearance designer, *Admin panel* step: colours of the administrators'
+  left sidebar — like the site (default: from the palette, light in light
+  mode and dark in dark mode), neutral greys, dark, the classic DSpace navy,
+  or custom background/text/highlight. Hover, open sections, the current page,
+  the focus ring and the title bar are derived and contrast checked in both
+  modes; the preview shows the sidebar in that step. Themes saved before use
+  the palette-based style.
+- The current page is marked in the admin sidebar and in the top menu
+  (`aria-current="page"`).
 
 ### Fixed
+
+- Admin sidebar: links got dimmer on hover and stayed dim after a click; an
+  open section kept a navy background whatever the theme.
+- Browse by subject / author: each value was drawn as a separate card with
+  misaligned text in the cards and gallery results layouts; values are now an
+  even list (term, count on the right, columns on wide screens) in every
+  layout. The results layouts no longer restyle the lists of the page-size
+  drop-down.
+- Header drop-downs (language, log in, user menu) were cut off when the menu
+  is at the bottom of the window or in a side column; they now open where
+  there is room. Drop-down items keep their highlight inside rounded menus.
+  The e-mail address in the user menu was grey on the menu colour (now a
+  muted menu colour, contrast checked).
+- The side or bottom menu of a published theme covered the appearance
+  designer.
+- Phones: on pages rendered in the browser (browse, search, admin) the header
+  stayed in desktop mode and the page was wider than the screen, and the page
+  did not make room for the collapsed admin sidebar. DSpace read its CSS
+  variables (breakpoints, sidebar widths) before the theme stylesheet had
+  loaded; they are read again when a stylesheet loads.
+- Other things that made the page wider than a phone screen: hidden
+  screen-reader texts of the recent items scroller, the side shades of the
+  home banner (300px beyond the content), the bottom footer links (now wrap).
+- Admin menu entries *Appearance* and *News* have fixed section ids (one entry
+  each even if registered twice); the build fails if either is listed twice.
 
 - Statistics pages (site, item, collection) in dark themes: light text on white
   table rows (DSpace's `--bs-table-accent-bg: #fff` painted the cells).
