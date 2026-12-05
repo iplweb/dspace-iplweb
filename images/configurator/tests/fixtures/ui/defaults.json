@@ -1,0 +1,9 @@
+{
+  "languages": [
+    {"code": "en", "label": "English"},
+    {"code": "pl", "label": "Polski"},
+    {"code": "de", "label": "Deutsch"},
+    {"code": "pt-BR", "label": "Português do Brasil"}
+  ],
+  "cmsMetadataList": ["dspace.cms.home-news"]
+}

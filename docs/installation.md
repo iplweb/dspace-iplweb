@@ -9,7 +9,8 @@ Requirements: a Linux host with Docker (with the Compose plugin) and `make`;
     git checkout <release tag>
     make init            # .env with generated secrets, site/ from site.example/
     $EDITOR .env         # DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, UI_LANGUAGES
-    make configure       # optional: the same, interactively, with descriptions
+    make web-configure   # optional: the same in the browser, with descriptions; logo, texts
+                         # (make configure: in the terminal)
     make build           # or pull the images from the registry: docker compose pull
     make up
     make create-admin    # asks for the password

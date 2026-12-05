@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Site content{% endblock %}
+{% macro remove(slot, f) -%}
+<form method="post" action="/site/remove" class="inline" data-confirm="Remove {{ f.path }}? A copy is kept in .configure-backup/.">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
+  <input type="hidden" name="name" value="{{ f.name }}">
+  <button type="submit" class="danger">Remove</button>
+</form>
+{%- endmacro %}
+{% macro upload(slot, param="", label="Upload", accept="") -%}
+<form method="post" action="/site/upload" enctype="multipart/form-data" class="upload">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
+  {% if param %}<input type="hidden" name="param" value="{{ param }}">{% endif %}
+  <input type="file" name="file" required {% if accept %}accept="{{ accept }}"{% endif %} aria-label="{{ slot.title }}{% if param %} ({{ param }}){% endif %}">
+  <button type="submit">{{ label }}</button>
+</form>
+{%- endmacro %}
+{% macro size(n) %}{% if n < 1024 %}{{ n }} B{% elif n < 1048576 %}{{ (n / 1024)|round(1) }} KiB{% else %}{{ (n / 1048576)|round(1) }} MiB{% endif %}{% endmacro %}
+{% block content %}
+<h1>Site content <span class="muted small">({{ site_path }})</span></h1>
+<p class="intro">Files of one installation: logo, icons, texts, licence, CSS, translations.
+They are mounted read-only into the containers and applied at every start, so a change needs only a
+restart (Finish takes care of it). Removing a file brings back the upstream content. Files you replace
+or remove are copied to <code>.configure-backup/</code> first. Full description: <code>docs/site.md</code>.</p>
+{% if not site.exists %}<p class="flash warn">{{ site_path }} does not exist yet: saving a file creates it
+(<code>make init</code> copies <code>site.example/</code> there).</p>{% endif %}
+
+<nav class="toc">{% for title, slots in groups %}<a href="#g{{ loop.index }}">{{ title }}</a>{% endfor %}</nav>
+
+{% for title, slots in groups %}
+<h2 id="g{{ loop.index }}">{{ title }}</h2>
+{% if loop.index == 2 %}
+<p class="flash info">The deposit licence, the privacy statement and the end user agreement can later be changed by a
+DSpace administrator in the UI (<em>Edit CMS metadata</em>), without files or restarts; what is saved there wins.
+The files here are the <strong>initial content</strong>, used while no text was entered in the UI.</p>
+{% endif %}
+{% for slot in slots %}
+<section class="slot" id="{{ slot.id }}">
+  <h3>{{ slot.title }} <span class="muted small"><code>{{ slot.dir }}/{{ slot.template }}</code> · {{ slot.services|join(", ") }}</span></h3>
+  <p class="help">{{ slot.help }}</p>
+
+  {% if slot.kind == IMAGE %}
+    {% set present = files[slot.id] %}
+    {% if present %}
+      {% for f in present %}
+      <div class="file">
+        <img src="/site/file?path={{ f.path|urlencode }}&amp;v={{ mtime(f) }}" alt="{{ slot.title }} preview" class="preview{% if slot.id == 'banner' %} wide{% endif %}">
+        <div><code>{{ f.path }}</code> · {{ size(f.size) }}</div>
+        {{ remove(slot, f) }}
+      </div>
+      {% endfor %}
+    {% else %}<p class="muted">Not set: the upstream DSpace image is used.</p>{% endif %}
+    {{ upload(slot, label="Replace" if present else "Upload", accept=("." ~ slot.exts|join(",.")) if slot.exts else "." ~ slot.template.rsplit(".", 1)[1]) }}
+    <p class="muted small">At most {{ size(slot.max_size) }}{% if slot.exclusive %}; a new file replaces the current one whatever its format{% endif %}.</p>
+
+  {% elif slot.param == "lang" %}
+    <table class="files">
+      {% for lang, f in rows[slot.id] %}
+      <tr>
+        <th>{{ lang }}{% if labels.get(lang) %} <span class="muted">{{ labels[lang] }}</span>{% endif %}</th>
+        <td>{% if f %}<code>{{ f.path }}</code> · {{ size(f.size) }}{% else %}<span class="muted">no file{% if slot.kind == "html" %}: falls back to the default UI language, else the upstream text{% elif slot.kind == "json" %}: built-in translations{% else %}: default.license is used{% endif %}</span>{% endif %}</td>
+        <td class="actions">
+          <a class="button" href="/site/edit?slot={{ slot.id }}&amp;param={{ lang|urlencode }}">{{ "Edit" if f else "Write" }}</a>
+          {{ upload(slot, param=lang, label="Upload") }}
+          {% if f %}{{ remove(slot, f) }}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    <form method="get" action="/site/edit" class="inline add">
+      <input type="hidden" name="slot" value="{{ slot.id }}">
+      <label>Another language
+      {% if known %}
+        <select name="param">{% for code in known %}<option value="{{ code }}">{{ code }} – {{ labels[code] }}</option>{% endfor %}</select>
+      {% else %}<input name="param" size="6" placeholder="de" required>{% endif %}
+      </label>
+      <button type="submit">Write</button>
+    </form>
+
+  {% elif slot.param == "name" %}
+    {% set present = files[slot.id] %}
+    <table class="files">
+      {% for f in present %}
+      <tr><td><code>{{ f.path }}</code> · {{ size(f.size) }}</td>
+        <td class="actions"><a class="button" href="/site/edit?slot={{ slot.id }}&amp;param={{ f.param|urlencode }}">Edit</a>{{ remove(slot, f) }}</td></tr>
+      {% else %}
+      <tr><td class="muted">No CSS files: the theme as built.</td></tr>
+      {% endfor %}
+    </table>
+    <form method="get" action="/site/edit" class="inline add">
+      <input type="hidden" name="slot" value="{{ slot.id }}">
+      <label>New file <input name="param" value="custom" size="14" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" required>.css</label>
+      <button type="submit">Write</button>
+    </form>
+
+  {% else %}
+    {% set present = files[slot.id] %}
+    {% if present %}{% set f = present[0] %}
+      <p><code>{{ f.path }}</code> · {{ size(f.size) }}</p>
+    {% else %}<p class="muted">Not set{% if slot.id == "licence" %}: the upstream DSpace licence is used{% endif %}.</p>{% endif %}
+    <div class="actions">
+      <a class="button" href="/site/edit?slot={{ slot.id }}">{{ "Edit" if present else "Write" }}</a>
+      {{ upload(slot, label="Upload") }}
+      {% if present %}{{ remove(slot, present[0]) }}{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endfor %}
+{% endblock %}

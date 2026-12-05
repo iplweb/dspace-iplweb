@@ -90,7 +90,9 @@ CRON_SECRET_KEY=
 
 @pytest.fixture(scope="session")
 def catalog() -> Catalog:
-    data = build_catalog(FIXTURES / "config", FIXTURES / "ui" / "config.example.yml", "10.1", "0.1.0")
+    data = build_catalog(
+        FIXTURES / "config", FIXTURES / "ui" / "config.example.yml", "10.1", "0.1.0", FIXTURES / "ui" / "defaults.json"
+    )
     return Catalog(data)
 
 

@@ -3,12 +3,13 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin backup import configure configurator-image config-reference db-autotune
+.PHONY: help init check-version build push up down ps logs dspace create-admin backup import web-configure configure configurator-image config-reference db-autotune
 
 help:
 	@echo "dspace-iplweb $(TAG)"
 	@echo "  make init           create .env from .env.example with generated secrets, site/ from site.example/"
-	@echo "  make configure      edit settings (.env) interactively, then recreate affected services"
+	@echo "  make web-configure  edit settings (.env) and site content (logo, texts, licence) in the browser"
+	@echo "  make configure      the same settings in a text-mode editor (TUI)"
 	@echo "  make config-reference  regenerate docs/reference/ from the release"
 	@echo "  make build          build all images ($(TAG))"
 	@echo "  make push           push images to the registry"
@@ -88,18 +89,17 @@ CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$
 configurator-image:
 	@docker image inspect $(CONFIGURATOR_IMAGE) >/dev/null 2>&1 || $(COMPOSE) --profile tools build configurator
 
+# Web version: a container on 127.0.0.1 (random port, token in the URL), see
+# scripts/web-configure.sh. Both ask afterwards what to recreate or restart
+# (scripts/configure-apply.sh).
+web-configure: configurator-image
+	@scripts/web-configure.sh "$(CONFIGURATOR_IMAGE)"
+
 configure: configurator-image
 	@test -f .env || { echo "No .env yet: run make init first"; exit 1; }
-	@rm -f .configure-apply
+	@rm -f .configure-apply .configure-restart
 	@$(CONFIGURATOR) -it -e TERM $(CONFIGURATOR_IMAGE) tui
-	@if [ -s .configure-apply ]; then \
-	   svcs="$$(cat .configure-apply)"; rm -f .configure-apply; \
-	   printf 'Recreate services %s now? [y/N] ' "$$svcs"; read ans; \
-	   case "$$ans" in \
-	     [yY]*) $(COMPOSE) up -d --no-deps $$svcs ;; \
-	     *) echo "Not applied. To apply later: docker compose up -d --no-deps $$svcs" ;; \
-	   esac; \
-	 fi
+	@scripts/configure-apply.sh
 
 config-reference: configurator-image
 	@$(CONFIGURATOR) $(CONFIGURATOR_IMAGE) reference --out /project/docs/reference

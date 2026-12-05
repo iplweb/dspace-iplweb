@@ -20,7 +20,7 @@ One version for the whole stack. Every image of a release carries the same tag:
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
 | `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
-| `dspace-configurator` | `make configure`: interactive editor of `.env` (`images/configurator`) |
+| `dspace-configurator` | `make web-configure` / `make configure`: editor of `.env` and `site/`, in the browser or the terminal (`images/configurator`) |
 
 PostgreSQL (`postgres:17`) and Caddy (`caddy:2`) are used as published.
 
@@ -35,7 +35,8 @@ Rules:
 ## Quick start
 
     make init            # .env with generated secrets, site/ from site.example/
-    $EDITOR .env         # DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail (or: make configure)
+    make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
+                         # licence, texts (or: make configure in the terminal, or $EDITOR .env)
     make build           # or pull the images from the registry
     make up
     make create-admin    # asks for the password
@@ -54,7 +55,8 @@ renders it as a site):
 - [Site content](docs/site.md) — `site/`: logo, favicon, banner, privacy statement,
   end user agreement, deposit licence, translations, extra CSS, DSpace config files;
   applied at container start, no rebuild
-- [Configurator](docs/configurator.md) — `make configure`
+- [Configurator](docs/configurator.md) — `make web-configure` (browser: settings,
+  logo, licence, texts) and `make configure` (terminal)
 - [Database](docs/database.md) — `DB_MEM_LIMIT`, `make db-autotune`
 - [Scheduled tasks](docs/cronicle.md) — Cronicle at `<site>/cronicle/` for DSpace
   administrators

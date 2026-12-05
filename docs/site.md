@@ -10,6 +10,8 @@ start**, so a change needs only a restart:
     docker compose restart backend cron      # license/, dspace-config/
 
 `make init` copies `site.example/` (in the repository) to `site/` (git-ignored).
+`make web-configure` uploads and edits these files in the browser, with checks
+and previews ([Configurator](configurator.md)).
 Another location can be set with `SITE_DIR=/path` in `.env`.
 
 Rules common to all files:
