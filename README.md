@@ -32,14 +32,32 @@ Rules:
 - `VERSION`, the `DSPACE_VERSION` in the `Makefile` and the tags in
   `docker-compose.yml` change together; `make check-version` verifies it.
 
-## Quick start
+## Installation
 
+Every release publishes ready-made images on the GitHub Container Registry,
+for `linux/amd64` and `linux/arm64`: `ghcr.io/iplweb/dspace-backend`,
+`dspace-frontend`, `dspace-solr`, `dspace-cron` and `dspace-configurator`, tagged
+`<version>-dspace<DSpace version>` (also `<version>` and `latest`). Nothing has
+to be built:
+
+    git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git checkout v0.1.0  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
+    make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
                          # licence, texts (or: make configure in the terminal, or $EDITOR .env)
-    make build           # or pull the images from the registry
     make up
     make create-admin    # asks for the password
+
+The configurator also runs straight from its image, e.g. the terminal version
+in an installation directory:
+
+    docker run --rm -it -e TERM --network none --user "$(id -u):$(id -g)" \
+        -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1 tui
+
+`make build` builds all images locally instead (for code changes in `images/`).
+Details: [Installation](docs/installation.md); how releases are made:
+[Releasing](docs/releasing.md), changes: [CHANGELOG.md](CHANGELOG.md).
 
 The first backend start creates the database schema. It takes a few minutes.
 
@@ -67,6 +85,7 @@ renders it as a site):
 - [MCP server](docs/mcp.md) — AI clients acting as the logged-in DSpace user
 - [Operations](docs/operations.md) — backup, import of an existing DSpace,
   upgrades, logs
+- [Releasing](docs/releasing.md) — tagging a version, CI, published images
 - [Taking over an existing DSpace 7/8/9](docs/adopt.md) — `make adopt`: discovery
   and report, `.env`/`site/` proposal, migration with statistics, verification,
   rollback

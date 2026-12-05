@@ -68,7 +68,7 @@ migrates the statistics and verifies the result: see
 3. `git fetch && git checkout <new tag>`; compare `.env.example` and
    `site.example/` with your `.env` and `site/` (new settings have defaults;
    `make configure` shows what differs from the defaults).
-4. `make build` (or `docker compose pull`), then `make up`.
+4. `make pull` (the published images of the new tag; or `make build`), then `make up`.
    The backend migrates the database at start (Flyway).
 
 A major DSpace upgrade cannot be rolled back by switching the tag back: DSpace

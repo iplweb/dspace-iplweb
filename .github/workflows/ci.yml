@@ -1,0 +1,119 @@
+name: CI
+
+# Lint, tests, docs and a build of all five images (not pushed).
+# Publishing happens in release.yml, on a tag v<VERSION>.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: shellcheck
+        run: |
+          git ls-files -z '*.sh' | xargs -0 uvx --from shellcheck-py shellcheck
+      - name: ruff
+        # The classic default rules (pyflakes, syntax, imports, statements):
+        # newer ruff releases enable more rules by default.
+        run: uvx ruff check --select E4,E7,E9,F .
+      - name: yamllint
+        run: |
+          git ls-files -z '*.yml' '*.yaml' | xargs -0 uvx yamllint -c .github/yamllint.yml
+      - name: actionlint
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: images/configurator/uv.lock
+      - name: scripts (adopt.py, standard library only)
+        run: python3 -m unittest discover -s tests
+      - name: configurator
+        working-directory: images/configurator
+        run: uv run --locked pytest -q
+
+  compose:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image tags agree with VERSION and the Makefile
+        run: make check-version
+      - name: docker compose config
+        # .env as an installation gets it (make init), with the example values.
+        run: |
+          make init
+          docker compose config --quiet
+          docker compose --profile tools config --quiet
+          UPSTREAM_PROXY_NETWORK=ci docker compose \
+            -f docker-compose.yml -f docker-compose.behind-proxy.yml config --quiet
+          ASSETSTORE_DIR=/srv/assetstore docker compose \
+            -f docker-compose.yml -f docker-compose.adopt.yml config --quiet
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: mkdocs build --strict
+        run: uvx --with mkdocs-material mkdocs build --strict
+
+  images:
+    # All five images for linux/amd64, nothing exported; the layers go to the
+    # GitHub Actions cache, which the amd64 release build reuses.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      # docker-compose.yml requires these (":?"); bake only interpolates them.
+      DSPACE_PUBLIC_URL: https://ci.invalid
+      POSTGRES_PASSWORD: ci
+      CRON_SECRET_KEY: ci
+      MCP_SECRET_KEY: ci
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space
+        run: .github/scripts/free-disk.sh
+      - name: Bake overrides
+        id: set
+        run: |
+          {
+            echo 'set<<EOF'
+            .github/scripts/bake-set.sh amd64 cache
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          touch .env  # env_file of the services; not used by the build
+      - uses: docker/setup-buildx-action@v4
+      # The frontend first and alone: the Angular SSR build takes about 4 GB
+      # (NODE_OPTIONS=--max_old_space_size=4096 in its Dockerfile), and should
+      # not share the runner's 16 GB with the Maven build.
+      - name: Build frontend
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: frontend
+          set: ${{ steps.set.outputs.set }}
+      - name: Build solr, backend, cron, configurator
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: solr,backend,cron,configurator
+          set: ${{ steps.set.outputs.set }}
