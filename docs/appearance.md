@@ -53,7 +53,8 @@ validation fills defaults and reports what it dropped. Shape:
 | Group | Fields | Notes |
 |---|---|---|
 | `name`, `preset` | display name, id of the preset it started from | |
-| `mode` | `light` \| `dark` | dark also sets `data-bs-theme="dark"` (Bootstrap 5.3) |
+| `mode` | `light` \| `dark` | the mode `colors` are designed for |
+| `scheme` | `default`: `theme` (= `mode`) / `light` / `dark` / `system` (visitor's device); `toggle`: show the visitors' light/dark switch; `alternate`: colours of the opposite mode set by hand (any subset of `colors`) | absent in themes saved before the switch: defaults (`theme`, switch on, nothing set by hand) |
 | `colors` | `primary`, `accent`, `link`, `background`, `surface`, `text`, `muted`, `border`, `headerBg`, `headerText`, `navBg`, `navText`, `footerBg`, `footerText`, `bannerText`, `bannerOverlay` | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb[a]()`, `transparent` only |
 | `typography` | `body`, `headings` (bundled font ids), `baseSize` (px), `headingWeight`, `headingCase` (`none`/`uppercase`/`small-caps`), `headingSpacing` (em), `lineHeight` | |
 | `shape` | `radius` (px), `buttons` (`rounded`/`pill`/`square`), `shadow` (`none`/`soft`/`strong`), `density` (`compact`/`normal`/`spacious`) | |
@@ -136,6 +137,40 @@ checks that fail the build if upstream changes (same approach as
 entry), `admin/admin-routes.ts` (route), `server.ts` (imitate endpoint), the
 `dspace` theme's Google Fonts `@import` (replaced by the bundled Nunito).
 
+### Light and dark mode
+
+Every theme has both modes. `colors` is the palette of `mode`; the opposite
+palette is derived from it (`engine/palette.ts`, `oppositeColors`: hues kept,
+lightness turned around, so a dark background tinted with the theme's hue and
+light text, or the reverse, and every pair the renderer checks moved until it
+reads at least 4.5:1, main colour 3:1), then `scheme.alternate` overrides
+single colours. The CSS carries both palettes, each scoped to
+`html:where([data-bs-theme="light"|"dark"])` (`:where()` keeps specificity), so
+switching is one attribute; with the switch off and a fixed default only one
+palette is emitted.
+
+Which mode a page shows:
+
+1. the visitor's choice, cookie `dsColorScheme` = `light` | `dark` (one year,
+   path `/`), when the theme shows the switch;
+2. otherwise `scheme.default`; `system` = `prefers-color-scheme` of the device
+   (followed live until the visitor chooses).
+
+The server reads the cookie, so the HTML comes in the chosen mode. A small
+inline script in `<head>` (`<script id="ap-scheme">`) settles the device
+setting and pages from the server-side cache before the first paint, so there
+is no flash of the wrong mode. `<html>` carries `data-ap-scheme` (the default)
+and `data-ap-toggle` (switch shown). `?appearance=safe` removes all of it.
+
+The switch (`ds-appearance-mode-toggle`, moon / sun icon) sits in the header
+next to the language menu (added to the `dspace` theme's and the base header
+templates at build time); it is a button with `aria-pressed`, a translated
+label and tooltip, hidden by CSS unless `<html data-ap-toggle>`.
+
+The designer previews either mode (sun / moon buttons in the top bar); in the
+colours step the opposite mode's colours are edited as `scheme.alternate`
+(each with "back to the derived colour"). Contrast warnings cover both modes.
+
 ### Presets
 
 Complete theme documents in `presets.ts`, applied and then tweaked:
@@ -150,6 +185,16 @@ Complete theme documents in `presets.ts`, applied and then tweaked:
 | `modern` | Nowoczesny | bold violet + coral, pill buttons, cards, Space Grotesk / DM Sans, side navigation |
 | `library` | Biblioteka cyfrowa | green, filters on the right, compact list, Merriweather / Open Sans |
 | `night` | Nocny | dark blue-grey, high contrast, bottom navigation |
+| `journal` | Czasopismo naukowe | academic press: Source Serif 4 / Libre Franklin, narrow column, list without thumbnails, compact header |
+| `heritage` | Dziedzictwo narodowe | burgundy + gold, Cormorant Garamond capitals / Lora, tall banner, mega menu, hero item page |
+| `brutalist` | Brutalistyczny | black, white, signal-yellow header, Bricolage Grotesque capitals, square, hard shadows, full width |
+| `nordic` | Skandynawski | soft pastels, Montserrat / Nunito, large radius, pill buttons, gallery results, split banner |
+| `accessible` | Wysoki kontrast | 20 px type, AAA contrast (7:1) in both modes with a hand-set dark palette |
+| `lab` | Laboratorium otwartej nauki | teal + coral, JetBrains Mono headings / IBM Plex Sans, dense lists; follows the device's light/dark setting |
+| `avantgarde` | Awangarda | magenta + turquoise, Fraunces 900, side navigation, gallery, rounded |
+| `editorial` | Redakcyjny | newspaper: Playfair Display masthead, red accents, front-page cards, filters on top |
+
+All presets render without contrast warnings in both modes (unit tested).
 
 ### Designer (admin UI)
 
@@ -230,7 +275,11 @@ by the backend):
    step opens an item. You can click around inside the preview.
 3. *Publish* (optionally with a note) makes it the look of the site for
    everyone at their next page load. The previous look is kept in *History*.
-4. *Discard changes* returns the draft to what is published. An unpublished
+4. Light/dark: in *Colours* choose what visitors see first (the theme's own
+   mode, light, dark, or their device's setting) and whether the header shows
+   the switch; the sun/moon buttons at the top preview (and, in *Colours*,
+   edit) the other mode.
+5. *Discard changes* returns the draft to what is published. An unpublished
    draft is kept in the browser (it survives a reload of the designer).
 
 If a published look makes the site unusable, open any page with
@@ -257,8 +306,10 @@ published in the database; *Publish* in the designer takes over from it.
   cd images/frontend/appearance && npm ci && npm test
   ```
 
-  They cover validation, colours, the CSS sanitiser, rendering of every preset
-  and variant, the SSRF address checks and the extraction.
+  They cover validation (also of themes saved before the light/dark switch),
+  colours, the CSS sanitiser, rendering of every preset and variant, contrast
+  of every preset and derived palette in both modes, the SSRF address checks
+  and the extraction.
 
 ## TODO
 

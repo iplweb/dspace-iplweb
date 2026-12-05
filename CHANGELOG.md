@@ -6,6 +6,24 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Appearance designer: eight more presets (scientific journal, national
+  heritage, brutalist, Scandinavian, high contrast (WCAG AAA), open science
+  lab, avant-garde, editorial).
+- Light/dark switch for visitors in the header (next to the language menu), for
+  every theme: the opposite palette is derived from the theme's colours, single
+  colours can be set by hand in the designer, which previews both modes. The
+  theme sets what visitors see first (its own mode, light, dark or the
+  device's setting) and whether the switch is shown; the choice is kept in the
+  `dsColorScheme` cookie and rendered by the server without a flash. Tables
+  (statistics), forms, modals, dropdowns and the HTML editor follow the mode.
+  Themes saved before keep working unchanged.
+- UI setting `search.pageSize` (`DSPACE_SEARCH_PAGESIZE`): results per page of
+  the search pages (upstream fixed at 10).
+- Configurator, *Search* group: results per search page and the RSS icon
+  (`websvc.opensearch.enable`, which also switches the OpenSearch/RSS service).
+
 ## [0.1.0] - unreleased
 
 First release: DSpace 10.1 as a versioned Docker Compose stack, with images

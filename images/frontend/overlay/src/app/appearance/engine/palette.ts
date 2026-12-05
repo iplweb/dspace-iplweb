@@ -1,15 +1,25 @@
 // dspace-iplweb appearance: a complete palette derived from one main colour
 // ("derive from the main colour" in the designer).
 import {
+  contrast,
   darken,
+  fromHsl,
   lighten,
+  luminance,
   mix,
+  parseColor,
+  readableHsl,
   readableOn,
   rotateHue,
   textOn,
+  toHsl,
   withAlpha,
 } from './color';
-import { ThemeColors } from './theme.model';
+import {
+  Mode,
+  Theme,
+  ThemeColors,
+} from './theme.model';
 
 export function derivePalette(primary: string, mode: 'light' | 'dark'): ThemeColors {
   if (mode === 'dark') {
@@ -58,4 +68,117 @@ export function derivePalette(primary: string, mode: 'light' | 'dark'): ThemeCol
     bannerText: '#ffffff',
     bannerOverlay: withAlpha(darken(primary, 0.5), 0.72),
   };
+}
+
+/** Solid version of a possibly translucent colour over a background. */
+export function flatten(color: string, over: string): string {
+  const c = parseColor(color);
+  if (!c || c.a >= 1) return color;
+  return mix(over, withAlpha(color, 1), c.a);
+}
+
+/** The colour as text on the background: kept when readable, else moved in lightness. */
+function readable(color: string, background: string, min: number, move: (c: string) => string): string {
+  return contrast(color, background) >= min ? color : readableHsl(move(color), background, min);
+}
+
+/**
+ * The palette of the opposite mode, derived from a theme's colours: hues are
+ * kept, lightness is turned around (dark tinted background with light text,
+ * or the reverse), and every colour pair the renderer checks is made
+ * readable. Used for the visitors' light/dark switch.
+ */
+export function oppositeColors(c: ThemeColors, from: Mode): ThemeColors {
+  const tint = toHsl(toHsl(c.background).s > 0.08 ? c.background : c.primary);
+  const tintS = Math.min(tint.s, 0.4) * 0.45;
+  const textHsl = toHsl(c.text);
+  if (from === 'light') {
+    // light -> dark
+    const background = fromHsl(tint.h, tintS, 0.09);
+    const surface = fromHsl(tint.h, tintS, 0.13);
+    const text = fromHsl(textHsl.h, Math.min(textHsl.s, 0.12), 0.9);
+    /** a colour meant for a light background, made lighter for a dark one */
+    const lift = (color: string) => {
+      const { h, s, l } = toHsl(color);
+      // saturation capped: full-strength hues glare on a dark background
+      return fromHsl(h, Math.min(s, 0.7), s < 0.1 ? Math.max(l, 1 - l) : Math.max(l, 0.35 + (1 - l) * 0.35));
+    };
+    const darkBar = (color: string, light: number, max: number) => {
+      const { h, s, l } = toHsl(color);
+      return luminance(color) > 0.35 ? fromHsl(tint.h, tintS, light) : fromHsl(h, s * 0.85, Math.min(l, max));
+    };
+    const headerBg = darkBar(c.headerBg, 0.065, 0.2);
+    const navBg = darkBar(c.navBg, 0.12, 0.22);
+    const footerBg = darkBar(c.footerBg, 0.065, 0.14);
+    const overlay = parseColor(c.bannerOverlay);
+    const bannerOverlay = overlay && luminance(withAlpha(c.bannerOverlay, 1)) > 0.35
+      ? withAlpha(background, Math.max(overlay.a, 0.7)) : c.bannerOverlay;
+    return {
+      primary: readableHsl(lift(c.primary), background, 3),
+      accent: readableHsl(lift(c.accent), background, 3),
+      link: readableHsl(lift(c.link), background, 4.5),
+      background,
+      surface,
+      text,
+      muted: readableHsl(mix(text, background, 0.38), background, 4.5),
+      border: fromHsl(tint.h, tintS, 0.23),
+      headerBg,
+      headerText: readable(c.headerText, headerBg, 4.5, lift),
+      navBg,
+      navText: readable(c.navText, navBg, 4.5, lift),
+      footerBg,
+      footerText: readable(c.footerText, footerBg, 4.5, lift),
+      bannerText: readable(c.bannerText, flatten(bannerOverlay, '#000000'), 4.5, lift),
+      bannerOverlay,
+    };
+  }
+  // dark -> light
+  const background = fromHsl(tint.h, tintS, 0.985);
+  const surface = fromHsl(tint.h, Math.max(tintS, 0.12), 0.95);
+  const text = fromHsl(textHsl.h, Math.min(textHsl.s, 0.25), 0.14);
+  /** a colour meant for a dark background, made darker for a light one */
+  const lower = (color: string) => {
+    const { h, s, l } = toHsl(color);
+    return fromHsl(h, s, s < 0.1 ? Math.min(l, 1 - l) : Math.min(l, 0.5));
+  };
+  const lightBar = (color: string, light: number) => {
+    const { s } = toHsl(color);
+    // coloured bars stay; near-black ones become light
+    return s > 0.3 && luminance(color) > 0.02 ? color : fromHsl(tint.h, tintS, light);
+  };
+  const headerBg = lightBar(c.headerBg, 1);
+  const navBg = lightBar(c.navBg, 0.97);
+  return {
+    primary: readableHsl(lower(c.primary), background, 3),
+    accent: readableHsl(lower(c.accent), background, 3),
+    link: readableHsl(lower(c.link), background, 4.5),
+    background,
+    surface,
+    text,
+    muted: readableHsl(mix(text, background, 0.4), background, 4.5),
+    border: fromHsl(tint.h, Math.max(tintS, 0.1), 0.86),
+    headerBg,
+    headerText: readable(c.headerText, headerBg, 4.5, lower),
+    navBg,
+    navText: readable(c.navText, navBg, 4.5, lower),
+    // dark footers and banner boxes read well in light mode too
+    footerBg: c.footerBg,
+    footerText: c.footerText,
+    bannerText: c.bannerText,
+    bannerOverlay: c.bannerOverlay,
+  };
+}
+
+/** The opposite of a mode. */
+export const otherMode = (mode: Mode): Mode => (mode === 'dark' ? 'light' : 'dark');
+
+/** Colours of the theme in a mode: its own palette, or the derived opposite with the hand-set overrides. */
+export function schemeColors(theme: Theme, mode: Mode): ThemeColors {
+  if (mode === theme.mode) return theme.colors;
+  return { ...oppositeColors(theme.colors, theme.mode), ...theme.scheme.alternate };
+}
+
+/** The mode visitors get before choosing ('system' = their device setting). */
+export function defaultScheme(theme: Theme): Mode | 'system' {
+  return theme.scheme.default === 'theme' ? theme.mode : theme.scheme.default;
 }

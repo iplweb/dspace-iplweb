@@ -59,7 +59,10 @@ import {
   fontStack,
   fontStylesheet,
 } from '../engine/fonts';
-import { derivePalette } from '../engine/palette';
+import {
+  derivePalette,
+  schemeColors,
+} from '../engine/palette';
 import {
   Preset,
   PRESETS,
@@ -80,8 +83,11 @@ import {
   HOME_SECTIONS,
   HomeSection,
   ITEM_LAYOUTS,
+  Mode,
+  MODES,
   RECENT_STYLES,
   RESULT_LAYOUTS,
+  SCHEME_DEFAULTS,
   SEARCH_STYLES,
   SHADOWS,
   Theme,
@@ -193,6 +199,10 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     headingCase: choices('headingCase', HEADING_CASES),
   };
   readonly devices = Object.keys(DEVICES) as (keyof typeof DEVICES)[];
+  readonly modes = MODES;
+  readonly schemeDefaults = SCHEME_DEFAULTS;
+  /** light/dark mode shown in the preview and edited in the colours step (null = the theme's own) */
+  previewMode: Mode | null = null;
 
   step: Step = STEPS[0];
   device: keyof typeof DEVICES = 'desktop';
@@ -430,7 +440,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     const rendered = renderTheme(this.draft);
     this.warnings = rendered.warnings;
     this.cssErrors = this.draft.customCss ? checkCustomCss(this.draft.customCss, this.draft.customCssExternal).errors : [];
-    this.colorText = Object.fromEntries(this.colorKeys.map((k) => [k, this.draft.colors[k]]));
+    this.colorText = Object.fromEntries(this.colorKeys.map((k) => [k, this.shownColor(k)]));
     this.sections = [
       ...this.draft.home.order.map((id) => ({ id, visible: true })),
       ...HOME_SECTIONS.filter((id) => !this.draft.home.order.includes(id)).map((id) => ({ id, visible: false })),
@@ -468,7 +478,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     }
     const send = () => {
       this.postPending = false;
-      const message: PreviewMessage = { type: 'ap-preview', theme: this.draft };
+      const message: PreviewMessage = { type: 'ap-preview', theme: this.draft, mode: this.shownMode };
       this.frame.nativeElement.contentWindow?.postMessage(message, this.doc.defaultView.location.origin);
     };
     if (now) {
@@ -531,30 +541,73 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------- colours
 
+  get shownMode(): Mode {
+    return this.previewMode ?? this.draft.mode;
+  }
+
+  /** Whether the colours step edits the opposite mode (scheme.alternate) instead of `colors`. */
+  get editingAlternate(): boolean {
+    return this.shownMode !== this.draft.mode;
+  }
+
+  get alternateCount(): number {
+    return Object.keys(this.draft.scheme.alternate).length;
+  }
+
+  /** Show (and edit) the site in light or dark mode. */
+  previewIn(mode: Mode): void {
+    this.previewMode = mode === this.draft.mode ? null : mode;
+    this.afterChange(false);
+  }
+
+  private shownColor(key: keyof ThemeColors): string {
+    return schemeColors(this.draft, this.shownMode)[key];
+  }
+
+  private colorPath(key: keyof ThemeColors): string {
+    return this.editingAlternate ? `scheme.alternate.${key}` : `colors.${key}`;
+  }
+
+  isOverridden(key: keyof ThemeColors): boolean {
+    return this.editingAlternate && key in this.draft.scheme.alternate;
+  }
+
+  resetColor(key: keyof ThemeColors): void {
+    this.snapshot(`reset-${key}-${Date.now()}`);
+    delete this.draft.scheme.alternate[key];
+    this.afterChange();
+  }
+
+  resetAlternate(): void {
+    this.snapshot(`reset-alternate-${Date.now()}`);
+    this.draft.scheme.alternate = {};
+    this.afterChange();
+  }
+
   hex(key: keyof ThemeColors): string {
-    const c = parseColor(this.draft.colors[key]);
+    const c = parseColor(this.shownColor(key));
     return c ? toHex({ ...c, a: 1 }) : '#000000';
   }
 
   alpha(key: keyof ThemeColors): number {
-    return Math.round((parseColor(this.draft.colors[key])?.a ?? 1) * 100);
+    return Math.round((parseColor(this.shownColor(key))?.a ?? 1) * 100);
   }
 
   setColor(key: keyof ThemeColors, value: string): void {
     // Keep the opacity of translucent colours when picking a new hue.
-    const a = parseColor(this.draft.colors[key])?.a ?? 1;
-    this.set(`colors.${key}`, a < 1 ? withAlpha(value, a) : value);
+    const a = parseColor(this.shownColor(key))?.a ?? 1;
+    this.set(this.colorPath(key), a < 1 ? withAlpha(value, a) : value);
   }
 
   setAlpha(key: keyof ThemeColors, percent: string | number): void {
-    this.set(`colors.${key}`, withAlpha(this.hex(key), Number(percent) / 100));
+    this.set(this.colorPath(key), withAlpha(this.hex(key), Number(percent) / 100));
   }
 
   typeColor(key: keyof ThemeColors, value: string): void {
     this.colorText[key] = value;
     const v = value.trim();
     if (isThemeColor(v)) {
-      this.set(`colors.${key}`, v);
+      this.set(this.colorPath(key), v);
     }
   }
 
@@ -565,6 +618,8 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
   derive(): void {
     this.snapshot(`derive-${Date.now()}`);
     this.draft.colors = derivePalette(this.draft.colors.primary, this.draft.mode);
+    this.draft.scheme.alternate = {};
+    this.previewMode = null;
     this.afterChange();
   }
 
@@ -575,6 +630,8 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     this.snapshot(`mode-${Date.now()}`);
     this.draft.mode = mode;
     this.draft.colors = derivePalette(this.draft.colors.primary, mode);
+    this.draft.scheme.alternate = {};
+    this.previewMode = null;
     this.afterChange();
   }
 

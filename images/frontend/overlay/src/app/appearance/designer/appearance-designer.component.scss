@@ -335,6 +335,15 @@
   .ap-color-name { display: block; font-weight: 600; font-size: .8125rem; }
   .ap-color-desc { display: block; font-size: .7rem; color: var(--apd-muted); }
   .ap-alpha { grid-column: 2 / 4; }
+  .ap-color-reset { grid-column: 3; justify-self: end; font-size: .75rem; }
+}
+
+.ap-scheme {
+  border: 1px solid var(--apd-line);
+  border-radius: .375rem;
+  padding: .5rem .75rem .75rem;
+  margin: 0 0 .75rem;
+  legend { float: none; width: auto; padding: 0 .25rem; margin: 0; font-size: .8125rem; font-weight: 600; }
 }
 
 .ap-warnings {

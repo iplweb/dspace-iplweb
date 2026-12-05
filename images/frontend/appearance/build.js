@@ -7,6 +7,7 @@
 //        src/app/app.menus.ts            "Appearance" in the admin menu
 //        src/app/admin/admin-routes.ts   /admin/appearance
 //        server.ts                       seed theme + POST /appearance-api/imitate
+//        header components (dspace, base, custom)  light/dark switch
 //      (the dspace theme's Google Fonts import is replaced after the build,
 //      in the built CSS: post-build.js)
 //   2. merge i18n/<lang>.json5 into src/assets/i18n/<lang>.json5;
@@ -81,6 +82,35 @@ patch('server.ts', [
     `// ${MARK}\nimport { registerAppearance } from './src/appearance-server/register';\n`],
   ["  router.get('*', cacheCheck, ngApp);\n",
     "  registerAppearance(router, REST_BASE_URL);\n\n  router.get('*', cacheCheck, ngApp);\n"],
+]);
+
+// Light/dark switch for visitors, next to the language menu (the dspace
+// theme's header and the base one, also used by the custom theme).
+const TOGGLE_TAG = `<!-- ${MARK} --><ds-appearance-mode-toggle></ds-appearance-mode-toggle>`;
+patch('src/themes/dspace/app/header/header.component.html', [
+  ['<ds-lang-switch></ds-lang-switch>\n', `<ds-lang-switch></ds-lang-switch>\n        ${TOGGLE_TAG}\n`],
+]);
+patch('src/themes/dspace/app/header/header.component.ts', [
+  ["import { ThemedLangSwitchComponent } from 'src/app/shared/lang-switch/themed-lang-switch.component';\n",
+    "import { ThemedLangSwitchComponent } from 'src/app/shared/lang-switch/themed-lang-switch.component';\n\n" +
+    `// ${MARK}\nimport { AppearanceModeToggleComponent } from '../../../../app/appearance/mode-toggle.component';\n`],
+  ['  imports: [\n    AsyncPipe,\n', '  imports: [\n    AppearanceModeToggleComponent,\n    AsyncPipe,\n'],
+]);
+patch('src/app/header/header.component.html', [
+  ['<ds-lang-switch></ds-lang-switch>\n', `<ds-lang-switch></ds-lang-switch>\n          ${TOGGLE_TAG}\n`],
+]);
+// The custom theme's header reuses the base template: it needs the import too.
+patch('src/themes/custom/app/header/header.component.ts', [
+  ["import { ThemedLangSwitchComponent } from 'src/app/shared/lang-switch/themed-lang-switch.component';\n",
+    "import { ThemedLangSwitchComponent } from 'src/app/shared/lang-switch/themed-lang-switch.component';\n\n" +
+    `// ${MARK}\nimport { AppearanceModeToggleComponent } from '../../../../app/appearance/mode-toggle.component';\n`],
+  ['  imports: [\n    AsyncPipe,\n', '  imports: [\n    AppearanceModeToggleComponent,\n    AsyncPipe,\n'],
+]);
+patch('src/app/header/header.component.ts', [
+  ["import { ContextHelpToggleComponent } from './context-help-toggle/context-help-toggle.component';\n",
+    "import { ContextHelpToggleComponent } from './context-help-toggle/context-help-toggle.component';\n" +
+    `// ${MARK}\nimport { AppearanceModeToggleComponent } from '../appearance/mode-toggle.component';\n`],
+  ['  imports: [\n    AsyncPipe,\n', '  imports: [\n    AppearanceModeToggleComponent,\n    AsyncPipe,\n'],
 ]);
 
 // --------------------------------------------------------------------- i18n

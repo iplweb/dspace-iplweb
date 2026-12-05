@@ -19,7 +19,16 @@ import {
   fontStack,
 } from '../../overlay/src/app/appearance/engine/fonts';
 import { PRESETS } from '../../overlay/src/app/appearance/engine/presets';
-import { renderTheme } from '../../overlay/src/app/appearance/engine/render';
+import {
+  defaultScheme,
+  oppositeColors,
+  otherMode,
+  schemeColors,
+} from '../../overlay/src/app/appearance/engine/palette';
+import {
+  renderedModes,
+  renderTheme,
+} from '../../overlay/src/app/appearance/engine/render';
 import {
   checkCustomCss,
   decodeCssEscapes,
@@ -27,6 +36,8 @@ import {
 import {
   DEFAULT_THEME,
   HEADER_VARIANTS,
+  Theme,
+  ThemeColors,
   ITEM_LAYOUTS,
   RESULT_LAYOUTS,
 } from '../../overlay/src/app/appearance/engine/theme.model';
@@ -184,8 +195,11 @@ describe('renderer', () => {
 });
 
 describe('presets', () => {
-  it('has at least six valid, distinct presets', () => {
-    assert.ok(PRESETS.length >= 6);
+  it('has sixteen valid, distinct presets, without contrast warnings in either mode', () => {
+    assert.equal(PRESETS.length, 16);
+    for (const id of ['journal', 'heritage', 'brutalist', 'nordic', 'accessible', 'lab', 'avantgarde', 'editorial']) {
+      assert.ok(PRESETS.some((p) => p.id === id), id);
+    }
     const looks = new Set(PRESETS.map((p) => JSON.stringify([p.theme.colors.primary, p.theme.header.variant, p.theme.results.layout])));
     assert.equal(looks.size, PRESETS.length);
     for (const p of PRESETS) {
@@ -224,6 +238,104 @@ describe('derived palettes', () => {
         const { theme, errors } = validateTheme({ mode, colors });
         assert.deepEqual(errors, [], `${primary} ${mode}`);
         assert.deepEqual(renderTheme(theme).warnings, [], `${primary} ${mode}`);
+      }
+    }
+  });
+});
+
+/** The colour pairs visitors read, with the minimum ratio for each. */
+function readablePairs(c: ThemeColors): [string, number, number][] {
+  return [
+    ['text', contrast(c.text, c.background), 4.5],
+    ['muted', contrast(c.muted, c.background), 4.5],
+    ['link', contrast(c.link, c.background), 4.5],
+    ['header', contrast(c.headerText, c.headerBg), 4.5],
+    ['nav', contrast(c.navText, c.navBg), 4.5],
+    ['footer', contrast(c.footerText, c.footerBg), 4.5],
+    ['primary', contrast(c.primary, c.background), 3],
+  ];
+}
+
+describe('light/dark switch', () => {
+  const themeOf = (input: unknown): Theme => validateTheme(input).theme;
+
+  it('accepts themes saved before the switch existed', () => {
+    const old = { ...JSON.parse(JSON.stringify(PRESETS.find((p) => p.id === 'gallery').theme)) };
+    delete old.scheme;
+    const { theme, errors } = validateTheme(old);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(theme.scheme, { default: 'theme', toggle: true, alternate: {} });
+    assert.equal(defaultScheme(theme), 'dark');
+    assert.equal(renderTheme(theme).attrs['data-bs-theme'], 'dark');
+  });
+  it('validates the scheme settings', () => {
+    const { theme, errors } = validateTheme({
+      scheme: { default: 'sepia', toggle: 'yes', alternate: { background: '#000', text: 'white; }', bogus: '#fff' } },
+    });
+    assert.equal(theme.scheme.default, 'theme');
+    assert.equal(theme.scheme.toggle, true);
+    assert.deepEqual(theme.scheme.alternate, { background: '#000' });
+    for (const fragment of ['scheme.default', 'scheme.toggle', 'scheme.alternate.text', 'scheme.alternate.bogus']) {
+      assert.ok(errors.some((e) => e.includes(fragment)), `expected an error about ${fragment}: ${errors.join(' | ')}`);
+    }
+    assert.ok(validateTheme({ scheme: { alternate: [] } }).errors.some((e) => e.startsWith('scheme.alternate')));
+  });
+  it('renders both modes, each scoped without raising specificity', () => {
+    const r = renderTheme(DEFAULT_THEME);
+    assert.match(r.css, /html:root:where\(\[data-bs-theme="light"\]\) \{/);
+    assert.match(r.css, /html:root:where\(\[data-bs-theme="dark"\]\) \{/);
+    assert.match(r.css, /color-scheme: dark;/);
+    assert.equal(r.attrs['data-ap-scheme'], 'light');
+    assert.equal(r.attrs['data-ap-toggle'], '');
+    assert.equal((r.css.match(/{/g) ?? []).length, (r.css.match(/}/g) ?? []).length);
+  });
+  it('renders one mode when visitors cannot switch', () => {
+    const fixed = themeOf({ scheme: { toggle: false } });
+    assert.deepEqual(renderedModes(fixed), ['light']);
+    const r = renderTheme(fixed);
+    assert.doesNotMatch(r.css, /data-bs-theme="dark"/);
+    assert.equal(r.attrs['data-ap-toggle'], undefined);
+    const forcedDark = themeOf({ scheme: { toggle: false, default: 'dark' } });
+    assert.deepEqual(renderedModes(forcedDark), ['dark']);
+    assert.equal(renderTheme(forcedDark).attrs['data-bs-theme'], 'dark');
+    // following the device needs both, whatever the switch
+    assert.deepEqual(renderedModes(themeOf({ scheme: { toggle: false, default: 'system' } })), ['light', 'dark']);
+    assert.equal(renderTheme(themeOf({ scheme: { default: 'system' } })).attrs['data-ap-scheme'], 'system');
+  });
+  it('derives a readable opposite palette for every preset', () => {
+    for (const p of PRESETS) {
+      for (const mode of ['light', 'dark'] as const) {
+        for (const [what, ratio, min] of readablePairs(schemeColors(p.theme, mode))) {
+          assert.ok(ratio >= min, `${p.id} ${mode} ${what}: ${ratio.toFixed(2)} < ${min}`);
+        }
+      }
+      assert.ok(renderTheme(p.theme).warnings.length === 0, p.id);
+    }
+  });
+  it('derives readable opposites from palettes derived from one colour', async () => {
+    const { derivePalette } = await import('../../overlay/src/app/appearance/engine/palette');
+    for (const primary of ['#1f3a5f', '#ffcc00', '#e91e63', '#00897b', '#777777', '#000000', '#ffffff']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const opposite = oppositeColors(derivePalette(primary, mode), mode);
+        for (const [what, ratio, min] of readablePairs(opposite)) {
+          assert.ok(ratio >= min, `${primary} ${mode}->${otherMode(mode)} ${what}: ${ratio.toFixed(2)} < ${min}`);
+        }
+        const { theme } = validateTheme({ mode, colors: derivePalette(primary, mode) });
+        assert.deepEqual(renderTheme(theme).warnings, [], `${primary} ${mode}`);
+      }
+    }
+  });
+  it('keeps hand-set colours of the opposite mode', () => {
+    const theme = themeOf({ scheme: { alternate: { link: '#ffcc00' } } });
+    assert.equal(schemeColors(theme, 'dark').link, '#ffcc00');
+    assert.equal(schemeColors(theme, 'light'), theme.colors);
+  });
+  it('keeps the high-contrast preset at WCAG AAA (7:1) in both modes', () => {
+    const p = PRESETS.find((x) => x.id === 'accessible');
+    for (const mode of ['light', 'dark'] as const) {
+      const c = schemeColors(p.theme, mode);
+      for (const [what, ratio] of readablePairs(c).filter(([w]) => w !== 'primary')) {
+        assert.ok(ratio >= 7, `${mode} ${what}: ${ratio.toFixed(2)}`);
       }
     }
   });

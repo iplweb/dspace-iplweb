@@ -22,6 +22,15 @@
         </button>
       }
     </div>
+    <div class="ap-devices btn-group" role="group" [attr.aria-label]="'appearance.preview-mode' | translate">
+      @for (m of modes; track m) {
+        <button type="button" class="btn btn-sm" [class.active]="shownMode === m" (click)="previewIn(m)"
+          [attr.aria-pressed]="shownMode === m" [title]="'appearance.preview-mode.' + m | translate">
+          <i class="fas" [class.fa-sun]="m === 'light'" [class.fa-moon]="m === 'dark'" aria-hidden="true"></i>
+          <span class="visually-hidden">{{ 'appearance.preview-mode.' + m | translate }}</span>
+        </button>
+      }
+    </div>
     <div class="ap-actions">
       <button type="button" class="btn btn-sm btn-light" (click)="undo()" [disabled]="!canUndo" [title]="'appearance.undo' | translate">
         <i class="fas fa-rotate-left" aria-hidden="true"></i><span class="visually-hidden">{{ 'appearance.undo' | translate }}</span>
@@ -119,6 +128,43 @@
                 <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> {{ 'appearance.colors.derive' | translate }}
               </button>
             </div>
+            <fieldset class="ap-scheme">
+              <legend class="form-label">{{ 'appearance.scheme' | translate }}</legend>
+              <label class="form-label small" for="ap-scheme-default">{{ 'appearance.scheme.default' | translate }}</label>
+              <select id="ap-scheme-default" class="form-select form-select-sm" [ngModel]="draft.scheme.default"
+                (ngModelChange)="set('scheme.default', $event)">
+                @for (d of schemeDefaults; track d) {
+                  <option [value]="d">{{ 'appearance.scheme.default.' + d | translate: { mode: ('appearance.mode.' + draft.mode | translate) } }}</option>
+                }
+              </select>
+              <div class="form-check mt-2">
+                <input id="ap-scheme-toggle" type="checkbox" class="form-check-input" [ngModel]="draft.scheme.toggle"
+                  (ngModelChange)="set('scheme.toggle', $event)">
+                <label class="form-check-label small" for="ap-scheme-toggle">{{ 'appearance.scheme.toggle' | translate }}</label>
+              </div>
+              <div class="ap-row mt-2">
+                <span class="small">{{ 'appearance.scheme.edit' | translate }}</span>
+                <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="'appearance.scheme.edit' | translate">
+                  @for (m of modes; track m) {
+                    <button type="button" class="btn btn-outline-secondary" [class.active]="shownMode === m" (click)="previewIn(m)"
+                      [attr.aria-pressed]="shownMode === m">
+                      <i class="fas" [class.fa-sun]="m === 'light'" [class.fa-moon]="m === 'dark'" aria-hidden="true"></i>
+                      {{ 'appearance.mode.' + m | translate }}
+                    </button>
+                  }
+                </div>
+              </div>
+              @if (editingAlternate) {
+                <p class="small mt-2 mb-0">
+                  {{ 'appearance.scheme.alternate' | translate }}
+                  @if (alternateCount) {
+                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="resetAlternate()">
+                      {{ 'appearance.scheme.alternate.reset-all' | translate }}
+                    </button>
+                  }
+                </p>
+              }
+            </fieldset>
             @if (warnings.length) {
               <ul class="ap-warnings">
                 @for (w of warnings; track w) {
@@ -137,6 +183,13 @@
                   </label>
                   <input type="text" class="form-control form-control-sm font-monospace" [class.is-invalid]="!isColorValid(key)"
                     [ngModel]="colorText[key]" (ngModelChange)="typeColor(key, $event)" [attr.aria-label]="'appearance.color.' + key | translate">
+                  @if (isOverridden(key)) {
+                    <button type="button" class="btn btn-link btn-sm p-0 ap-color-reset" (click)="resetColor(key)"
+                      [title]="'appearance.scheme.alternate.reset' | translate">
+                      <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                      <span class="visually-hidden">{{ 'appearance.scheme.alternate.reset' | translate }}</span>
+                    </button>
+                  }
                   @if (key === 'bannerOverlay') {
                     <input type="range" class="form-range ap-alpha" min="0" max="100" [ngModel]="alpha(key)"
                       (ngModelChange)="setAlpha(key, $event)" [attr.aria-label]="'appearance.color.opacity' | translate">
