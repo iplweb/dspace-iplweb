@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_history_summary.html" import summary_text %}
+{% block title %}{{ t("history.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("history.title") }}</h1>
+<p class="lead">{{ t("history.intro") }}</p>
+{% if not rows %}
+<p class="empty">{{ t("history.empty") }}</p>
+{% else %}
+<table class="settings history">
+  <thead><tr><th scope="col">{{ t("history.col.time") }}</th><th scope="col">{{ t("history.col.tool") }}</th><th scope="col">{{ t("history.col.changes") }}</th><th scope="col"><span class="visually-hidden">{{ t("history.view") }}</span></th></tr></thead>
+  <tbody>
+  {% for snap, summary in rows %}
+  <tr>
+    <td><time datetime="{{ snap.time }}">{{ snap.time|replace("T", " ")|replace("Z", " UTC") }}</time>{% if snap.user %}<div class="key-small">{{ snap.user }}</div>{% endif %}</td>
+    <td>{{ t("history.tool." ~ snap.tool) if snap.tool in ("web", "tui", "restore", "web-restore", "manual") else snap.tool }}{% if snap.label == "before-restore" %}<div class="small muted">{{ t("history.before_restore") }}</div>{% endif %}</td>
+    <td>{{ summary_text(t, summary) }}</td>
+    <td><a class="button" href="/history/view?id={{ snap.id|urlencode }}">{{ t("history.view") }}</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<p class="muted small">{{ t("history.make_help") }}</p>
+{% endblock %}

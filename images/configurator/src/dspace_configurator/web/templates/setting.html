@@ -2,7 +2,7 @@
 {% import "macros.html" as m %}
 {% block title %}{{ fv.label }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/group/{{ group.id }}">{{ group.name[lang] }}</a> › <span>{{ source }}</span>
+<p class="crumbs"><a href="/group/{{ group.id }}">{{ t.group_name(group) }}</a> › <span>{{ source }}</span>
   {% if back and back != "/group/" ~ group.id %} · <a href="{{ back }}">{{ t("setting.back") }}</a>{% endif %}</p>
 <h1>{{ fv.label }}</h1>
 {% if fv.featured %}<p class="key-line"><code>{{ s.key }}</code></p>{% endif %}

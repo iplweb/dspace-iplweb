@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from dspace_configurator import i18n
 from dspace_configurator.core.catalog import Catalog
 from dspace_configurator.core.essentials import OK, SUGGEST, TODO, checklist
 from dspace_configurator.core.groups import ADVANCED, GROUPS, GROUPS_BY_ID, Index, classify, is_secret, source
@@ -65,12 +66,16 @@ def test_classify(scope, key, group, expected):
     assert classify(Setting(scope=scope, key=key, env=key, group=group)) == expected
 
 
-def test_groups_and_featured_have_both_languages():
+def test_groups_and_featured_have_texts():
+    for lang in ("pl", "en"):
+        catalog = i18n.CATALOGS[lang]
+        for g in GROUPS:
+            assert catalog[f"groups.{g.id}.name"] and catalog[f"groups.{g.id}.description"]
+            for f in g.featured:
+                assert catalog[f"{f.i18n_key}.label"], f.key
+                assert all(catalog[f"{f.i18n_key}.choice:{c}"] for c in f.choices), f.key
     for g in GROUPS:
-        assert g.name["pl"] and g.name["en"] and g.description["pl"] and g.description["en"]
         for f in g.featured:
-            assert f.label["pl"] and f.label["en"], f.key
-            assert not f.help or (f.help["pl"] and f.help["en"]), f.key
             # a featured setting is shown in the group it belongs to
             assert classify(Setting(scope=f.scope, key=f.key, env=f.key, group=_file_of(f.key))) == g.id, f.key
 

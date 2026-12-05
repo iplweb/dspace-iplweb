@@ -43,6 +43,21 @@ def main(argv: list[str] | None = None) -> int:
     services.add_argument("--project", default=DEFAULT_PROJECT)
     services.add_argument("keys", nargs="+")
 
+    hist = sub.add_parser("history", help="configuration snapshots: snapshot, finish, list, diff, restore")
+    hist.add_argument("--project", default=DEFAULT_PROJECT)
+    hist_sub = hist.add_subparsers(dest="action", required=True)
+    snap = hist_sub.add_parser("snapshot", help="save the current configuration; prints the snapshot id")
+    snap.add_argument("--tool", default="manual", help="what is about to change it (web, tui, ...)")
+    snap.add_argument("--label", default="")
+    fin = hist_sub.add_parser("finish", help="after a session: drop the snapshot if nothing changed")
+    fin.add_argument("id")
+    hist_sub.add_parser("list", help="list the snapshots, newest first")
+    diff = hist_sub.add_parser("diff", help="differences between a snapshot and now (secrets masked)")
+    diff.add_argument("id")
+    rest = hist_sub.add_parser("restore", help="restore a snapshot (the current state is saved first)")
+    rest.add_argument("id")
+    rest.add_argument("--yes", action="store_true", help="do not ask")
+
     args = parser.parse_args(argv)
     command = args.command or "tui"
 
@@ -66,6 +81,11 @@ def main(argv: list[str] | None = None) -> int:
         compose = Compose.load([Path(args.project) / "docker-compose.yml"])
         print(" ".join(affected_services(args.keys, compose)))
         return 0
+
+    if command == "history":
+        from .history_cli import run_history
+
+        return run_history(args)
 
     project = Path(getattr(args, "project", DEFAULT_PROJECT))
     if not (project / ".env").exists():

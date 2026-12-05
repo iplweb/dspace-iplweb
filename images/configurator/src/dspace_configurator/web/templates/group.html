@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% import "site_macros.html" as sm %}
-{% block title %}{{ group.name[lang] }}{% endblock %}
+{% block title %}{{ t.group_name(group) }}{% endblock %}
 {% block content %}
-<h1>{{ group.name[lang] }}</h1>
-<p class="lead">{{ group.description[lang] }}</p>
+<h1>{{ t.group_name(group) }}</h1>
+<p class="lead">{{ t.group_description(group) }}</p>
 
 {% if featured %}
 <form method="post" action="/settings/save" class="settings-form" id="form" data-track>
@@ -131,7 +131,7 @@
       <button type="submit">{{ t("group.filter_button") }}</button>
       <a href="/group/{{ group.id }}">{{ t("group.hide_all") }}</a>
     </form>
-    {% if sub %}<p class="crumbs"><a href="/group/{{ group.id }}#all">{{ group.name[lang] }}</a> › <strong>{{ sub }}</strong></p>{% endif %}
+    {% if sub %}<p class="crumbs"><a href="/group/{{ group.id }}#all">{{ t.group_name(group) }}</a> › <strong>{{ sub }}</strong></p>{% endif %}
     <p class="muted small">{{ t("group.count", n=listed_total) }}{% if pages > 1 %} · {{ t("pager.page_of", page=page, pages=pages) }}{% endif %}</p>
     {% if not sections %}<p class="empty">{{ t("group.nothing") }}</p>{% endif %}
     {% for src, items in sections %}

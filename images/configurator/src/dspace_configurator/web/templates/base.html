@@ -16,10 +16,18 @@
     <input type="search" name="q" id="topq" value="{{ q if q is defined else '' }}" placeholder="{{ t('search.placeholder') }}" autocomplete="off">
     <button type="submit">{{ t("search.button") }}</button>
   </form>
-  <nav class="langs" aria-label="{{ t('app.language') }}">
-    {% for code, url in lang_links.items() %}<a href="{{ url }}" {% if code == lang %}aria-current="true" class="active"{% endif %} hreflang="{{ code }}">{{ code|upper }}</a>{% endfor %}
-  </nav>
+  <form method="get" action="{{ request.url.path }}" class="langs" id="langform">
+    {% for k, v in lang_keep %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label for="langsel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5s-1.3 6.7-3.9 9.5M12 2.5C9.4 5.3 8.1 8.5 8.1 12s1.3 6.7 3.9 9.5"/></svg><span class="visually-hidden">{{ t("app.language") }}{% if lang != "en" %} (Language){% endif %}</span></label>
+    <select name="lang" id="langsel">
+      {% for code, name in languages %}<option value="{{ code }}" lang="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button type="submit">{{ t("app.language_apply") }}</button>
+  </form>
 </header>
+{% if t.machine_translated %}
+<p class="mt-note" role="note">{{ t("app.machine_translated") }} <a href="https://github.com/iplweb/dspace-iplweb/blob/main/docs/configurator.md#translations" hreflang="en">{{ t("app.corrections_link") }}</a></p>
+{% endif %}
 <div class="layout">
   <nav class="side" aria-label="{{ t('nav.label') }}">
     <a href="/start" class="side-start{% if nav == 'start' %} active{% endif %}" {% if nav == 'start' %}aria-current="page"{% endif %}>
@@ -29,12 +37,13 @@
     <ul>
     {% for g in groups %}
       <li><a href="/group/{{ g.id }}" class="{% if nav == g.id %}active{% endif %}{% if g.id == 'advanced' %} side-advanced{% endif %}" {% if nav == g.id %}aria-current="page"{% endif %}>
-        <span>{{ g.name[lang] }}</span>{% if changed_by_group[g.id] %}<span class="badge" title="{{ t('nav.changed_title') }}">{{ changed_by_group[g.id] }}</span>{% endif %}</a></li>
+        <span>{{ t.group_name(g) }}</span>{% if changed_by_group[g.id] %}<span class="badge" title="{{ t('nav.changed_title') }}">{{ changed_by_group[g.id] }}</span>{% endif %}</a></li>
     {% endfor %}
     </ul>
     <a href="/summary" class="side-summary{% if nav == 'summary' %} active{% endif %}" {% if nav == 'summary' %}aria-current="page"{% endif %}>
       <span>{{ t("nav.summary") }}</span>{% if pending_recreate or pending_restart %}<span class="badge pending">{{ (pending_recreate + pending_restart)|length }}</span>{% endif %}
     </a>
+    <a href="/history" class="side-history{% if nav == 'history' %} active{% endif %}" {% if nav == 'history' %}aria-current="page"{% endif %}><span>{{ t("nav.history") }}</span></a>
   </nav>
   <main id="content">
   {% if nav and not session.finished and (pending_recreate or pending_restart) and nav != 'summary' %}

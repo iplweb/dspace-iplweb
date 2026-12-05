@@ -9,6 +9,8 @@
 # On a desktop the browser opens; over SSH the script prints the tunnel command.
 # Ctrl-C here or "Finish" in the browser ends the session; then
 # scripts/configure-apply.sh asks what to recreate/restart.
+# The configuration is saved before the session (scripts/config-history.sh);
+# the snapshot is kept only if the session changed something.
 set -euo pipefail
 
 image="${1:?usage: $0 CONFIGURATOR_IMAGE}"
@@ -24,6 +26,7 @@ fi
 name="dspace-configurator-web-$$"
 CONFIGURATOR_TOKEN="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
 export CONFIGURATOR_TOKEN
+snapshot="$(scripts/config-history.sh "$image" snapshot --tool web)"
 rm -f .configure-apply .configure-restart
 
 # An absolute SITE_DIR lies outside the project directory: mount it as well.
@@ -34,8 +37,17 @@ case "$site_dir" in
     /*) site_args=(-v "$site_dir:/site" -e CONFIGURATOR_SITE=/site) ;;
 esac
 
+finish_snapshot() {
+    if [ -n "${snapshot:-}" ]; then
+        local id="$snapshot"
+        snapshot=""
+        scripts/config-history.sh "$image" finish "$id"
+    fi
+}
+
 cleanup() {
     docker rm -f "$name" >/dev/null 2>&1 || :  # already gone
+    finish_snapshot
     if [ -n "${logs_pid:-}" ]; then kill "$logs_pid" 2>/dev/null || :; fi  # already ended
 }
 trap cleanup EXIT
@@ -45,7 +57,7 @@ docker run -d --name "$name" \
     --cap-drop ALL --security-opt no-new-privileges \
     --read-only --tmpfs /tmp \
     -v "$PWD:/project" ${site_args[@]+"${site_args[@]}"} \
-    -e CONFIGURATOR_TOKEN \
+    -e CONFIGURATOR_TOKEN -e CONFIGURATOR_USER="${USER:-$(id -un)}" -e CONFIG_HISTORY_KEEP \
     -p 127.0.0.1::8000 \
     "$image" web --host 0.0.0.0 --port 8000 >/dev/null
 
@@ -99,6 +111,7 @@ trap - INT TERM
 kill "$logs_pid" 2>/dev/null || :  # already ended
 wait "$logs_pid" 2>/dev/null || :  # killed above
 logs_pid=""
+finish_snapshot
 if [ "$status" != 0 ]; then
     echo "The configurator exited with status ${status:-unknown}:" >&2
     docker logs --tail 20 "$name" >&2

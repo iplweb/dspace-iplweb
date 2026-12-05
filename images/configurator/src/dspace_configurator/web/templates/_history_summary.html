@@ -1,0 +1,13 @@
+{# one snapshot's change summary: env keys, site files, postgres #}
+{% macro summary_text(t, summary) %}
+{% if summary is none %}<span class="muted">{{ t("history.open") }}</span>
+{% elif not (summary.env_keys or summary.site_added or summary.site_changed or summary.site_removed or summary.postgres) %}<span class="muted">{{ t("history.no_changes") }}</span>
+{% else %}
+<ul class="hist-changes">
+  {% if summary.env_keys %}<li>{{ t("history.changed_env", n=summary.env_keys|length) }}: {% for k in summary.env_keys[:6] %}<code>{{ k }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% if summary.env_keys|length > 6 %} …{% endif %}</li>{% endif %}
+  {% set site_n = (summary.site_added + summary.site_changed + summary.site_removed)|length %}
+  {% if site_n %}<li>{{ t("history.changed_site", n=site_n) }}: {% for k in (summary.site_added + summary.site_changed + summary.site_removed)[:4] %}<code>{{ k[5:] }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% if site_n > 4 %} …{% endif %}</li>{% endif %}
+  {% if summary.postgres %}<li>{{ t("history.changed_postgres") }}</li>{% endif %}
+</ul>
+{% endif %}
+{% endmacro %}
