@@ -13,12 +13,17 @@ every container start. After changing a file, restart the service:
 Removing a file and restarting brings back the upstream content.
 
 Active by default: `license/default.license` (a generic Polish deposit licence)
-and `license/default_en.license` (its English version). Have them reviewed by
-your institution and adapt them before the repository goes live.
+and `license/default_en.license` (its English version), `texts/privacy.{pl,en}.html`
+(privacy statement) and `texts/end-user-agreement.{pl,en}.html` (end user
+agreement). They are generic templates, not legal advice: fill in the places in
+`[brackets]`, have them reviewed by your institution and remove the note at the
+top before the repository goes live.
 
 The privacy statement, the end user agreement and the deposit licence here are
-only the initial texts: a DSpace administrator can replace them in the UI
-(*Edit CMS metadata*), and what is saved there wins (docs/site.md).
+the initial texts: at start the backend copies each into the UI once per
+language (*Site texts* in the administrator menu), where an administrator edits
+them; what is saved there wins. After editing a file here, `make reseed-texts`
+copies it into the UI again, overwriting the UI text (docs/site.md).
 
 | Path | What it does | Service |
 |---|---|---|
@@ -27,8 +32,8 @@ only the initial texts: a DSpace administrator can replace them in the UI
 | `branding/banner.{jpg,webp}` | home page banner (about 2000 px wide) | frontend |
 | `css/*.css` | appended to the theme stylesheet, in name order | frontend |
 | `i18n/<lang>.json` | translation overrides, `{"key": "text"}` | frontend |
-| `texts/privacy.<lang>.html` | privacy statement (HTML fragment) | frontend |
-| `texts/end-user-agreement.<lang>.html` | end user agreement (HTML fragment) | frontend |
+| `texts/privacy.<lang>.html` | privacy statement (HTML fragment) | frontend, backend |
+| `texts/end-user-agreement.<lang>.html` | end user agreement (HTML fragment) | frontend, backend |
 | `ui/config.yml` | extra UI configuration (same format as config.yml) | frontend |
 | `license/default.license` | deposit licence shown at submission | backend, cron |
 | `license/default_<lang>.license` | deposit licence for one UI language | backend, cron |

@@ -12,6 +12,11 @@ ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
 COPY overlay/ /app/
 RUN --mount=type=cache,target=/root/.npm npm ci
+# Visual editor of "Site texts" (overlay src/app/admin/admin-edit-cms-metadata):
+# TipTap, framework-independent (no Angular peer dependency), pinned.
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --no-save --no-audit --no-fund \
+        @tiptap/core@3.35.1 @tiptap/pm@3.35.1 @tiptap/starter-kit@3.35.1 @tiptap/extension-image@3.35.1
 # Translation fixes (i18n/<lang>.overrides.json5) on top of upstream files.
 COPY i18n/ /tmp/i18n/
 RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n

@@ -76,6 +76,24 @@ patch(EUA, (src) => {
     `} @else if (siteText && siteText !== '${key}') {\n  ${siteDiv()}\n} @else {`);
 });
 
+// Footer: upstream shows the "top footer" (Site "dspace.cms.footer", editable
+// in Site texts) only with homePage.showTopFooter, which otherwise shows
+// placeholder Lorem ipsum. Show the text whenever it is set; the placeholder
+// still only with showTopFooter.
+const FOOTER = 'src/app/footer/footer.component.html';
+patch(FOOTER, (src) => {
+  const before = '  @if (showTopFooter) {\n    <div class="top-footer">\n' +
+    '      @if (footerMetadataValue$ | async; as footerMetadataValue) {\n' +
+    '        <ds-markdown-viewer [value]="footerMetadataValue"></ds-markdown-viewer>\n';
+  if (!src.includes(before)) {
+    throw new Error(`${FOOTER}: expected the "@if (showTopFooter)" block with footerMetadataValue$`);
+  }
+  return `${MARK}\n@let footerText = footerMetadataValue$ | async;\n` + src.replace(before,
+    '  @if (showTopFooter || footerText) {\n    <div class="top-footer">\n' +
+    '      @if (footerText; as footerMetadataValue) {\n' +
+    '        <div class="container py-3"><ds-markdown-viewer [value]="footerMetadataValue"></ds-markdown-viewer></div>\n');
+});
+
 // The two components come from images/frontend/overlay (Site metadata with the
 // dspace-iplweb language rule); fail if the overlay was not applied.
 for (const file of [PRIVACY, EUA]) {
