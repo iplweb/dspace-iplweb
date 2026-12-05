@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin reseed-texts backup import web-configure configure configurator-image config-reference db-autotune
+.PHONY: help init check-version build push up down ps logs dspace create-admin reseed-texts backup import web-configure configure configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify
 
 help:
 	@echo "dspace-iplweb $(TAG)"
@@ -19,8 +19,13 @@ help:
 	@echo "  make create-admin   create the first administrator from ADMIN_* in .env"
 	@echo "  make reseed-texts   overwrite the UI-edited privacy statement, user agreement and licence with site/ (asks first)"
 	@echo "  make backup         pg_dump into backups/"
-	@echo "  make import DB=… ASSETSTORE=…   import an existing DSpace (see scripts/import.sh)"
+	@echo "  make import DB=… ASSETSTORE=… [STATISTICS=dir]   import an existing DSpace (see scripts/import.sh)"
 	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
+	@echo "  make adopt-report   take over a classic DSpace 7/8/9 on this server: what is there (read-only)"
+	@echo "  make adopt-propose  .env + site/ proposal in adopt/proposal/ (INSTALL=1 puts them in place)"
+	@echo "  make adopt          stop the old DSpace, dump, export statistics, import, verify (asks first)"
+	@echo "  make adopt-verify   compare the old and the new installation again"
+	@echo "                      (ADOPT_ARGS='--dspace-dir /opt/dspace ...', see docs/adopt.md)"
 
 init:
 	@test ! -e .env || { echo ".env already exists, not touching it"; exit 1; }
@@ -90,7 +95,7 @@ backup:
 	@ls -lh backups | tail -1
 
 import:
-	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)"
+	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)" $(if $(STATISTICS),--statistics "$(STATISTICS)")
 
 # The configurator runs with plain "docker run": "docker compose run" would rebuild
 # the backend and frontend images first (they are its build contexts).
@@ -120,3 +125,20 @@ config-reference: configurator-image
 #   make db-autotune [DRY_RUN=1] [DIR=/path] [FORCE=1]
 db-autotune:
 	@scripts/db-autotune.sh $(if $(DRY_RUN),--dry-run) $(if $(DIR),--dir "$(DIR)") $(if $(FORCE),--force)
+
+# Taking over a DSpace 7/8/9 installed the classic way on this server (Tomcat,
+# pm2, system Solr and PostgreSQL), see docs/adopt.md. scripts/adopt.py needs only
+# python3; run as root so that it can read the old configuration and crontabs.
+ADOPT = python3 scripts/adopt.py
+
+adopt-report:
+	@$(ADOPT) report $(ADOPT_ARGS)
+
+adopt-propose:
+	@$(ADOPT) propose $(if $(INSTALL),--install) $(ADOPT_ARGS)
+
+adopt:
+	@$(ADOPT) migrate $(ADOPT_ARGS)
+
+adopt-verify:
+	@$(ADOPT) verify $(ADOPT_ARGS)

@@ -12,3 +12,4 @@ postgres/postgresql.env
 postgres/postgresql.local.env
 .configure-restart
 .configure-backup/
+/adopt/

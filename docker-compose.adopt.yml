@@ -1,0 +1,13 @@
+# Adopted installation (make adopt, docs/adopt.md): the assetstore stays in the
+# directory the old DSpace used, bind-mounted instead of the "assetstore" volume.
+# In .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.adopt.yml
+#   ASSETSTORE_DIR=/dspace/assetstore
+# (with docker-compose.behind-proxy.yml too, list all three files.)
+services:
+  backend:
+    volumes:
+      - ${ASSETSTORE_DIR:?set ASSETSTORE_DIR in .env (docker-compose.adopt.yml)}:/dspace/assetstore
+  cron:
+    volumes:
+      - ${ASSETSTORE_DIR:?set ASSETSTORE_DIR in .env (docker-compose.adopt.yml)}:/dspace/assetstore
