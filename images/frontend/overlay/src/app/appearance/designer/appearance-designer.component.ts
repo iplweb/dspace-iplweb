@@ -100,6 +100,7 @@ import {
   FOOTER_VARIANTS,
   HEADER_VARIANTS,
   HEADING_CASES,
+  hiddenSections,
   HOME_SECTIONS,
   HomeSection,
   ITEM_LAYOUTS,
@@ -800,14 +801,18 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       return;
     }
     [list[index], list[target]] = [list[target], list[index]];
-    this.set('home.order', list.filter((s) => s.visible).map((s) => s.id));
-    // keep hidden sections where the user put them in the editor list
-    this.sections = list;
+    this.setSections(list);
   }
 
   toggleSection(index: number): void {
-    const list = this.sections.map((s, i) => (i === index ? { ...s, visible: !s.visible } : s));
-    this.set('home.order', list.filter((s) => s.visible).map((s) => s.id));
+    this.setSections(this.sections.map((s, i) => (i === index ? { ...s, visible: !s.visible } : s)));
+  }
+
+  /** Order and hidden sections together: a hidden late section (e.g. news) must stay hidden when read back. */
+  private setSections(list: { id: HomeSection, visible: boolean }[]): void {
+    const order = list.filter((s) => s.visible).map((s) => s.id);
+    this.set('home', { ...this.draft.home, order, hidden: hiddenSections(order) });
+    // keep hidden sections where the user put them in the editor list
     this.sections = list;
   }
 

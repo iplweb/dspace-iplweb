@@ -42,6 +42,9 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   display. New UI setting `homePage.news.pageSize` (default 5, 0 hides the
   block; `DSPACE_HOMEPAGE_NEWS_PAGESIZE`), in the configurator's *Appearance*
   group in all its languages.
+- Appearance designer: the news block is a home page section (*News* in the
+  *Home page* step) that can be moved or hidden; themes saved before show it
+  before the community list, all layouts include it.
 
 ### Fixed
 

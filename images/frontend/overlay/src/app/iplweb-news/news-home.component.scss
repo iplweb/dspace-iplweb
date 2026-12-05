@@ -4,13 +4,10 @@
   display: block;
 }
 
-// The appearance designer orders the home page sections with flex "order"
-// (1 = header ... 4 = communities, 5 = recent submissions). The block sits
-// before the community list in the template; give it the same order so it
-// stays there when a theme is published.
-:host-context(html[data-ap]) {
-  order: 4;
-}
+// Position on the home page: without a published theme the block stays where
+// the template puts it (after the search box, before the community list).
+// With a theme, the appearance engine gives it its flex "order" (or hides
+// it) like the other home page sections (section "news", engine/layouts.ts).
 
 .iplweb-news-home {
   margin: 1.5rem 0 2rem;

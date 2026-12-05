@@ -20,9 +20,11 @@ import {
   FOOTER_VARIANTS,
   HEADER_VARIANTS,
   HEADING_CASES,
+  hiddenSections,
   HOME_SECTIONS,
   HomeSection,
   ITEM_LAYOUTS,
+  LATE_SECTIONS,
   MODES,
   RECENT_STYLES,
   RESULT_LAYOUTS,
@@ -32,6 +34,7 @@ import {
   Theme,
   THEME_VERSION,
   WIDTHS,
+  withLateSection,
 } from './theme.model';
 
 export interface ThemeParseResult {
@@ -189,6 +192,28 @@ export function validateTheme(input: unknown, base: Theme = DEFAULT_THEME): Them
       out.home.order = order;
     }
   }
+  // home.hidden: the sections hidden on purpose. A stored order without
+  // `hidden` predates it: then only the order counts (hidden = none given).
+  let hidden: HomeSection[] = home.order !== undefined ? [] : [...(out.home.hidden ?? hiddenSections(out.home.order))];
+  if (home.hidden !== undefined) {
+    if (!Array.isArray(home.hidden)) {
+      errors.push('home.hidden: expected a list of sections');
+    } else {
+      hidden = [];
+      for (const v of home.hidden) {
+        if (typeof v === 'string' && (HOME_SECTIONS as readonly string[]).includes(v)) {
+          if (!hidden.includes(v as HomeSection)) hidden.push(v as HomeSection);
+        } else {
+          errors.push(`home.hidden: "${String(v)}" ignored (known: ${HOME_SECTIONS.join(', ')})`);
+        }
+      }
+    }
+  }
+  // A section added after the theme was stored is shown unless hidden on purpose.
+  for (const section of LATE_SECTIONS) {
+    if (!hidden.includes(section)) out.home.order = withLateSection(out.home.order, section);
+  }
+  out.home.hidden = hiddenSections(out.home.order);
   oneOf(home, 'home', 'recent', RECENT_STYLES, (v) => out.home.recent = v);
   oneOf(home, 'home', 'communities', COMMUNITY_STYLES, (v) => out.home.communities = v);
   oneOf(home, 'home', 'search', SEARCH_STYLES, (v) => out.home.search = v);

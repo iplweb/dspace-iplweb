@@ -180,6 +180,7 @@ ${H('bottom')} ds-notifications-board .notifications-wrapper.bottom { bottom: ca
     header: 'ds-home-page .home-header',
     banner: 'ds-home-page :is(ds-home-news, ds-home-coar)',
     search: 'ds-home-page ds-search-form',
+    news: 'ds-home-page ds-iplweb-news-home',
     communities: 'ds-home-page ds-top-level-community-list',
     recent: 'ds-home-page ds-recent-item-list',
   };

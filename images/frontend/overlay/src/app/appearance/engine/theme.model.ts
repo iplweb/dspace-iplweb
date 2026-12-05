@@ -5,7 +5,7 @@ export const THEME_VERSION = 1;
 
 export const HEADER_VARIANTS = ['classic', 'centered', 'compact', 'side', 'bottom', 'overlay'] as const;
 export const BANNER_STYLES = ['image', 'tall', 'split', 'plain', 'none'] as const;
-export const HOME_SECTIONS = ['header', 'banner', 'search', 'communities', 'recent'] as const;
+export const HOME_SECTIONS = ['header', 'banner', 'search', 'news', 'communities', 'recent'] as const;
 export const RECENT_STYLES = ['list', 'cards', 'scroller'] as const;
 export const COMMUNITY_STYLES = ['list', 'cards'] as const;
 export const SEARCH_STYLES = ['standard', 'large'] as const;
@@ -25,6 +25,31 @@ export const DENSITIES = ['compact', 'normal', 'spacious'] as const;
 export type HeaderVariant = typeof HEADER_VARIANTS[number];
 export type BannerStyle = typeof BANNER_STYLES[number];
 export type HomeSection = typeof HOME_SECTIONS[number];
+
+/**
+ * Sections added after themes were first stored. A stored theme whose order
+ * does not mention one (and does not list it in `home.hidden`) predates it:
+ * the section is shown, placed before the community list (after the search
+ * box when there is no community list, else last). Older sections keep the
+ * original rule: not in the order = hidden.
+ */
+export const LATE_SECTIONS: readonly HomeSection[] = ['news'];
+
+/** Where a late section goes in an order that predates it. */
+export function withLateSection(order: HomeSection[], section: HomeSection): HomeSection[] {
+  if (order.includes(section)) return order;
+  const out = [...order];
+  const communities = out.indexOf('communities');
+  const search = out.indexOf('search');
+  const at = communities >= 0 ? communities : search >= 0 ? search + 1 : out.length;
+  out.splice(at, 0, section);
+  return out;
+}
+
+/** The sections an order leaves out (hidden), in their default order. */
+export function hiddenSections(order: readonly HomeSection[]): HomeSection[] {
+  return HOME_SECTIONS.filter((s) => !order.includes(s));
+}
 export type ResultLayout = typeof RESULT_LAYOUTS[number];
 export type FilterPosition = typeof FILTER_POSITIONS[number];
 export type ItemLayout = typeof ITEM_LAYOUTS[number];
@@ -109,6 +134,12 @@ export interface Theme {
     banner: BannerStyle;
     /** sections in display order; sections not listed are hidden */
     order: HomeSection[];
+    /**
+     * The sections hidden on purpose (always the complement of `order` after
+     * validation). Stored so that a hidden late section (LATE_SECTIONS) stays
+     * hidden instead of being read as a theme that predates it.
+     */
+    hidden: HomeSection[];
     recent: typeof RECENT_STYLES[number];
     communities: typeof COMMUNITY_STYLES[number];
     search: typeof SEARCH_STYLES[number];
@@ -191,10 +222,11 @@ export const DEFAULT_THEME: Theme = {
   },
   home: {
     banner: 'image',
-    order: ['header', 'banner', 'search', 'communities', 'recent'],
+    order: ['header', 'banner', 'search', 'news', 'communities', 'recent'],
     recent: 'list',
     communities: 'list',
     search: 'standard',
+    hidden: [],
   },
   results: {
     layout: 'list',
