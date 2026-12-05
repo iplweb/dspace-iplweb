@@ -540,10 +540,14 @@ export function renderTheme(theme: Theme): RenderedTheme {
 html[data-ap] .dropdown-menu :is(.dropdown-item, a.ds-menu-item, .username-email-wrapper) { border-radius: var(--bs-dropdown-item-border-radius); }`,
     // nothing widens the page on phones: the bottom footer links (cookies,
     // accessibility, ...) wrap; the home banner's shades (.container::before
-    // and ::after, 300px beyond the container) are clipped
+    // and ::after, 300px beyond the container) are clipped; a hidden button
+    // in a .row (range filter) got the row's width: 100% and stuck out;
+    // pagination wraps (large type)
     `html[data-ap] ds-footer .bottom-footer .content-container { max-width: 100%; }
 html[data-ap] ds-footer .bottom-footer .footer-info { flex-wrap: wrap; row-gap: .25rem; }
-html[data-ap] .background-image-container { overflow-x: clip; }`,
+html[data-ap] .background-image-container { overflow-x: clip; }
+html[data-ap] .row > .sr-only:not(:focus) { width: 1px; }
+html[data-ap] ngb-pagination .pagination { flex-wrap: wrap; }`,
     // current page in the top menu (class added at build time, see build.js):
     // a bar in the link's own colour (below in the bar, on the left in
     // drop-downs and the side column), so it reads wherever the menu is

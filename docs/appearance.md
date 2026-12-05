@@ -247,7 +247,9 @@ Two things broke that:
   escape it unless the scroller is positioned (recent items as a scroller).
 - DSpace's home banner draws shades 300px beyond its container
   (`.container::before/::after`); `.background-image-container` clips them.
-- The bottom footer links wrap.
+- The bottom footer links and the pagination wrap.
+- The hidden submit button of the date range filter (`.sr-only` in a
+  `.row`) got the row's `width: 100%`; it is kept at 1px.
 
 ### Two stages: page layout and colour scheme
 

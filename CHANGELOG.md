@@ -78,7 +78,9 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   loaded; they are read again when a stylesheet loads.
 - Other things that made the page wider than a phone screen: hidden
   screen-reader texts of the recent items scroller, the side shades of the
-  home banner (300px beyond the content), the bottom footer links (now wrap).
+  home banner (300px beyond the content), the bottom footer links (now wrap),
+  a hidden button of the date range filter, the pagination with large type
+  (now wraps).
 - Admin menu entries *Appearance* and *News* have fixed section ids (one entry
   each even if registered twice); the build fails if either is listed twice.
 
