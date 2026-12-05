@@ -8,6 +8,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Upstream fixes applied to the DSpace 10.1 sources as patch files
+  (`images/*/patches/`, the build fails if they stop applying):
+  - UI retries REST requests that get HTTP 429 (Too Many Requests), with a
+    notice (dspace-angular#6365); setting `rateLimitRetry`.
+  - OAI-PMH file links can point to the REST API: `oai.bitstream.url.type =
+    rest` (DSpace#12987, PR 13468); the default `ui` is unchanged.
+  - DOI lookups no longer leak memory (DSpace#13130, PR 13466).
+  The two new settings are in the configurator (*Address and proxy* and *OAI-PMH*).
+
 - Quick search ([docs/quick-search.md](docs/quick-search.md)): the `/` key or
   the header magnifier opens a search window; while typing, results appear in
   groups (items, authors with Person entities, communities and collections,

@@ -17,14 +17,18 @@ the unmodified upstream release tags, and everything below is added on top.
 - **Same DSpace.** Backend and UI are built from the official `DSpace/DSpace` and
   `DSpace/dspace-angular` tags (`dspace-10.1`). Our additions are new files plus
   a few small text patches that stop the build if upstream changes the patched
-  code, instead of silently drifting.
+  code, instead of silently drifting. The same holds for the upstream fixes we
+  apply before they are released (see [below](#fixes-from-upstream-not-yet-released)).
 - **Same data.** The database schema is the upstream one, migrated by DSpace
   itself. Our settings and texts are ordinary DSpace metadata on the Site object
   (`dspace.cms.*` fields from an extra registry file). The assetstore is
   untouched.
 - **Same interfaces.** The REST API, OAI-PMH, handles, statistics and Discovery
   behave as in standard DSpace, so harvesters, OpenAIRE and other clients see a
-  normal DSpace.
+  normal DSpace. One opt-in exception: with `oai.bitstream.url.type = rest`
+  OAI-PMH records link files to the REST API instead of the UI download page,
+  which changes the URLs harvesters see. The default (`ui`) keeps them as in
+  standard DSpace.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
   10.1; our extra metadata is simply unused there.
 - **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
@@ -68,6 +72,32 @@ In development (branches, not released yet):
 - header menus that stay on screen in every layout;
 - cleaner browse lists;
 - reading PDFs aloud with highlighting (planned).
+
+### Fixes from upstream not yet released
+
+Fixes we wrote and sent to DSpace, applied to the `dspace-10.1` sources as
+patch files (`images/backend/patches/`, `images/frontend/patches/`). `git apply`
+refuses a patch whose context does not match exactly, so a change upstream
+fails the build instead of drifting. A patch is removed once a DSpace release
+contains its fix.
+
+- **Retry after "too many requests"** (UI, [dspace-angular#6365](https://github.com/DSpace/dspace-angular/issues/6365)):
+  when a rate limiter or bot protection in front of the REST API answers HTTP
+  429, the UI waits as `Retry-After` says and retries read requests (up to 3
+  times), with a notice, instead of leaving the page half-loaded or sending the
+  visitor to the error page. Setting `rateLimitRetry` (`DSPACE_RATELIMITRETRY_ENABLED`,
+  in the configurator's *Address and proxy* group); texts in English and Polish.
+- **OAI-PMH file links to the REST API** (backend, [DSpace#12987](https://github.com/DSpace/DSpace/issues/12987),
+  [PR 13468](https://github.com/DSpace/DSpace/pull/13468)): new setting
+  `oai.bitstream.url.type` (`ui`, the default, or `rest`), in the configurator's
+  *OAI-PMH* group. `rest` links files as `/server/api/core/bitstreams/<uuid>/content`,
+  for harvesters that cannot get past bot protection in front of the UI. After
+  changing it, run `make dspace ARGS='oai import -c'` and ask aggregators for a
+  full re-harvest.
+- **Memory leak in DOI lookups** (backend, [DSpace#13130](https://github.com/DSpace/DSpace/issues/13130),
+  [PR 13466](https://github.com/DSpace/DSpace/pull/13466)): looking up the DOIs
+  of many items (exports, curation tasks, OAI import with DOIs configured) no
+  longer keeps every item in memory until the heap runs out.
 
 ### For administrators (installation and operations)
 

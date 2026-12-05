@@ -71,6 +71,7 @@ GROUPS: tuple[Group, ...] = (
             F(STACK, "UPSTREAM_PROXY_NETWORK"),
             F(BACKEND, "useProxies"),
             F(FRONTEND, "ui.rateLimiter.limit", unit="/ min"),
+            F(FRONTEND, "rateLimitRetry.enabled"),
         ),
     ),
     Group(
@@ -180,6 +181,7 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "oai.identifier.prefix"),
             F(BACKEND, "oai.cache.enabled"),
             F(BACKEND, "oai.harvester.autoStart"),
+            F(BACKEND, "oai.bitstream.url.type", choices=("ui", "rest")),
         ),
     ),
     Group(
@@ -360,6 +362,7 @@ _BACKEND_PREFIXES = (
 _FRONTEND_TOP = {
     "ui": "address",
     "rest": "address",
+    "rateLimitRetry": "address",
     "languages": "languages",
     "fallbackLanguage": "languages",
     "auth": "accounts",
