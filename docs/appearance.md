@@ -311,6 +311,27 @@ published in the database; *Publish* in the designer takes over from it.
   of every preset and derived palette in both modes, the SSRF address checks
   and the extraction.
 
+### Contrast rule for colour changes
+
+Every new or changed palette, preset or colour CSS must pass, in both light
+and dark mode:
+
+- the unit tests above: `contrastPairs()` (`engine/render.ts`) lists every
+  text/background pair the CSS paints (body, muted, links, buttons in all
+  states, badges, tables and stripes, forms, menus, header, footer, banner,
+  breadcrumbs, pagination) and the tests require WCAG AA for each (4.5:1
+  text, 3:1 icons and UI parts; AAA for the high-contrast palette);
+- the check on a running site, which measures the colours really painted
+  (including Bootstrap's table backgrounds):
+
+  ```
+  pip install playwright && playwright install chromium
+  python3 scripts/appearance-contrast.py http://localhost:8088 [/search ...]
+  ```
+
+Always look at `/statistics` and an item's statistics too: the tables there
+show a palette leak first. A palette with a contrast warning is not shipped.
+
 ## TODO
 
 - Per-preset sample images for the gallery look (the gallery and card results
