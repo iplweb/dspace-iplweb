@@ -490,6 +490,29 @@ Enable or disable the Discover filters on the homepage
 Number of news items shown on the home page (latest, pinned first); 0 hides the news block.  
 The items are edited by administrators in Administration &gt; News; all of them are at /news.
 
+## `citationExport`
+
+### `citationExport.enabled`
+
+`DSPACE_CITATIONEXPORT_ENABLED` · default: `true` · boolean
+
+dspace-iplweb: citation  
+"Cite" button next to the title of item pages (publications, datasets, plain items): a dialog  
+with the formatted reference (preview, copy, download) and files for reference managers.
+
+### `citationExport.defaultStyle`
+
+`DSPACE_CITATIONEXPORT_DEFAULTSTYLE` · default: `apa`
+
+Format selected until the visitor picks another one (the browser remembers the visitor's choice).
+
+### `citationExport.styles`
+
+`DSPACE_CITATIONEXPORT_STYLES` · default: empty
+
+Formats offered, in this order, separated by commas; empty: all of them.  
+Names: apa, mla, chicago, harvard, ieee, vancouver, iso690, iso690-numeric, bibtex, ris, csl-json
+
 ## `item`
 
 ### `item.edit.undoTimeout`

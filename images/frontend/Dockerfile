@@ -12,12 +12,17 @@ ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
 COPY overlay/ /app/
 RUN --mount=type=cache,target=/root/.npm npm ci
-# Visual HTML editor of "Site texts" and "End user agreement" (overlay
-# src/app/shared/iplweb-html-editor):
-# TipTap, framework-independent (no Angular peer dependency), pinned.
+# Libraries of our own components, pinned, in one install (a later
+# "npm install --no-save" would remove the packages of an earlier one):
+# - TipTap, the visual HTML editor of "Site texts" and "End user agreement"
+#   (overlay src/app/shared/iplweb-html-editor), framework-independent;
+# - citation-js (MIT; its CSL engine citeproc-js is CPAL-1.0 or AGPL-3.0),
+#   the citation export (overlay src/app/iplweb-citation, docs/citation.md),
+#   loaded lazily in the browser when the dialog opens.
 RUN --mount=type=cache,target=/root/.npm \
     npm install --no-save --no-audit --no-fund \
-        @tiptap/core@3.35.1 @tiptap/pm@3.35.1 @tiptap/starter-kit@3.35.1 @tiptap/extension-image@3.35.1
+        @tiptap/core@3.35.1 @tiptap/pm@3.35.1 @tiptap/starter-kit@3.35.1 @tiptap/extension-image@3.35.1 \
+        @citation-js/core@0.9.0 @citation-js/plugin-csl@0.9.0 @citation-js/plugin-bibtex@0.9.0 @citation-js/plugin-ris@0.9.0
 # Translation fixes (i18n/<lang>.overrides.json5) on top of upstream files.
 COPY i18n/ /tmp/i18n/
 RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
@@ -52,6 +57,14 @@ RUN node /tmp/news/build.js /app
 COPY quick-search/build.js /tmp/quick-search/build.js
 COPY quick-search/i18n/ /tmp/quick-search/i18n/
 RUN node /tmp/quick-search/build.js /app
+# Citation export (docs/citation.md; code in overlay src/app/iplweb-citation):
+# "Cite" next to the title of item pages opens a dialog with the reference in
+# a chosen style (CSL styles and the Polish locale bundled in assets/), copy
+# and download; citationExport settings and translations (citation/build.js).
+COPY citation/build.js /tmp/citation/build.js
+COPY citation/assets/ /tmp/citation/assets/
+COPY citation/i18n/ /tmp/citation/i18n/
+RUN node /tmp/citation/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \

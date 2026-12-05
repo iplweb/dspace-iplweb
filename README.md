@@ -63,6 +63,9 @@ the unmodified upstream release tags, and everything below is added on top.
   and news count, all in the configurator. The RSS icon can be switched off.
 
 In development (branches, not released yet):
+- a *Cite* button on item pages: the reference in APA, MLA, Chicago, Harvard,
+  IEEE, Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for
+  reference managers (see [docs/citation.md](docs/citation.md));
 - a self-hosted *Share* button instead of the third-party AddToAny bar;
 - admin sidebar colours matching the theme;
 - header menus that stay on screen in every layout;

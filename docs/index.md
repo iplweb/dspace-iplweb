@@ -9,6 +9,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 - [Configuration](configuration.md) — `.env`: DSpace and UI settings, languages,
   mail, public URL, running behind another reverse proxy
 - [Site content](site.md) — `site/`: logo, favicon, texts, licence, CSS
+- [Citation export](citation.md) — *Cite* on item pages: APA, MLA, Chicago, Harvard, IEEE, Vancouver, ISO 690, BibTeX, RIS, CSL-JSON
 - [Configurator](configurator.md) — `make web-configure` (browser: `.env` and `site/`), `make configure` (terminal)
 - [Database](database.md) — PostgreSQL resources and tuning (`make db-autotune`)
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`
