@@ -42,6 +42,10 @@ def test_service_mapping(project):
     assert affected_services(["dspace__P__name"], compose) == ["backend", "cron"]
     assert affected_services(["DSPACE_DEFAULTLANGUAGE"], compose) == ["frontend"]
     assert affected_services(["UI_INSTANCES"], compose) == ["frontend"]
+    # UI settings of the appearance/search groups
+    assert affected_services(["DSPACE_SEARCH_PAGESIZE"], compose) == ["frontend"]
+    assert affected_services(["DSPACE_HOMEPAGE_RECENTSUBMISSIONS_PAGESIZE"], compose) == ["frontend"]
+    assert affected_services(["websvc__P__opensearch__P__enable"], compose) == ["backend", "cron"]
     assert affected_services(["MCP_ACCESS_TOKEN_TTL"], compose) == ["mcp"]
     assert affected_services(["CRON_PORT"], compose) == ["cron"]  # no cron-auth service here
     assert affected_services(["POSTGRES_PASSWORD"], compose) == ["db", "backend", "cron"]

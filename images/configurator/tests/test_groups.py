@@ -52,6 +52,8 @@ def test_stack_duplicates_listed_once(project, catalog):
         (BACKEND, "crosswalk.mods.properties.MODS", "dspace.cfg", ADVANCED),
         (FRONTEND, "homePage.recentSubmissions.pageSize", "homePage", "appearance"),
         (FRONTEND, "auth.ui.timeUntilIdle", "auth", "accounts"),
+        (FRONTEND, "search.pageSize", "search", "search"),
+        (BACKEND, "websvc.opensearch.enable", "dspace.cfg", "search"),
         (FRONTEND, "cache.serverSide.debug", "cache", ADVANCED),
         (STACK, "DSPACE_PUBLIC_URL", "Site", "address"),
         (STACK, "POSTGRES_PASSWORD", "Secrets", "database"),

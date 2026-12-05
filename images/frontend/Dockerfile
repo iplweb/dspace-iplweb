@@ -27,6 +27,9 @@ RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
 COPY site/ /tmp/site/
 RUN node /tmp/site/patch-templates.js /app \
     && node /tmp/site/extract-defaults.js src/config/default-app-config.ts > /tmp/site/defaults.json
+# UI settings upstream lacks (settings/patch-settings.js: search.pageSize).
+COPY settings/ /tmp/settings/
+RUN node /tmp/settings/patch-settings.js /app
 # Appearance designer (docs/appearance.md; code in overlay src/app/appearance
 # and src/appearance-server): registers itself in upstream files, adds its
 # translations, the self-hosted fonts and the CSS editor bundle (own
