@@ -226,3 +226,29 @@ export function readableHsl(color: string, background: string, min = 4.5): strin
   }
   return out;
 }
+
+/**
+ * A colour used as a background under text (buttons, active pages, badges):
+ * kept when black or white text reads on it at the ratio, otherwise its
+ * lightness is moved away from the better of the two until it does.
+ */
+export function solidFill(color: string, min = 4.5): string {
+  const fg = textOn(color);
+  return contrast(fg, color) >= min ? color : readableHsl(color, fg, min);
+}
+
+/** Darken a colour on a light background, lighten it on a dark one (hover states that gain contrast). */
+export function away(color: string, background: string, amount: number): string {
+  return isDark(background) ? lighten(color, amount) : darken(color, amount);
+}
+
+/** readableHsl against several backgrounds (all light or all dark): reads on each of them. */
+export function readableOnAll(color: string, backgrounds: string[], min = 4.5): string {
+  let out = color;
+  for (let i = 0; i < 4; i++) {
+    const worst = backgrounds.reduce((w, b) => (contrast(out, b) < contrast(out, w) ? b : w));
+    if (contrast(out, worst) >= min) break;
+    out = readableHsl(out, worst, min);
+  }
+  return out;
+}

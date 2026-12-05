@@ -148,7 +148,7 @@ export const DEFAULT_THEME: Theme = {
     background: '#ffffff',
     surface: '#f8f9fa',
     text: '#343a40',
-    muted: '#6c757d',
+    muted: '#69727a',
     border: '#dee2e6',
     headerBg: '#ffffff',
     headerText: '#43515f',

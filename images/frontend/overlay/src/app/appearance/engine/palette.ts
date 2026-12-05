@@ -10,6 +10,7 @@ import {
   parseColor,
   readableHsl,
   readableOn,
+  readableOnAll,
   rotateHue,
   textOn,
   toHsl,
@@ -21,7 +22,30 @@ import {
   ThemeColors,
 } from './theme.model';
 
+/**
+ * Make the text colours of a palette read on every background they are put
+ * on, not only the page: links and muted text also sit on surfaces and cards
+ * (breadcrumbs, facets, table heads). Colours that already read are kept.
+ */
+export function settle(c: ThemeColors, mode: Mode): ThemeColors {
+  const card = mode === 'dark' ? lighten(c.background, 0.05) : c.background;
+  const page = [c.background, c.surface, card];
+  return {
+    ...c,
+    primary: readableHsl(c.primary, c.background, 3),
+    link: readableOnAll(c.link, page),
+    muted: readableOnAll(c.muted, page),
+    headerText: readableHsl(c.headerText, c.headerBg),
+    navText: readableHsl(c.navText, c.navBg),
+    footerText: readableHsl(c.footerText, c.footerBg),
+  };
+}
+
 export function derivePalette(primary: string, mode: 'light' | 'dark'): ThemeColors {
+  return settle(derivedPalette(primary, mode), mode);
+}
+
+function derivedPalette(primary: string, mode: 'light' | 'dark'): ThemeColors {
   if (mode === 'dark') {
     const background = mix(primary, '#000000', 0.88);
     const text = '#e8eaed';
@@ -89,6 +113,10 @@ function readable(color: string, background: string, min: number, move: (c: stri
  * readable. Used for the visitors' light/dark switch.
  */
 export function oppositeColors(c: ThemeColors, from: Mode): ThemeColors {
+  return settle(opposite(c, from), otherMode(from));
+}
+
+function opposite(c: ThemeColors, from: Mode): ThemeColors {
   const tint = toHsl(toHsl(c.background).s > 0.08 ? c.background : c.primary);
   const tintS = Math.min(tint.s, 0.4) * 0.45;
   const textHsl = toHsl(c.text);

@@ -83,7 +83,7 @@ html[data-ap-sticky] #main-site-header { box-shadow: var(--ap-shadow); }`);
   ${H('centered')} #desktop-navbar { width: 100vw; align-self: center !important; justify-content: center;
     min-height: 3rem; background: var(--ap-nav-bg); border-top: 1px solid var(--ap-nav-border);
     --ds-navbar-bg: var(--ap-nav-bg); --ds-navbar-link-bg: var(--ap-nav-bg); --ds-navbar-link-bg-hover: var(--ap-nav-bg-hover);
-    --ds-navbar-link-color: var(--ap-nav-text); --ds-navbar-link-color-hover: var(--ap-nav-text); }
+    --ds-navbar-link-color: var(--ap-nav-text); --ds-navbar-link-color-hover: var(--ap-nav-text-hover); }
   ${H('centered')} #main-site-navigation { justify-content: center; }
   ${H('centered')} #header-right { position: absolute; top: 1rem; right: calc(var(--bs-gutter-x) * .5); height: auto !important; }
 }`);
@@ -170,7 +170,7 @@ ${H('bottom')} ds-notifications-board .notifications-wrapper.bottom { bottom: ca
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .25rem 1.5rem; }
   html[data-ap-mega] #desktop-navbar .nav-dropdown-menu .ds-menu-item { font-size: 1.05rem; padding: .6rem .75rem !important;
     border-radius: var(--bs-border-radius); color: var(--ap-nav-text) !important; }
-  html[data-ap-mega] #desktop-navbar .nav-dropdown-menu .ds-menu-item:hover { background: var(--ap-nav-bg-hover); }
+  html[data-ap-mega] #desktop-navbar .nav-dropdown-menu .ds-menu-item:hover { background: var(--ap-nav-bg-hover); color: var(--ap-nav-text-hover) !important; }
 }`);
   }
 
@@ -397,9 +397,10 @@ ${f} .top-footer { background-color: var(--ap-top-footer-bg); color: var(--ap-to
   switch (footer.variant) {
     case 'minimal':
       parts.push(`
+${f} { background: transparent; }
 ${f} .bottom-footer { background: transparent; border-top: 1px solid var(--ap-card-border); padding: 1rem !important; font-size: .875rem; }
 ${f} .bottom-footer :is(a, .btn, .btn-link, .text-white, p) { color: var(--ap-muted) !important; }
-${f} .top-footer { background: transparent; border-top: 1px solid var(--ap-card-border); }`);
+${f} .top-footer { background: transparent; color: var(--ap-text); border-top: 1px solid var(--ap-card-border); }`);
       break;
     case 'centered':
       parts.push(`

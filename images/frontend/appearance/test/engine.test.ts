@@ -26,6 +26,7 @@ import {
   schemeColors,
 } from '../../overlay/src/app/appearance/engine/palette';
 import {
+  contrastPairs,
   renderedModes,
   renderTheme,
 } from '../../overlay/src/app/appearance/engine/render';
@@ -190,7 +191,7 @@ describe('renderer', () => {
   });
   it('warns about poor contrast', () => {
     const { theme } = validateTheme({ colors: { text: '#eeeeee', background: '#ffffff' } });
-    assert.ok(renderTheme(theme).warnings.some((w) => w.includes('text on the page background')));
+    assert.ok(renderTheme(theme).warnings.some((w) => w.endsWith('for text')));
   });
 });
 
@@ -336,6 +337,57 @@ describe('light/dark switch', () => {
       const c = schemeColors(p.theme, mode);
       for (const [what, ratio] of readablePairs(c).filter(([w]) => w !== 'primary')) {
         assert.ok(ratio >= 7, `${mode} ${what}: ${ratio.toFixed(2)}`);
+      }
+    }
+  });
+});
+
+/**
+ * Every text/background pair the colour CSS produces, in both modes, must
+ * reach WCAG AA (4.5:1 text, 3:1 icons and UI parts); the high-contrast
+ * preset AAA (7:1 and 4.5:1). Lists all failures at once.
+ */
+function contrastFailures(theme: Theme, label: string, aaa = false): string[] {
+  const out: string[] = [];
+  for (const mode of ['light', 'dark'] as const) {
+    for (const p of contrastPairs(theme, mode)) {
+      const min = aaa ? (p.min >= 4.5 ? 7 : 4.5) : p.min;
+      if (p.ratio < min) out.push(`${label} ${mode}: ${p.what} ${p.fg} on ${p.bg} = ${p.ratio.toFixed(2)} < ${min}`);
+    }
+  }
+  return out;
+}
+
+describe('contrast of every rendered colour pair', () => {
+  it('lists the pairs the CSS paints, tables and statistics included', () => {
+    const whats = contrastPairs(DEFAULT_THEME, 'dark').map((p) => p.what);
+    for (const what of ['text', 'table stripes', 'table rows (hover)', 'text on surfaces (facets, table head, breadcrumbs, input addons)',
+      'primary buttons (hover)', 'badges (info)', 'footer text', 'banner text', 'form placeholders', 'menu headings']) {
+      assert.ok(whats.includes(what), what);
+    }
+  });
+  it('passes for every preset in both modes (AAA for the high-contrast one)', () => {
+    const failures = PRESETS.flatMap((p) => contrastFailures(p.theme, p.id, p.id === 'accessible'));
+    assert.deepEqual(failures, []);
+  });
+  it('passes for palettes derived from one colour and their opposites', async () => {
+    const { derivePalette } = await import('../../overlay/src/app/appearance/engine/palette');
+    const failures: string[] = [];
+    for (const primary of ['#1f3a5f', '#ffcc00', '#e91e63', '#00897b', '#777777', '#000000', '#ffffff', '#7cc0ff']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const { theme } = validateTheme({ mode, colors: derivePalette(primary, mode) });
+        failures.push(...contrastFailures(theme, `${primary} from ${mode}`));
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+  it('paints tables from the palette: no white rows under light text', () => {
+    for (const p of PRESETS) {
+      const css = renderTheme(p.theme).css;
+      for (const mode of renderedModes(p.theme)) {
+        const block = css.split('\n').filter((l) => l.includes(`[data-bs-theme="${mode}"]) .table {`)).join('');
+        assert.match(block, /--bs-table-accent-bg: transparent;/, `${p.id} ${mode}`);
+        assert.match(block, /--bs-table-bg: transparent;/, `${p.id} ${mode}`);
       }
     }
   });
