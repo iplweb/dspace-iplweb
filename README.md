@@ -9,6 +9,11 @@ a repository need every day: an appearance designer with ready-made looks,
 light and dark mode, quick search, citation export, share and follow buttons,
 news, and a configurator instead of hand-edited configuration files.
 
+**Comes with AI included:** an MCP server lets AI assistants (such as Claude)
+search, fix metadata and deposit files as the logged-in DSpace user, with that
+user's permissions and nothing more; every change is shown for approval first
+([MCP server](docs/mcp.md)).
+
 📖 **Documentation: [iplweb.github.io/dspace-iplweb](https://iplweb.github.io/dspace-iplweb/)**
 · [Quick start](https://iplweb.github.io/dspace-iplweb/quick-start/)
 · [Feature tour](https://iplweb.github.io/dspace-iplweb/features/)
@@ -20,12 +25,25 @@ news, and a configurator instead of hand-edited configuration files.
 On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
-    # 1. download
-    git clone --branch v0.1.0 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    # 2. configure in the browser: address, administrator e-mail, mail server
-    make web-configure
-    # 3. start, then create the administrator
-    make up && make create-admin
+1. Download:
+
+   ```sh
+   git clone --branch v0.1.0 https://github.com/iplweb/dspace-iplweb.git
+   cd dspace-iplweb
+   ```
+
+2. Configure in the browser (address, administrator e-mail, mail server):
+
+   ```sh
+   make web-configure
+   ```
+
+3. Start, then create the administrator:
+
+   ```sh
+   make up
+   make create-admin
+   ```
 
 Then open your address, log in and choose the look in *Administration →
 Appearance*. Details: [Quick start](docs/quick-start.md), [Installation](#installation).

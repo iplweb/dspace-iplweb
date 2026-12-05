@@ -13,6 +13,11 @@ dspace-iplweb is standard [DSpace](https://dspace.org/) with two aims:
    dark mode, quick search, citation export, share and follow buttons, news,
    and a configurator instead of hand-edited configuration files.
 
+**Comes with AI included:** an MCP server lets AI assistants (such as Claude)
+search, fix metadata and deposit files as the logged-in DSpace user, with that
+user's permissions and nothing more; every change is shown for approval first
+([MCP server](mcp.md)).
+
 It is a versioned Docker stack: REST API, Angular UI with server-side
 rendering, Solr, PostgreSQL, a scheduler with a web panel (Cronicle), an MCP
 server for AI clients and Caddy as the HTTPS front, released as a whole.

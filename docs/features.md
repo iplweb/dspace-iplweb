@@ -157,8 +157,10 @@ look, also in dark mode (standard DSpace paints white table rows there).
 - **Scheduled tasks** in a web panel (Cronicle) ([Scheduled tasks](cronicle.md)).
 - **Optional handle server** and **optional error reporting** to
   GlitchTip/Sentry, off until switched on.
-- **MCP server** for AI assistants, acting as the logged-in DSpace user
-  ([MCP server](mcp.md)).
+- **Comes with AI included**: an MCP server lets AI assistants (such as
+  Claude) search, fix metadata and deposit files as the logged-in DSpace user,
+  with that user's permissions and nothing more; every change is shown for
+  approval first ([MCP server](mcp.md)).
 - **Takeover of an existing DSpace 7, 8 or 9** with `make adopt`: it finds the
   old installation, proposes the configuration and moves the database, files
   and usage statistics ([Taking over an existing DSpace](adopt.md)).

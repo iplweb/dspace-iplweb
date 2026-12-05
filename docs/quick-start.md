@@ -2,7 +2,8 @@
 
 The simplest way to run a complete, ready-made DSpace 10: the REST API, the
 user interface, search, statistics, HTTPS, backups and scheduled tasks come
-up together, from published images, with nothing to build.
+up together, from published images, with nothing to build. It comes with AI
+included: an [MCP server](mcp.md) for AI assistants such as Claude.
 
 **You need** a Linux server with [Docker](https://docs.docker.com/engine/install/)
 (with the Compose plugin) and `make`, 8 GB of RAM or more, and a domain name
