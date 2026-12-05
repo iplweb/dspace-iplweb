@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
           .github/scripts/changelog-section.sh "${VERSION}"
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Tests
         run: |
           python3 -m unittest discover -s tests
