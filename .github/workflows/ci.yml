@@ -52,6 +52,9 @@ jobs:
       - name: news pages (unit tests of the parsing, sanitiser and ordering)
         working-directory: images/frontend/news
         run: npm ci --no-audit --no-fund && npm test
+      - name: share button (unit tests of share sheet vs copy fallback, address choice)
+        working-directory: images/frontend/share
+        run: npm ci --no-audit --no-fund && npm test
 
   compose:
     runs-on: ubuntu-24.04

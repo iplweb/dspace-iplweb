@@ -22,6 +22,7 @@
 </dl>
 {% if s.required %}<p class="flash warn">{{ t("setting.required") }}</p>{% endif %}
 {% if note %}<p class="flash warn">{{ note }}</p>{% endif %}
+{% if warning %}<p class="flash warn" data-test="setting-warning">{{ warning }}</p>{% endif %}
 
 {% if s.settable %}
 <form method="post" action="/settings/set" class="edit" id="form" data-track>

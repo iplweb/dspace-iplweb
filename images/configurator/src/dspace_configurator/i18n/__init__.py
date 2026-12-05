@@ -224,6 +224,10 @@ class Translator:
     def featured_help(self, featured) -> str:
         return self.optional(f"{featured.i18n_key}.help")
 
+    def setting_warning(self, setting) -> str:
+        """A warning shown on the page of one setting (e.g. a third-party script): "" when none."""
+        return self.optional(f"warning.{setting.scope}.{setting.key}")
+
     def choice_label(self, featured, value: str) -> str:
         return self(f"{featured.i18n_key}.choice:{value}")
 

@@ -9,6 +9,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 - [Configuration](configuration.md) — `.env`: DSpace and UI settings, languages,
   mail, public URL, running behind another reverse proxy
 - [Site content](site.md) — `site/`: logo, favicon, texts, licence, CSS
+- [Share button](share.md) — self-hosted *Share* on item, collection, community and news pages (no AddToAny)
 - [Configurator](configurator.md) — `make web-configure` (browser: `.env` and `site/`), `make configure` (terminal)
 - [Database](database.md) — PostgreSQL resources and tuning (`make db-autotune`)
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`

@@ -1,0 +1,28 @@
+@if (enabled) {
+  <div class="iplweb-share" ngbDropdown placement="bottom-end bottom-start top-end" autoClose="outside"
+       (openChange)="onOpenChange($event)">
+    <button #toggle ngbDropdownAnchor type="button" class="btn btn-sm btn-outline-secondary iplweb-share-toggle"
+            aria-haspopup="true"
+            [title]="'iplweb.share.button.label' | translate"
+            (click)="onClick()" data-test="iplweb-share">
+      <i class="fas fa-share-nodes" aria-hidden="true"></i>
+      <span class="iplweb-share-text">{{ 'iplweb.share.button' | translate }}</span>
+    </button>
+    <div ngbDropdownMenu class="iplweb-share-menu" [id]="id + '-menu'" data-test="iplweb-share-menu">
+      <button ngbDropdownItem type="button" (click)="copy()" data-test="iplweb-share-copy">
+        <i class="fas fa-link fa-fw me-2" aria-hidden="true"></i>{{ 'iplweb.share.copy' | translate }}
+      </button>
+      <a ngbDropdownItem [href]="mailto" data-test="iplweb-share-email">
+        <i class="fas fa-envelope fa-fw me-2" aria-hidden="true"></i>{{ 'iplweb.share.email' | translate }}
+      </a>
+      @if (manual()) {
+        <div class="iplweb-share-manual">
+          <label class="form-label" [for]="id + '-url'">{{ 'iplweb.share.copy-manually' | translate }}</label>
+          <input #urlField class="form-control form-control-sm" type="text" readonly [id]="id + '-url'"
+                 [value]="data()?.url ?? ''" (focus)="urlField.select()" data-test="iplweb-share-url">
+        </div>
+      }
+    </div>
+    <span class="visually-hidden" aria-live="polite">{{ status() }}</span>
+  </div>
+}

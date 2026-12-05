@@ -45,9 +45,30 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Appearance designer: the news block is a home page section (*News* in the
   *Home page* step) that can be moved or hidden; themes saved before show it
   before the community list, all layouts include it.
+- Share button ([docs/share.md](docs/share.md)): *Share* next to the title of
+  items (every entity type, simple and full page), collections, communities
+  and news items. Where the browser has a system share sheet (phones, Safari
+  on macOS/iOS, Chrome/Edge on Windows, ChromeOS, Android) it opens it with the
+  title and the persistent (handle) address; elsewhere (desktop Firefox,
+  Chrome on Linux) a small menu copies the link (or shows it selected when
+  copying is not allowed) or opens an e-mail. Self-hosted: no third-party
+  script, no tracking. New UI setting `shareButton.enabled` (default on;
+  `DSPACE_SHAREBUTTON_ENABLED`), featured in the configurator's *Appearance*
+  group in all its languages instead of AddToAny.
+
+### Changed
+
+- Configurator: AddToAny (`addToAnyPlugin.socialNetworksEnabled`, still off)
+  is no longer featured; its page in the full list warns that it loads a
+  third-party script and needs a mention in the privacy policy and cookie
+  consent, and points to the share button.
 
 ### Fixed
 
+- Dark mode: green/red text of success and error notifications (e.g. "Link
+  copied", "Saved") and alerts was a fixed dark colour from upstream, 2.9:1 on
+  the dark alert background; it now uses Bootstrap's dark-mode emphasis
+  colours.
 - Statistics pages (site, item, collection) in dark themes: light text on white
   table rows (DSpace's `--bs-table-accent-bg: #fff` painted the cells).
   Also readable: hover colours, links and muted text on surfaces, badges,

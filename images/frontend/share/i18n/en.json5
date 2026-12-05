@@ -1,0 +1,10 @@
+// dspace-iplweb share button (src/app/iplweb-share), merged into
+// src/assets/i18n/en.json5 by share/build.js.
+{
+  "iplweb.share.button": "Share",
+  "iplweb.share.button.label": "Share a link to this page",
+  "iplweb.share.copy": "Copy link",
+  "iplweb.share.email": "Send by e-mail",
+  "iplweb.share.copied": "Link copied",
+  "iplweb.share.copy-manually": "Copy the link (Ctrl+C or ⌘+C):",
+}

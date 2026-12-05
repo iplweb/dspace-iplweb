@@ -448,7 +448,9 @@ function colorCss(theme: Theme, c: ThemeColors, mode: Mode, label: string, warni
   ];
   if (dark) {
     // Upstream markup with fixed light utility classes, and components that
-    // set their own light colours.
+    // set their own light colours (upstream's .alert-success / .alert-danger
+    // text is a fixed dark green / red: unreadable on the dark alert
+    // backgrounds of notifications such as "Link copied").
     css.push(`${ap} :is(.bg-white, .bg-body) { background-color: ${c.background} !important; }
 ${ap} .bg-light { background-color: ${c.surface} !important; color: ${c.text}; }
 ${ap} :is(.text-dark, .text-black, .text-body) { color: ${c.text} !important; }
@@ -460,7 +462,9 @@ ${ap} .btn-outline-dark { --bs-btn-color: ${c.text}; --bs-btn-border-color: ${c.
 ${ap} .close, ${ap} .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 ${ap} .tiptap, ${ap} .ProseMirror { background-color: ${inputBg}; color: ${c.text}; }
 ${ap} :is(code, pre) { color: ${d.code}; }
-${ap} hr { color: ${c.border}; opacity: 1; }`);
+${ap} hr { color: ${c.border}; opacity: 1; }
+${ap} .alert-success { color: var(--bs-success-text-emphasis); }
+${ap} .alert-danger { color: var(--bs-danger-text-emphasis); }`);
   }
   return css.join('\n');
 }

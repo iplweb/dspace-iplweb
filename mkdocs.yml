@@ -18,6 +18,7 @@ nav:
   - Configuration: configuration.md
   - Site content: site.md
   - News: news.md
+  - Share button: share.md
   - Configurator: configurator.md
   - Database: database.md
   - Scheduled tasks: cronicle.md

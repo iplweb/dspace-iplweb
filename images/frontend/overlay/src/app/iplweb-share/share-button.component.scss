@@ -1,0 +1,35 @@
+// dspace-iplweb share button. Colours from Bootstrap / DSpace variables only
+// (appearance themes, light and dark mode): the outline button and the
+// dropdown use the theme's --bs-* colours.
+:host {
+  display: inline-block;
+}
+
+.iplweb-share-toggle {
+  white-space: nowrap;
+
+  // ngbDropdownAnchor adds .dropdown-toggle: no caret, the button may as
+  // well open the system share sheet
+  &::after {
+    display: none;
+  }
+}
+
+.iplweb-share-text {
+  margin-left: .35rem;
+}
+
+.iplweb-share-menu {
+  min-width: 14rem;
+}
+
+.iplweb-share-manual {
+  padding: .5rem 1rem .25rem;
+  max-width: 22rem;
+
+  // the menu's own colours (some themes paint menus dark in light mode)
+  .form-label {
+    font-size: .875rem;
+    color: inherit;
+  }
+}

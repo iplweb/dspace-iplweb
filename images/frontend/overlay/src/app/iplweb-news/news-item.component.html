@@ -2,7 +2,10 @@
   @let view = view$ | async;
   @if (view) {
     <article class="iplweb-news-article">
-      <h1 class="iplweb-news-page-title mb-2">{{ view.item.title }}</h1>
+      <div class="d-flex flex-row align-items-start">
+        <h1 class="iplweb-news-page-title mb-2 me-auto">{{ view.item.title }}</h1>
+        <ds-iplweb-share-button class="ms-2" [shareTitle]="view.item.title"></ds-iplweb-share-button>
+      </div>
       <div class="iplweb-news-article-meta">
         <time [attr.datetime]="view.item.date">{{ view.date }}</time>
         @if (view.item.pinned) {

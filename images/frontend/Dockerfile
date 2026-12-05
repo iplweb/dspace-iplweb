@@ -45,6 +45,13 @@ RUN node /tmp/appearance/build.js /app
 COPY news/build.js /tmp/news/build.js
 COPY news/i18n/ /tmp/news/i18n/
 RUN node /tmp/news/build.js /app
+# Share button (docs/share.md; code in overlay src/app/iplweb-share): in front
+# of the edit menu of item, collection and community pages, the
+# shareButton.enabled setting, a warning on addToAnyPlugin in
+# config.example.yml, and its translations (share/build.js).
+COPY share/build.js /tmp/share/build.js
+COPY share/i18n/ /tmp/share/i18n/
+RUN node /tmp/share/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \

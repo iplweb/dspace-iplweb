@@ -10,6 +10,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Select, Static, Tab, Tabs
 
+from . import i18n
 from .core.catalog import Catalog
 from .core.groups import group_label
 from .core.model import BACKEND, FRONTEND, STACK, Setting
@@ -220,6 +221,9 @@ class ConfiguratorApp(App):
             text.append("Required by docker-compose.yml\n", style="yellow")
         if s.note:
             text.append(s.note + "\n", style="yellow")
+        warning = i18n.Translator("en").setting_warning(s)
+        if warning:
+            text.append(warning + "\n", style="yellow")
         text.append("Recreates: " + ", ".join(ws.services_to_recreate([s.env])) + "\n", style="dim")
         if s.description:
             text.append("\n" + s.description + "\n")

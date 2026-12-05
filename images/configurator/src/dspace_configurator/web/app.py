@@ -850,6 +850,7 @@ def edit_page(
         back=back,
         recreate=ws.services_to_recreate([setting.env]),
         note=i18n.core_message(t.lang, setting.note) if setting.note else "",
+        warning=t.setting_warning(setting),
         CHANGED=CHANGED,
     )
 

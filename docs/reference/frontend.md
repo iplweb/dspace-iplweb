@@ -692,6 +692,14 @@ These elements indicate that some content will be loaded in their stead.
 Since we don't know how many filters will be loaded before we receive a response from the server we use this parameter for the skeletons count.  
 e.g. If we set 5 then 5 loading skeletons will be visualized before the actual filters are retrieved.
 
+### `search.pageSize`
+
+`DSPACE_SEARCH_PAGESIZE` · default: `10` · integer
+
+dspace-iplweb: settings  
+Number of results per page on the search pages, before the visitor picks another size.  
+Use one of the sizes of the page size menu: 5, 10, 20, 40, 60, 80, 100.
+
 ## `notifyMetrics`
 
 ### `notifyMetrics`
@@ -854,12 +862,26 @@ The maximum number of item to process when following authority metadata values.
 The maximum number of metadata values to process for each metadata key  
 when following authority metadata values.
 
+## `shareButton`
+
+### `shareButton.enabled`
+
+`DSPACE_SHAREBUTTON_ENABLED` · default: `true` · boolean
+
+"Share" button next to the title of items, collections, communities and news items.  
+Opens the system share sheet where the browser has one (phones, Safari, Chrome/Edge on Windows),  
+otherwise a small menu: copy link, send by e-mail. Self-hosted: no third-party script, no tracking.
+
 ## `addToAnyPlugin`
 
 ### `addToAnyPlugin.socialNetworksEnabled`
 
 `DSPACE_ADDTOANYPLUGIN_SOCIALNETWORKSENABLED` · default: `false` · boolean
 
+WARNING (dspace-iplweb): loads a third-party script (static.addtoany.com) into every page,  
+which sends visitors' data to AddToAny. Enabling it needs a mention in the privacy policy  
+and cookie consent. The self-hosted share button (shareButton.enabled) is the recommended  
+alternative.  
 This is enabled flag
 
 ### `addToAnyPlugin.scriptUrl`
