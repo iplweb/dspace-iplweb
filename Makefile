@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin backup import configure configurator-image config-reference db-autotune
+.PHONY: help init check-version build push up down ps logs dspace create-admin reseed-texts backup import configure configurator-image config-reference db-autotune
 
 help:
 	@echo "dspace-iplweb $(TAG)"
@@ -16,6 +16,7 @@ help:
 	@echo "  make ps / logs      status / follow logs"
 	@echo "  make dspace ARGS=…  run the DSpace CLI, e.g. ARGS='index-discovery -b'"
 	@echo "  make create-admin   create the first administrator from ADMIN_* in .env"
+	@echo "  make reseed-texts   overwrite the UI-edited privacy statement, user agreement and licence with site/ (asks first)"
 	@echo "  make backup         pg_dump into backups/"
 	@echo "  make import DB=… ASSETSTORE=…   import an existing DSpace (see scripts/import.sh)"
 	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
@@ -71,6 +72,16 @@ create-admin:
 	$(COMPOSE) exec backend /dspace/bin/dspace create-administrator \
 	    -e "$(call envval,ADMIN_EMAIL)" -f "$(call envval,ADMIN_FIRSTNAME)" \
 	    -l "$(call envval,ADMIN_LASTNAME)" -c "$(call envval,ADMIN_LANGUAGE)"
+
+# Copy texts/privacy.*, texts/end-user-agreement.* and license/default*.license
+# from site/ over what administrators saved in "Edit CMS metadata" (all UI
+# languages that have a file). YES=1 skips the question.
+reseed-texts:
+	@if [ "$(YES)" != 1 ]; then \
+	    printf '%s ' "Replace the privacy statement, end user agreement and deposit licence edited in the UI with the texts in site/? [y/N]"; \
+	    read -r answer; case "$$answer" in [yYtT]*) ;; *) echo "Nothing changed."; exit 0;; esac; \
+	 fi
+	$(COMPOSE) exec backend dspace-seed-site-texts --force
 
 backup:
 	@mkdir -p backups

@@ -61,6 +61,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh
+COPY seed-site-texts.sh /usr/local/bin/dspace-seed-site-texts
 COPY entrypoint.sh /usr/local/bin/dspace-entrypoint
 EXPOSE 8080 8000
 ENTRYPOINT ["/usr/local/bin/dspace-entrypoint"]

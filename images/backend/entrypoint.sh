@@ -16,6 +16,14 @@ dspace-apply-site
 # migration ran, so load ours at every start (idempotent, a few seconds).
 /dspace/bin/dspace registry-loader -metadata /dspace/config/registries/iplweb-cms-types.xml
 
+# Copy the privacy statement, end user agreement and deposit licence from
+# site/ into the Site metadata, once per field and UI language, so that
+# "Edit CMS metadata" shows the text in use (docs/site.md). A failure must not
+# keep the repository down: the pages then fall back to the site/ files.
+if ! dspace-seed-site-texts; then
+    echo "site-texts: WARNING: seeding the editable texts failed (see above), continuing" >&2
+fi
+
 # JAVA_OPTS is intentionally unquoted: it holds several JVM flags.
 # shellcheck disable=SC2086
 exec java ${JAVA_OPTS} -jar /dspace/webapps/server-boot.jar "$@"

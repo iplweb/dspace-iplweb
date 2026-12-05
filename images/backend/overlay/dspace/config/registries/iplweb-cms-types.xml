@@ -30,4 +30,11 @@
         <scope_note>Default deposit licence granted at submission, replacing config/default.license (dspace-iplweb), per language</scope_note>
     </dc-type>
 
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>seeded</qualifier>
+        <scope_note>Texts copied once from site/ into the Site metadata, one value "field:language" each (dspace-iplweb, SeedSiteTexts); not shown anywhere</scope_note>
+    </dc-type>
+
 </dspace-dc-types>
