@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Finished{% endblock %}
+{% block content %}
+<h1>Finished</h1>
+{% if recreate or restart %}
+<p>Go back to the terminal: <code>make</code> asks whether to
+{% if recreate %}recreate <strong>{{ recreate|join(", ") }}</strong>{% endif %}{% if recreate and restart %} and {% endif %}{% if restart %}restart <strong>{{ restart|join(", ") }}</strong>{% endif %} now.</p>
+{% else %}
+<p>Nothing to apply. The configurator has stopped; you can close this tab.</p>
+{% endif %}
+{% endblock %}

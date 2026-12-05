@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ s.key }}{% endblock %}
+{% block content %}
+<p><a href="{{ back }}">&larr; Back to the list</a></p>
+<h1 class="key">{{ s.key }}</h1>
+<dl class="facts">
+  <dt>Variable in .env</dt><dd><code>{{ s.env }}</code></dd>
+  <dt>{{ "File" if s.scope == "backend" else "Group" }}</dt><dd>{{ scopes[s.scope] }} · {{ s.group }}{% if s.section and s.section != s.group %} · {{ s.section }}{% endif %}</dd>
+  <dt>Type</dt><dd>{{ s.type }}</dd>
+  <dt>{{ "Example (commented out in the release)" if s.example else "Default" }}</dt>
+  <dd>{% if s.default is none %}<span class="muted">(none)</span>{% elif s.default == "" %}<span class="muted">(empty)</span>{% else %}<code>{{ s.default }}</code>{% endif %}</dd>
+  <dt>Current</dt>
+  <dd>{% if current is none %}<span class="muted">not set in .env: the default applies</span>{% else %}<code>{{ current }}</code>{% if status_ == CHANGED %} <span class="mark changed">changed</span>{% endif %}{% endif %}</dd>
+  <dt>Applies after recreating</dt><dd>{{ services|join(", ") or "-" }}</dd>
+</dl>
+{% if s.required %}<p class="flash warn">Required by docker-compose.yml: it cannot be removed.</p>{% endif %}
+{% if s.note %}<p class="flash warn">{{ s.note }}</p>{% endif %}
+{% if s.description %}<pre class="description">{{ s.description }}</pre>{% endif %}
+
+{% if s.settable %}
+<form method="post" action="/settings/set" class="edit">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="scope" value="{{ s.scope }}">
+  <input type="hidden" name="key" value="{{ s.key }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label for="value">New value</label>
+  {% if s.type == "boolean" %}
+  <select name="value" id="value">
+    {% for v in ["true", "false"] %}<option {% if value|lower == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  {% elif "\n" in value or value|length > 100 %}
+  <textarea name="value" id="value" rows="6">{{ value }}</textarea>
+  {% else %}
+  <input type="{{ 'email' if s.type == 'email' else 'text' }}" name="value" id="value" value="{{ value }}" autocomplete="off" spellcheck="false"
+    {% if s.type == "integer" %}inputmode="numeric"{% endif %}>
+  {% endif %}
+  {% set hints = {"integer": "a whole number", "number": "a number", "url": "an http:// or https:// URL", "email": "an e-mail address", "boolean": "true or false"} %}
+  {% if hints.get(s.type) %}<p class="muted small">Expected: {{ hints[s.type] }}. An empty value is allowed (it means “empty”, not “default”).</p>{% endif %}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <div class="buttons">
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form>
+{% if current is not none and not s.required %}
+<form method="post" action="/settings/unset" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="scope" value="{{ s.scope }}">
+  <input type="hidden" name="key" value="{{ s.key }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button type="submit">Remove from .env (use the default)</button>
+  <span class="muted small">The line is commented out, not deleted.</span>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

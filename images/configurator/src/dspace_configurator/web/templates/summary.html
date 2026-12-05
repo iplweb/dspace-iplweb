@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Summary{% endblock %}
+{% block content %}
+<h1>Summary of this session</h1>
+{% if not changed and not site_changes and not pg_changed %}
+<p>Nothing changed yet.</p>
+{% endif %}
+{% if changed %}
+<h2>.env</h2>
+<table class="files">
+  <tr><th>Setting</th><th>Now</th></tr>
+  {% for key, s, value in changed %}
+  <tr><td>{% if s %}<a href="/settings/edit?scope={{ s.scope }}&amp;key={{ s.key|urlencode }}">{{ s.key }}</a>{% if s.env != s.key %} <span class="env">{{ s.env }}</span>{% endif %}{% else %}{{ key }}{% endif %}</td>
+    <td>{% if value is none %}<span class="muted">removed (default applies)</span>{% else %}<code>{{ value|truncate(80) }}</code>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+<p class="muted small">The file as it was before this session: <code>{{ backup_file }}</code>.</p>
+{% endif %}
+{% if site_changes %}
+<h2>Site content</h2>
+<ul>{% for path, action in site_changes %}<li><code>{{ path }}</code>: {{ action }}</li>{% endfor %}</ul>
+<p class="muted small">Previous versions: <code>{{ backup_dir }}</code>.</p>
+{% endif %}
+{% if pg_changed %}<h2>PostgreSQL</h2><p><code>postgres/postgresql.local.env</code> written.</p>{% endif %}
+
+<h2>Finish</h2>
+{% if pending_recreate or pending_restart %}
+<p>To apply the changes,
+{% if pending_recreate %}<strong>{{ pending_recreate|join(", ") }}</strong> must be recreated{% endif %}{% if pending_recreate and pending_restart %} and {% endif %}{% if pending_restart %}<strong>{{ pending_restart|join(", ") }}</strong> restarted{% endif %}.
+After you finish, this page closes and <code>make</code> in the terminal asks before doing it
+(<code>docker compose up -d --no-deps …</code>{% if pending_restart %}, <code>docker compose restart …</code>{% endif %}).
+If the stack is not running yet, nothing is done: <code>make up</code> starts it with the new settings.</p>
+{% else %}
+<p>Nothing to apply.</p>
+{% endif %}
+<form method="post" action="/finish">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="primary">Finish</button>
+  <span class="muted small">Ends the configurator. Ctrl-C in the terminal does the same.</span>
+</form>
+{% endblock %}

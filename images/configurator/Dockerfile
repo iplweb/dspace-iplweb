@@ -1,6 +1,7 @@
-# Settings editor for the stack's .env (make configure): a TUI over the settings
-# of this release (dspace.cfg, modules/*.cfg, the UI's config.example.yml) and of
-# the stack (.env.example, docker-compose.yml).
+# Settings editor for the stack's .env and site/ (make web-configure in the
+# browser, make configure as a TUI) over the settings of this release
+# (dspace.cfg, modules/*.cfg, the UI's config.example.yml and language list) and
+# of the stack (.env.example, docker-compose.yml).
 #
 # "backend" and "frontend" are build contexts pointing at the service images
 # (see additional_contexts in docker-compose.yml), so the catalog always matches
@@ -20,8 +21,10 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 COPY --from=backend /dspace/config /release/config
 COPY --from=frontend /app/config/config.example.yml /release/config.example.yml
+COPY --from=frontend /app/site-tools/defaults.json /release/ui-defaults.json
 RUN /app/.venv/bin/dspace-configurator build-catalog \
       --cfg-dir /release/config --ui-config /release/config.example.yml \
+      --ui-defaults /release/ui-defaults.json \
       --dspace-version "${DSPACE_VERSION}" --stack-version "${STACK_VERSION}" \
       --out /app/catalog.json
 

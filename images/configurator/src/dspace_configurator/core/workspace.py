@@ -11,7 +11,8 @@ from .names import is_backend_env
 from .stack import Compose, affected_services, parse_env_example
 from .validate import differs, validate
 
-APPLY_FILE = ".configure-apply"
+APPLY_FILE = ".configure-apply"  # services to recreate (docker compose up -d --no-deps)
+RESTART_FILE = ".configure-restart"  # services to restart (site/ changed, configuration did not)
 BACKUP_FILE = ".env.bak"
 
 DEFAULT, SAME, CHANGED = "default", "same", "changed"
@@ -144,12 +145,12 @@ class Workspace:
         self.env.unset(setting.env)
         return None
 
-    def save(self) -> list[str]:
-        """Write .env (previous version in .env.bak). Returns the changed keys."""
+    def save(self, backup: bool = True) -> list[str]:
+        """Write .env (previous version in .env.bak unless backup=False). Returns the changed keys."""
         changed = sorted(self.changed_keys())
         if not changed:
             return []
-        self.env.save(self.env_path, backup=self.project_dir / BACKUP_FILE)
+        self.env.save(self.env_path, backup=self.project_dir / BACKUP_FILE if backup else None)
         self.saved_changes |= set(changed)
         self.original = self.env.values()
         return changed
@@ -161,12 +162,19 @@ class Workspace:
     def services_to_recreate(self, keys=None) -> list[str]:
         return affected_services(self.saved_changes if keys is None else keys, self.compose)
 
-    def write_apply_file(self) -> list[str]:
-        """Write the services to recreate to .configure-apply (removed if none)."""
-        path = self.project_dir / APPLY_FILE
+    def write_apply_file(self, recreate=(), restart=()) -> list[str]:
+        """Write the services to recreate to .configure-apply and those to restart
+        to .configure-restart (each removed if empty). recreate/restart: extra
+        services (e.g. db after postgresql.local.env, frontend after site/ changes).
+        Returns the services to recreate."""
         services = self.services_to_recreate()
-        if services:
-            path.write_text(" ".join(services) + "\n", encoding="utf-8")
-        else:
-            path.unlink(missing_ok=True)
+        wanted = set(services) | set(recreate)
+        services = [name for name in self.compose.default_services if name in wanted]
+        restart_only = [name for name in self.compose.default_services if name in set(restart) - wanted]
+        for name, values in ((APPLY_FILE, services), (RESTART_FILE, restart_only)):
+            path = self.project_dir / name
+            if values:
+                path.write_text(" ".join(values) + "\n", encoding="utf-8")
+            else:
+                path.unlink(missing_ok=True)
         return services

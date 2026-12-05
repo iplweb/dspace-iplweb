@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ slot.dir }}/{{ name }}{% endblock %}
+{% block content %}
+<p><a href="/site#{{ slot.id }}">&larr; Back to site content</a></p>
+<h1>{{ slot.title }}{% if param and slot.param == "lang" %} ({{ param }}){% endif %}</h1>
+<p class="muted"><code>{{ slot.dir }}/{{ name }}</code>{% if not exists %} – new file{% endif %} · applies after restarting {{ slot.services|join(", ") }}</p>
+<p class="help">{{ slot.help }}</p>
+{% if has_template %}
+<p><a class="button" href="/site/edit?slot={{ slot.id }}&amp;param={{ param|urlencode }}&amp;from=template" data-confirm="Replace the text in the editor with the template?">Load the template</a>
+<span class="muted small">from <code>{{ name }}.example</code>; fill in the [placeholders].</span></p>
+{% endif %}
+{% for e in errors %}<p class="flash error" role="alert">{{ e }}</p>{% endfor %}
+<form method="post" action="/site/save" class="edit">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
+  <input type="hidden" name="param" value="{{ param }}">
+  <textarea name="content" id="content" rows="24" spellcheck="{{ 'true' if slot.kind in ('licence', 'html') else 'false' }}" class="code">{{ content }}</textarea>
+  <div class="buttons"><button type="submit" class="primary">Save</button> <a href="/site#{{ slot.id }}">Cancel</a></div>
+</form>
+{% endblock %}

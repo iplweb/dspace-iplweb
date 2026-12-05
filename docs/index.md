@@ -9,7 +9,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 - [Configuration](configuration.md) — `.env`: DSpace and UI settings, languages,
   mail, public URL, running behind another reverse proxy
 - [Site content](site.md) — `site/`: logo, favicon, texts, licence, CSS
-- [Configurator](configurator.md) — `make configure`, interactive `.env` editor
+- [Configurator](configurator.md) — `make web-configure` (browser: `.env` and `site/`), `make configure` (terminal)
 - [Database](database.md) — PostgreSQL resources and tuning (`make db-autotune`)
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`
 - [MCP server](mcp.md) — AI clients acting as a DSpace user
@@ -29,7 +29,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 | `cron` | `dspace-cron` | Cronicle + DSpace CLI for scheduled tasks |
 | `cron-auth` | `dspace-cron` | DSpace login for the Cronicle panel |
 | `mcp` | `dspace-mcp` | MCP server with OAuth on behalf of DSpace users |
-| `configurator` | `dspace-configurator` | `make configure` only (profile `tools`) |
+| `configurator` | `dspace-configurator` | `make web-configure` / `make configure` only (profile `tools`) |
 
 All images of a release carry the same tag, `<stack version>-dspace<DSpace
 version>` (e.g. `0.1.0-dspace10.1`). Code-level customisations (themes, Java
@@ -40,7 +40,7 @@ per-installation stays outside the images, in `.env` and `site/`.
 
 Not done yet:
 
-- web version of the configurator (the parsing/validation core is shared);
+- the configurator for administrators of a running site, behind the DSpace login;
 - a theme editor on top of `site/css/` (colours, fonts) without rebuilding;
 - OIDC single sign-on for DSpace itself;
 - import of Solr usage statistics and the handle server; imports from DSpace 6;

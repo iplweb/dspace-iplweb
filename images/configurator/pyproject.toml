@@ -1,11 +1,15 @@
 [project]
 name = "dspace-configurator"
 version = "0.1.0"
-description = "Settings editor for the dspace-iplweb stack (.env): stack, DSpace backend and UI settings"
+description = "Settings editor for the dspace-iplweb stack (.env and site/): terminal (TUI) and local web version"
 requires-python = ">=3.13"
 dependencies = [
+    "jinja2>=3.1.6",
+    "python-multipart>=0.0.20",
     "pyyaml>=6.0.2",
+    "starlette>=0.47",
     "textual>=3.0.0",
+    "uvicorn>=0.35",
 ]
 
 [project.scripts]
@@ -17,6 +21,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
 ]

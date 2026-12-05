@@ -1,4 +1,4 @@
-"""Command line: the TUI (default), catalog building and the Markdown reference."""
+"""Command line: the TUI (default), the web version, catalog building and the Markdown reference."""
 
 import argparse
 import os
@@ -21,11 +21,18 @@ def main(argv: list[str] | None = None) -> int:
     tui.add_argument("--project", default=DEFAULT_PROJECT, help="directory with .env, .env.example, docker-compose.yml")
     tui.add_argument("--catalog", default=DEFAULT_CATALOG)
 
+    web = sub.add_parser("web", help="web version of the editor, for make web-configure")
+    web.add_argument("--project", default=DEFAULT_PROJECT)
+    web.add_argument("--catalog", default=DEFAULT_CATALOG)
+    web.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 inside the container)")
+    web.add_argument("--port", type=int, default=8000)
+
     build = sub.add_parser("build-catalog", help="parse the release's config files into a JSON catalog")
     build.add_argument("--cfg-dir", required=True, help="DSpace config directory (dspace.cfg, modules/)")
     build.add_argument("--ui-config", required=True, help="the UI's config.example.yml")
     build.add_argument("--dspace-version", default="")
     build.add_argument("--stack-version", default="")
+    build.add_argument("--ui-defaults", help="the UI image's site-tools/defaults.json (language codes)")
     build.add_argument("--out", required=True)
 
     ref = sub.add_parser("reference", help="write the Markdown settings reference")
@@ -40,7 +47,13 @@ def main(argv: list[str] | None = None) -> int:
     command = args.command or "tui"
 
     if command == "build-catalog":
-        catalog = build_catalog(Path(args.cfg_dir), Path(args.ui_config), args.dspace_version, args.stack_version)
+        catalog = build_catalog(
+            Path(args.cfg_dir),
+            Path(args.ui_config),
+            args.dspace_version,
+            args.stack_version,
+            Path(args.ui_defaults) if args.ui_defaults else None,
+        )
         save_catalog(catalog, Path(args.out))
         print(f"{len(catalog['backend'])} backend and {len(catalog['frontend'])} UI settings -> {args.out}")
         return 0
@@ -62,6 +75,11 @@ def main(argv: list[str] | None = None) -> int:
     catalog = Catalog.load(catalog_path) if catalog_path.exists() else None
     if catalog is None:
         print(f"warning: no catalog at {catalog_path}, only stack settings are available", file=sys.stderr)
+
+    if command == "web":
+        from .web.app import serve  # Starlette/uvicorn are only needed here
+
+        return serve(project, catalog, args.host, args.port)
 
     from .tui import run  # Textual is only needed here
 

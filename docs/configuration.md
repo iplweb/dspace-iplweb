@@ -13,7 +13,8 @@ Neither needs an image rebuild. After a change:
 | `site/` frontend files | `docker compose restart frontend` |
 | `site/` licence, `dspace-config/` | `docker compose restart backend cron` |
 
-`make configure` edits `.env` interactively, with every setting described (see
+`make web-configure` (in the browser) and `make configure` (in the terminal) edit
+`.env` interactively, with every setting described (see
 [Configurator](configurator.md)).
 
 ## How `.env` reaches the services
