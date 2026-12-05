@@ -39,32 +39,80 @@ CSRF token, and requests whose `Host` is not `127.0.0.1`/`localhost` are
 refused (no DNS rebinding). The token is valid until the session ends, so you
 can open the address in a second browser too.
 
+The interface is in **Polish** by default and in English on request: the
+*PL / EN* switch in the top bar (remembered in a cookie), `?lang=en` in the
+address, or a browser that prefers English over Polish (`Accept-Language`).
+Names and help of the commonly changed settings and of the groups are in both
+languages; the full descriptions of the other settings are the English comments
+of DSpace's configuration files.
+
 Pages:
 
-- **Settings** — tabs *Stack* / *DSpace backend* / *User interface*, search over
-  keys, variable names, files and descriptions, filters *set in .env* and
-  *differs from the default*. A setting's page shows the description, the
-  default (or the commented-out example), the current value and which services
-  must be recreated; *Save* checks the value (true/false, numbers, URLs, e-mail
-  addresses), *Remove from .env* comments the line out so the default applies.
-  Passwords and secrets are hidden in the list (shown on their own page).
-- **Site content** — every file of the documented `site/` layout ([Site
-  content](site.md)): upload or replace the logo, favicons and banner (with a
-  preview), write or upload the deposit licence, privacy statement and end user
-  agreement per UI language (starting from the templates in `*.example` if you
-  like), custom CSS files, translation overrides (`i18n/<lang>.json`) and
-  `ui/config.yml`; remove any of them. Files are checked before they are
-  written: image type against the extension, size limits, SVG without scripts,
-  UTF-8 text, valid JSON (`{"key": "text"}`) and YAML, language codes of the
-  release. Only the known file names can be written (no other paths). The
-  licence, privacy statement and end user agreement are only the *initial*
-  content: DSpace administrators change them later in the UI (*Edit CMS
-  metadata*), and what is saved there wins.
-- **PostgreSQL** — `postgres/postgresql.local.env` (`POSTGRESQL_CONF_*` lines,
-  see [Database](database.md)), with the values from `make db-autotune` for
-  reference.
-- **Summary & finish** — what changed in this session and what has to be
-  recreated or restarted.
+- **Najważniejsze / Essentials** (start page) — what every installation must
+  set, as one short form with plain-language help: repository name, public
+  address, first administrator's e-mail and the address for system
+  notifications, outgoing mail (server, port, encryption, login, sender), UI
+  languages and the default one, Handle prefix; below it the logo and icons
+  (upload with preview) and the privacy statement / end user agreement per UI
+  language. A checklist at the top shows what is done, what is still
+  **required** (placeholders such as `smtp.example.com`, `*@myu.edu`, a
+  `example.edu.pl` address, missing secrets — run `make init`) and what is
+  **recommended** (Handle prefix other than `123456789`, logo, icon, texts). It
+  works on the files alone, so it is meaningful before DSpace ever ran.
+- **Groups** (sidebar) — every setting of the release in exactly one topic group:
+  Ogólne, Adres i proxy, Poczta, Języki, Wygląd i treść, Logowanie i konta,
+  Wyszukiwanie i przeglądanie, OAI-PMH, Statystyki, Pliki i podglądy, Zgłoszenia i
+  workflow, Identyfikatory (Handle, DOI), Zadania (cron), Baza danych, MCP, Zasoby
+  (RAM/CPU) and Zaawansowane. Backend keys are sorted by their file
+  (`modules/oai.cfg` → OAI-PMH, `modules/authentication-*.cfg` → Logowanie i konta,
+  …) and, for `dspace.cfg`, by key prefix (`mail.*`, `db.*`, `handle.*`, …); UI
+  settings by their `config.yml` section; stack variables by name. What matches no
+  rule is in **Zaawansowane**, listed by file (and `dspace.cfg` section). Stack
+  settings (`.env.example`) sit in the same groups as the DSpace ones; a variable
+  that is both (`dspace__P__name`) is listed once. Each group page shows its
+  commonly changed settings first as a form (one *Save* for all of them), then
+  *Pokaż wszystkie (N)*: the full list of the group, 40 per page, with a filter
+  (*set in .env* / *differs from the default*) and a search inside the group.
+  *Wygląd i treść* also holds the `site/` files, *Baza danych* the PostgreSQL
+  parameters.
+- **Search** (top bar, every page) — over all settings: keys, variable names,
+  files, descriptions and the Polish/English names of settings and groups
+  ("poczta", "handle", `mail.server`); results grouped by group, the named
+  settings first.
+- **A setting's page** (the key next to each field, or a search result) — the
+  description, the default (or the commented-out example, which is not active),
+  the current value and which services must be recreated; *Usuń z .env*
+  comments the line out so the default applies.
+- **Podsumowanie i zakończenie / Summary & finish** — what changed (before →
+  now; secrets hidden), and in plain words which services will be recreated or
+  restarted, why (which change needs it) and what that means (e.g. the backend
+  takes a few minutes to start).
+
+Forms: true/false settings are switches (or *DSpace default / Yes / No* when the
+release only shows a commented-out example), known enumerations are selects
+(mail encryption, login methods, ORCID environment, …), numbers are number
+fields with units, URLs and e-mail addresses are checked, passwords and secrets
+are masked with *Pokaż / Show*. A value equal to what the form showed (the
+current value, or the default when unset) is not written, so defaults stay out
+of `.env`; *Przywróć domyślne* next to a set value removes it. Changed fields
+are marked and the save bar warns about unsaved changes (and so does the
+browser when you leave the page). Errors are shown at the field, in Polish;
+the valid fields of the same form are saved.
+
+The `site/` files: upload or replace the logo, favicons and banner (with a
+preview), write or upload the deposit licence, privacy statement and end user
+agreement per UI language (starting from the templates in `*.example` if you
+like), custom CSS files, translation overrides (`i18n/<lang>.json`) and
+`ui/config.yml`; remove any of them. Files are checked before they are
+written: image type against the extension, size limits, SVG without scripts,
+UTF-8 text, valid JSON (`{"key": "text"}`) and YAML, language codes of the
+release. Only the known file names can be written (no other paths). The
+licence, privacy statement and end user agreement are only the *initial*
+content: DSpace administrators change them later in the UI (*Edit CMS
+metadata*), and what is saved there wins. The PostgreSQL parameters are
+`postgres/postgresql.local.env` (`POSTGRESQL_CONF_*` lines, see
+[Database](database.md)), with the values from `make db-autotune` for
+reference.
 
 Every change is written to its file at once: `.env` the same way as the TUI
 (below; the file as it was before the session is kept as `.env.bak`), `site/`
@@ -90,7 +138,8 @@ mounted into the container as well.
 
 `make configure` edits `.env` only, in the terminal (the container has no network).
 
-- Tabs: **Stack** / **DSpace backend** / **Frontend**. `/` searches keys, variable
+- Tabs: **Stack** / **DSpace backend** / **Frontend**; the *Topic* column shows the
+  same group as the web version (in English). `/` searches keys, variable
   names, files and descriptions; `c` switches between all settings, those set in
   `.env`, and those that differ from the default. The detail pane shows the
   description, the default (or the commented-out example), the current value and
@@ -135,10 +184,16 @@ setting" sections, anything else under `# --- Set by make configure ---`.
 `images/configurator` is a uv project: `uv run pytest`. The parsing, `.env`
 round-tripping, validation, service mapping and the `site/` rules live in
 `dspace_configurator.core` (no UI imports): `core.workspace.Workspace` (settings),
+`core.groups` (topic groups, their rules and the commonly changed settings with
+Polish/English names; a new release's keys fall into *Zaawansowane* until a rule
+covers them), `core.essentials` (the start page checklist),
 `core.site` (the known `site/` files, content checks, safe writes),
 `core.pgconf` (`postgresql.local.env`). The TUI (`tui.py`, Textual) and the web
-version (`web/`, Starlette + Jinja templates, no JavaScript build) are thin
-layers over it. Subcommands of the image: `tui` (default), `web`,
+version (`web/`, Starlette + Jinja templates, no JavaScript build; UI strings in
+`web/i18n.py`, Polish and English, tests check both are complete) are thin
+layers over it. `CONFIGURATOR_TEST_CATALOG=catalog.json uv run pytest` also
+checks the featured keys against a real release catalog (`docker run --rm
+--entrypoint cat <configurator image> /app/catalog.json > catalog.json`). Subcommands of the image: `tui` (default), `web`,
 `build-catalog`, `reference --out DIR`, `services KEY…`.
 `scripts/web-configure.sh` starts the web container; `scripts/configure-apply.sh`
 asks and applies after both editors (`.configure-apply`: services to recreate,

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "site_macros.html" as sm %}
+{% block title %}{{ group.name[lang] }}{% endblock %}
+{% block content %}
+<h1>{{ group.name[lang] }}</h1>
+<p class="lead">{{ group.description[lang] }}</p>
+
+{% if featured %}
+<form method="post" action="/settings/save" class="settings-form" id="form" data-track>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="view" value="{{ group.id }}">
+  <section class="card" aria-labelledby="featured-h">
+    <h2 id="featured-h">{{ t("group.featured") }}</h2>
+    {% for fv in featured %}{{ m.field(fv, t, lang, labels if labels is defined else session.language_labels, session.known_languages, session.ui_languages) }}{% endfor %}
+  </section>
+  {{ m.savebar(t) }}
+</form>
+{% endif %}
+
+{% if group.id == "appearance" %}
+<section id="content" aria-labelledby="content-h">
+  <h2 id="content-h">{{ t("site.title") }} <span class="muted small"><code>{{ site_path }}</code></span></h2>
+  <p class="section-help">{{ t("site.intro") }}</p>
+  {% if not site.exists %}<p class="flash warn">{{ t("site.missing_dir", path=site_path) }}</p>{% endif %}
+  {% for title, slots_ in site_groups %}
+  <section class="card" id="{{ title }}" aria-labelledby="site-{{ title }}">
+    <h3 id="site-{{ title }}" class="card-title">{{ t("site.group." ~ title) }}</h3>
+    {% if title == "texts" %}<p class="flash info">{{ t("site.cms_note") }}</p>{% endif %}
+    {% if title == "branding" %}
+      <div class="tiles">{% for slot in slots_ %}{{ sm.image_tile(slot, files[slot.id], t, csrf, mtime) }}{% endfor %}</div>
+    {% else %}
+      {% for slot in slots_ %}
+        {% if slot.param == "lang" %}
+          {{ sm.lang_table(slot, lang_rows[slot.id], t, csrf, labels) }}
+          <form method="get" action="/site/edit" class="inline add">
+            <input type="hidden" name="slot" value="{{ slot.id }}">
+            <label>{{ t("site.another_language") }}
+            {% if known %}<select name="param">{% for code in known %}<option value="{{ code }}">{{ code }} – {{ labels[code] }}</option>{% endfor %}</select>
+            {% else %}<input name="param" size="6" placeholder="de" required>{% endif %}
+            </label>
+            <button type="submit">{{ t("site.write") }}</button>
+          </form>
+        {% elif slot.param == "name" %}
+          <div class="slot-block" id="{{ slot.id }}">
+            <h3>{{ t.slot_title(slot) }} <span class="muted small"><code>{{ slot.dir }}/{{ slot.template }}</code></span></h3>
+            <p class="small">{{ t.slot_help(slot) }}</p>
+            <table class="files">
+              {% for f in files[slot.id] %}
+              <tr><td><code>{{ f.path }}</code> · {{ sm.size(f.size) }}</td>
+                <td class="actions"><a class="button" href="/site/edit?slot={{ slot.id }}&amp;param={{ f.param|urlencode }}">{{ t("site.edit") }}</a>{{ sm.remove(slot, f, t, csrf) }}</td></tr>
+              {% else %}
+              <tr><td class="muted">{{ t("site.no_css") }}</td></tr>
+              {% endfor %}
+            </table>
+            <form method="get" action="/site/edit" class="inline add">
+              <input type="hidden" name="slot" value="{{ slot.id }}">
+              <label>{{ t("site.new_file") }} <input name="param" value="custom" size="14" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" required>.css</label>
+              <button type="submit">{{ t("site.write") }}</button>
+            </form>
+          </div>
+        {% else %}
+          {% set present = files[slot.id] %}
+          <div class="slot-block" id="{{ slot.id }}">
+            <h3>{{ t.slot_title(slot) }} <span class="muted small"><code>{{ slot.dir }}/{{ slot.template }}</code></span></h3>
+            <p class="small">{{ t.slot_help(slot) }}</p>
+            {% if present %}<p><span class="ok-mark">✓</span> <code>{{ present[0].path }}</code> · {{ sm.size(present[0].size) }}</p>
+            {% else %}<p class="muted">{{ t("site.not_set." ~ slot.id) }}</p>{% endif %}
+            <div class="actions">
+              <a class="button" href="/site/edit?slot={{ slot.id }}">{{ t("site.edit") if present else t("site.write") }}</a>
+              {{ sm.upload(slot, t, csrf) }}
+              {% if present %}{{ sm.remove(slot, present[0], t, csrf) }}{% endif %}
+            </div>
+          </div>
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+  </section>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if group.id == "database" %}
+<section class="card" id="postgres" aria-labelledby="pg-h">
+  <h2 id="pg-h">{{ t("pg.title") }} <span class="muted small"><code>{{ local_file }}</code></span></h2>
+  <p class="section-help">{{ t("pg.intro") }}</p>
+  {% if not pg_available %}<p class="flash warn">{{ t("pg.unavailable") }}</p>
+  {% else %}
+  {% for e in pg_errors %}<p class="flash error" role="alert">{{ e }}</p>{% endfor %}
+  <form method="post" action="/postgres" class="edit" data-track>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="pg-content">{{ t("pg.label") }}</label>
+    <textarea name="content" id="pg-content" rows="8" class="code" spellcheck="false" placeholder="POSTGRESQL_CONF_log_min_duration_statement=1000">{{ pg_content }}</textarea>
+    <div class="buttons"><button type="submit" class="primary">{{ t("form.save") }}</button></div>
+  </form>
+  {% endif %}
+  <h3>{{ t("pg.autotune") }}</h3>
+  {% if autotune %}
+  <table class="files">{% for k, v in autotune.items() %}<tr><th scope="row"><code>{{ k }}</code></th><td><code>{{ v }}</code></td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">{{ t("pg.no_autotune") }}</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card all-settings" id="all" aria-labelledby="all-h">
+  <h2 id="all-h">{% if group.id == "advanced" %}{{ t("group.advanced_title", n=total) }}{% else %}{{ t("group.all_title", n=total) }}{% endif %}</h2>
+  {% if not show_all %}
+    {% if group.id == "advanced" %}
+      <p class="section-help">{{ t("group.advanced_help") }}</p>
+      {% for head, items in advanced_sources %}
+        <h3 class="source-head">{{ head }}</h3>
+        <ul class="sources">
+          {% for src, count in items %}
+          <li><a href="/group/advanced?{{ {'sub': src}|urlencode }}#all">{{ src.split(" · ", 1)[1] if " · " in src else src.removeprefix("modules/") }}</a> <span class="muted small">{{ count }}</span></li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+    {% else %}
+      <p class="section-help">{{ t("group.all_help") }}</p>
+      <p><a class="button" href="/group/{{ group.id }}?all=1#all">{{ t("group.show_all", n=total) }}</a></p>
+    {% endif %}
+  {% else %}
+    <form method="get" action="/group/{{ group.id }}#all" class="filterbar">
+      <input type="hidden" name="all" value="1">
+      {% if sub %}<input type="hidden" name="sub" value="{{ sub }}">{% endif %}
+      <label for="gq" class="visually-hidden">{{ t("group.search_label") }}</label>
+      <input type="search" id="gq" name="q" value="{{ q }}" placeholder="{{ t('group.search_placeholder') }}">
+      <label for="gfilter" class="visually-hidden">{{ t("group.filter_label") }}</label>
+      <select name="filter" id="gfilter" data-autosubmit>
+        {% for key in filters %}<option value="{{ key }}" {% if key == mode %}selected{% endif %}>{{ t("filter." ~ key) }}</option>{% endfor %}
+      </select>
+      <button type="submit">{{ t("group.filter_button") }}</button>
+      <a href="/group/{{ group.id }}">{{ t("group.hide_all") }}</a>
+    </form>
+    {% if sub %}<p class="crumbs"><a href="/group/{{ group.id }}#all">{{ group.name[lang] }}</a> › <strong>{{ sub }}</strong></p>{% endif %}
+    <p class="muted small">{{ t("group.count", n=listed_total) }}{% if pages > 1 %} · {{ t("pager.page_of", page=page, pages=pages) }}{% endif %}</p>
+    {% if not sections %}<p class="empty">{{ t("group.nothing") }}</p>{% endif %}
+    {% for src, items in sections %}
+      <h3 class="source-head">{{ src }}</h3>
+      {% include "rows.html" %}
+    {% endfor %}
+    {% if pages > 1 %}
+    <nav class="pager" aria-label="{{ t('pager.label') }}">
+      {% if page > 1 %}<a href="{{ page_url(page - 1) }}">← {{ t("pager.prev") }}</a>{% endif %}
+      <span>{{ t("pager.page_of", page=page, pages=pages) }}</span>
+      {% if page < pages %}<a href="{{ page_url(page + 1) }}">{{ t("pager.next") }} →</a>{% endif %}
+    </nav>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

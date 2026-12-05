@@ -11,6 +11,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Select, Static, Tab, Tabs
 
 from .core.catalog import Catalog
+from .core.groups import group_label
 from .core.model import BACKEND, FRONTEND, STACK, Setting
 from .core.workspace import CHANGED, DEFAULT, SAME, Workspace
 
@@ -155,7 +156,7 @@ class ConfiguratorApp(App):
         table.add_column(" ", key="mark", width=1)
         table.add_column("Key", key="key")
         table.add_column("Value (dim: default)", key="value")
-        table.add_column("Group", key="group")
+        table.add_column("Topic", key="group")
         self.refresh_table()
         table.focus()
 
@@ -177,7 +178,7 @@ class ConfiguratorApp(App):
             mark = "-" if not s.settable else MARKS[status]
             value = Text(_short(current)) if current is not None else Text(_short(s.default), style="dim")
             key = Text(s.key, style="bold" if status == CHANGED else "")
-            table.add_row(mark, key, value, s.group, key=str(index))
+            table.add_row(mark, key, value, group_label(s), key=str(index))
         if keep is not None and keep in rows:
             table.move_cursor(row=rows.index(keep))
         self.update_detail()
@@ -201,7 +202,8 @@ class ConfiguratorApp(App):
         text = Text()
         text.append(s.key + "\n", style="bold")
         text.append(f"Variable: {s.env}\n")
-        text.append(f"{'File' if s.scope == BACKEND else 'Group'}: {s.group}\n")
+        text.append(f"Topic: {group_label(s)}\n")
+        text.append(f"{'File' if s.scope == BACKEND else 'Section'}: {s.group}\n")
         if s.section and s.section != s.group:
             text.append(f"Section: {s.section}\n")
         text.append(f"Type: {s.type}\n")

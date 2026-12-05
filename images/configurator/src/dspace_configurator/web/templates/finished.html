@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Finished{% endblock %}
+{% block title %}{{ t("finished.title") }}{% endblock %}
 {% block content %}
-<h1>Finished</h1>
+<h1>{{ t("finished.title") }}</h1>
 {% if recreate or restart %}
-<p>Go back to the terminal: <code>make</code> asks whether to
-{% if recreate %}recreate <strong>{{ recreate|join(", ") }}</strong>{% endif %}{% if recreate and restart %} and {% endif %}{% if restart %}restart <strong>{{ restart|join(", ") }}</strong>{% endif %} now.</p>
+<p class="lead">{{ t("finished.go_terminal") }}
+{% if recreate %}{{ t("finished.recreate", services=recreate|join(", ")) }}{% endif %}
+{% if restart %}{{ t("finished.restart", services=restart|join(", ")) }}{% endif %}</p>
 {% else %}
-<p>Nothing to apply. The configurator has stopped; you can close this tab.</p>
+<p class="lead">{{ t("finished.nothing") }}</p>
 {% endif %}
+<p class="muted">{{ t("finished.close") }}</p>
 {% endblock %}

@@ -77,6 +77,10 @@ CRON_SECRET_KEY=
 #   HTTP_PORT=8088
 # CRON_PORT=3012                 # Cronicle panel, bound to 127.0.0.1 only
 
+# --- UI languages -------------------------------------------------------------
+UI_LANGUAGES=pl,en
+# UI_DEFAULT_LANGUAGE=pl
+
 # --- Mail -------------------------------------------------------------------
 # mail__P__server=smtp.example.com
 

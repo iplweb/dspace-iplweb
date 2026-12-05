@@ -7,6 +7,11 @@ every POST carries a CSRF token; the Host header must be 127.0.0.1/localhost
 (no DNS rebinding). Changes are written to the files at once; nothing is
 applied to running containers: "Finish" writes .configure-apply /
 .configure-restart and make asks what to recreate after the container exits.
+
+Pages: a start page with the essentials (and what is still missing), one page
+per topic group (core.groups) with its commonly changed settings first and the
+rest on demand, a global search, the page of one setting, and the summary.
+The UI is Polish by default, English on request (web.i18n).
 """
 
 import contextlib
@@ -16,6 +21,8 @@ import logging
 import os
 import secrets
 import time
+from dataclasses import dataclass
+from dataclasses import field as dc_field
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
@@ -32,24 +39,61 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from ..core.catalog import Catalog
-from ..core.model import BACKEND, FRONTEND, SCOPES, STACK, Setting
+from ..core.essentials import OK, TODO, checklist
+from ..core.groups import ADVANCED, GROUPS, GROUPS_BY_ID, Featured, Index, is_secret, source
+from ..core.model import SCOPES, STACK, Setting
 from ..core.pgconf import LOCAL_FILE, PgLocal, parameters
 from ..core.site import CONTENT_TYPES, IMAGE, SLOTS, SLOTS_BY_ID, SiteDir, SiteError, Slot, site_root
 from ..core.workspace import APPLY_FILE, BACKUP_FILE, CHANGED, DEFAULT, RESTART_FILE, Workspace
+from . import i18n
 
 log = logging.getLogger("dspace_configurator.web")
 
 HERE = Path(__file__).parent
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 MAX_BODY = 12 * 1024 * 1024  # largest slot (banner, 8 MiB) plus form overhead
-PAGE_SIZE = 50
-SCOPE_LABELS = {STACK: "Stack", BACKEND: "DSpace backend", FRONTEND: "User interface"}
-FILTERS = {"all": "All settings", "set": "Set in .env", "changed": "Differs from default"}
-GROUPS = (
-    ("Branding", ("logo", "favicon-svg", "favicon-png", "favicon-ico", "banner")),
-    ("Texts administrators can edit later in the UI", ("licence", "licence-lang", "privacy", "end-user-agreement")),
-    ("Look and translations", ("css", "i18n", "ui-config")),
+PAGE_SIZE = 40
+SEARCH_PER_GROUP = 8
+FILTERS = ("all", "set", "changed")
+LANG_COOKIE = "dspace_configurator_lang"
+SITE_GROUPS = (
+    ("branding", ("logo", "favicon-svg", "favicon-png", "favicon-ico", "banner")),
+    ("texts", ("licence", "licence-lang", "privacy", "end-user-agreement")),
+    ("look", ("css", "i18n", "ui-config")),
 )
+# The start page: sections of essential settings (labels come from the groups' featured settings).
+ESSENTIALS = (
+    ("repo", (("backend", "dspace.name"), (STACK, "DSPACE_PUBLIC_URL"))),
+    ("admin", ((STACK, "ADMIN_EMAIL"), ("backend", "mail.admin"))),
+    (
+        "mail",
+        (
+            ("backend", "mail.server"),
+            ("backend", "mail.server.port"),
+            ("backend", "mail.extraproperties"),
+            ("backend", "mail.server.username"),
+            ("backend", "mail.server.password"),
+            ("backend", "mail.from.address"),
+        ),
+    ),
+    ("languages", ((STACK, "UI_LANGUAGES"), (STACK, "UI_DEFAULT_LANGUAGE"))),
+    ("identifiers", (("backend", "handle.prefix"),)),
+)
+# Checklist item -> the field (or section) it points to on the start page.
+CHECK_ANCHORS = {
+    "name": "backend-dspace.name",
+    "url": "stack-DSPACE_PUBLIC_URL",
+    "secrets": "secrets",
+    "admin": "stack-ADMIN_EMAIL",
+    "mail-admin": "backend-mail.admin",
+    "mail": "backend-mail.server",
+    "mail-from": "backend-mail.from.address",
+    "languages": "stack-UI_LANGUAGES",
+    "handle": "backend-handle.prefix",
+    "logo": "branding",
+    "favicon": "branding",
+    "texts": "texts",
+}
 
 
 class Session:
@@ -59,6 +103,8 @@ class Session:
         self.project = Path(project)
         self.catalog = catalog
         self.workspace = Workspace(self.project, catalog)
+        self.index = Index(self.workspace.settings)
+        self.initial = dict(self.workspace.env.values())  # .env as it was when the session started
         self.token = token
         self.cookie_name = "dspace_configurator_" + hashlib.sha256(token.encode()).hexdigest()[:10]
         self.cookie_value = secrets.token_urlsafe(32)
@@ -126,12 +172,13 @@ class Guard(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         session: Session = request.app.state.session
+        lang = pick_language(request)
         if _hostname(request.headers.get("host", "")) not in ALLOWED_HOSTS:
-            return PlainTextResponse("Forbidden: open the configurator at 127.0.0.1 or localhost.", 403)
+            return PlainTextResponse(i18n.text(lang, "guard.host"), 403)
         token = request.query_params.get("token")
         if token is not None:
             if not hmac.compare_digest(token.encode(), session.token.encode()):
-                return _forbidden("The token in the address is wrong. Use the address make printed.")
+                return _forbidden(lang, i18n.text(lang, "guard.bad_token"))
             params = [(k, v) for k, v in request.query_params.multi_items() if k != "token"]
             target = request.url.path + ("?" + urlencode(params) if params else "")
             response = RedirectResponse(target, 303)
@@ -139,24 +186,26 @@ class Guard(BaseHTTPMiddleware):
             return _secure(response)
         cookie = request.cookies.get(session.cookie_name, "")
         if not hmac.compare_digest(cookie.encode(), session.cookie_value.encode()):
-            return _forbidden("Open the configurator with the address make printed (it ends with ?token=…).")
+            return _forbidden(lang, i18n.text(lang, "guard.no_cookie"))
         if request.method not in ("GET", "HEAD"):
             if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
-                return PlainTextResponse("Forbidden: cross-site request.", 403)
+                return PlainTextResponse(i18n.text(lang, "guard.cross_site"), 403)
             # "null": an origin the browser hides (privacy settings); the CSRF token still applies.
             origin = request.headers.get("origin")
             if origin and origin != "null" and _hostname(urlsplit(origin).netloc) not in ALLOWED_HOSTS:
-                return PlainTextResponse("Forbidden: cross-site request.", 403)
+                return PlainTextResponse(i18n.text(lang, "guard.cross_site"), 403)
             length = request.headers.get("content-length")
             if length is None or not length.isdigit():
-                return PlainTextResponse("Length required.", 411)
+                return PlainTextResponse(i18n.text(lang, "guard.length_required"), 411)
             if int(length) > MAX_BODY:
-                return PlainTextResponse(f"Too large (at most {MAX_BODY // 1024 // 1024} MiB).", 413)
+                return PlainTextResponse(i18n.text(lang, "guard.too_large", mib=MAX_BODY // 1024 // 1024), 413)
         return _secure(await call_next(request))
 
 
-def _forbidden(message: str) -> Response:
-    return _secure(HTMLResponse(f"<!doctype html><title>Forbidden</title><p>{message}</p>", 403))
+def _forbidden(lang: str, message: str) -> Response:
+    title = i18n.text(lang, "guard.forbidden")
+    body = f'<!doctype html><html lang="{lang}"><title>{title}</title><p>{message}</p>'
+    return _secure(HTMLResponse(body, 403))
 
 
 def _secure(response: Response) -> Response:
@@ -174,6 +223,152 @@ def _secure(response: Response) -> Response:
     return response
 
 
+def pick_language(request: Request) -> str:
+    """?lang= (remembered in a cookie), then the cookie, then Accept-Language; Polish by default."""
+    wanted = request.query_params.get("lang")
+    if wanted in i18n.LANGUAGES:
+        return wanted
+    cookie = request.cookies.get(LANG_COOKIE)
+    if cookie in i18n.LANGUAGES:
+        return cookie
+    for part in request.headers.get("accept-language", "").split(","):
+        code = part.split(";", 1)[0].strip().lower()[:2]
+        if code in i18n.LANGUAGES:
+            return code
+    return i18n.DEFAULT
+
+
+# --- field views ----------------------------------------------------------------------
+
+
+@dataclass
+class FieldView:
+    """One setting as a form field: label, widget, value, default, status."""
+
+    s: Setting
+    label: str
+    help: str
+    name: str  # form field name
+    widget: str  # toggle, tristate, select, number, text, textarea, password, email, url, languages, default-language, readonly
+    value: str
+    current: str | None
+    status: str
+    secret: bool
+    featured: bool
+    unit: str = ""
+    choices: list[tuple[str, str]] = dc_field(default_factory=list)
+    error: str = ""
+
+    @property
+    def anchor(self) -> str:
+        return f"{self.s.scope}-{self.s.key}"
+
+    @property
+    def id(self) -> str:
+        return "f-" + "".join(c if c.isalnum() or c in "-_" else "_" for c in self.anchor)
+
+    @property
+    def detail_url(self) -> str:
+        return "/settings/edit?" + urlencode({"scope": self.s.scope, "key": self.s.key})
+
+
+def unset_value(s: Setting) -> str:
+    """The value a setting has when it is not in .env, as a form shows it."""
+    return "" if s.example or s.default is None else s.default
+
+
+def _same(s: Setting, value: str, current: str | None) -> bool:
+    """True if a submitted value is what the form showed: nothing to write."""
+    if current is None:
+        shown = "" if s.key == "UI_LANGUAGES" and s.scope == STACK else unset_value(s)
+    else:
+        shown = current
+    if s.type == "boolean":
+        return value.lower() == shown.lower()
+    return value == shown
+
+
+def _widget(s: Setting, f: Featured | None, value: str) -> str:
+    if not s.settable:
+        return "readonly"
+    if f is not None and f.widget:
+        return f.widget
+    if f is not None and f.choices:
+        return "select"
+    if s.type == "boolean":
+        real_default = not s.example and (s.default or "").lower() in ("true", "false")
+        return "toggle" if real_default and value.lower() in ("true", "false") else "tristate"
+    if is_secret(s):
+        return "password"
+    if "${" in value or "\n" in value or len(value) > 90:
+        return "textarea" if ("\n" in value or len(value) > 90) else "text"
+    return {"integer": "number", "number": "number", "url": "url", "email": "email"}.get(s.type, "text")
+
+
+def field_view(
+    session: Session, t: i18n.Translator, s: Setting, posted: str | None = None, error: str = "", name: str = ""
+) -> FieldView:
+    ws = session.workspace
+    f = session.index.featured_of.get((s.scope, s.key))
+    current = ws.current(s)
+    value = posted if posted is not None else (current if current is not None else unset_value(s))
+    widget = _widget(s, f, value)
+    if widget == "languages" and posted is None:
+        value = current or ""  # not set: every language, nothing ticked
+    choices: list[tuple[str, str]] = []
+    if widget == "select" and f is not None:
+        choices = [(c.value, c.label[t.lang]) for c in f.choices]
+        if value not in [c[0] for c in choices]:
+            label = t("field.not_set") if value == "" else t("field.other_value", value=value)
+            choices.insert(0, (value, label))
+    elif widget == "tristate":
+        choices = [("", t("field.dspace_default")), ("true", t("field.yes")), ("false", t("field.no"))]
+        if value.lower() not in ("", "true", "false"):
+            choices.append((value, t("field.other_value", value=value)))
+    return FieldView(
+        s=s,
+        label=f.label[t.lang] if f else s.key,
+        help=f.help.get(t.lang, "") if f else "",
+        name=name or f"v:{s.scope}:{s.key}",
+        widget=widget,
+        value=value.lower() if widget in ("toggle", "tristate") and value.lower() in ("true", "false") else value,
+        current=current,
+        status=ws.status(s),
+        secret=is_secret(s),
+        featured=f is not None,
+        unit=f.unit if f else "",
+        choices=choices,
+        error=error,
+    )
+
+
+@dataclass
+class Row:
+    """One setting in a list (group "all settings", search results)."""
+
+    s: Setting
+    label: str
+    current: str | None
+    status: str
+    secret: bool
+    group: str
+
+    @property
+    def detail_url(self) -> str:
+        return "/settings/edit?" + urlencode({"scope": self.s.scope, "key": self.s.key})
+
+
+def rows(session: Session, t: i18n.Translator, settings: list[Setting]) -> list[Row]:
+    ws, index = session.workspace, session.index
+    result = []
+    for s in settings:
+        f = index.featured_of.get((s.scope, s.key))
+        result.append(
+            Row(s, f.label[t.lang] if f else "", ws.current(s), ws.status(s), is_secret(s), index.group(s).id)
+        )
+    return result
+
+
 # --- helpers -------------------------------------------------------------------------
 
 templates = jinja2.Environment(
@@ -183,8 +378,17 @@ templates = jinja2.Environment(
 
 def render(request: Request, template: str, status: int = 200, **context) -> HTMLResponse:
     session: Session = request.app.state.session
+    lang = pick_language(request)
+    t = i18n.Translator(lang)
     flashes, session.flashes = session.flashes, []
     recreate, restart = session.pending()
+    ws, index = session.workspace, session.index
+    changed_by_group = {g.id: 0 for g in GROUPS}
+    for s in index.entries:
+        if ws.status(s) == CHANGED:
+            changed_by_group[index.group(s).id] += 1
+    todo = sum(1 for item in checklist(ws, session.site, session.ui_languages) if item.status == TODO)
+    lang_links = {code: _with_query(request, lang=code) for code in i18n.LANGUAGES}
     html = templates.get_template(template).render(
         request=request,
         session=session,
@@ -193,16 +397,33 @@ def render(request: Request, template: str, status: int = 200, **context) -> HTM
         pending_recreate=recreate,
         pending_restart=restart,
         catalog=session.catalog,
+        t=t,
+        lang=lang,
+        lang_links=lang_links,
+        groups=GROUPS,
+        changed_by_group=changed_by_group,
+        todo_count=todo,
+        services=i18n.service_names(lang),
         **context,
     )
-    return HTMLResponse(html, status)
+    response = HTMLResponse(html, status)
+    if request.query_params.get("lang") in i18n.LANGUAGES:
+        response.set_cookie(LANG_COOKIE, lang, samesite="strict", path="/", max_age=365 * 86400)
+    return response
 
 
-async def read_form(request: Request) -> FormData:
-    form = await request.form(max_files=1, max_fields=20, max_part_size=3 * 1024 * 1024)
+def _with_query(request: Request, **changes) -> str:
+    params = dict(request.query_params)
+    params.update(changes)
+    return request.url.path + "?" + urlencode(params)
+
+
+async def read_form(request: Request, max_fields: int = 20) -> FormData:
+    form = await request.form(max_files=1, max_fields=max_fields, max_part_size=3 * 1024 * 1024)
     token = form.get("csrf")
     if not isinstance(token, str) or not hmac.compare_digest(token.encode(), request.app.state.session.csrf.encode()):
-        raise HTTPException(403, "Invalid or missing CSRF token: reload the page and try again.")
+        lang = pick_language(request)
+        raise HTTPException(403, i18n.text(lang, "error.csrf"))
     return form
 
 
@@ -231,66 +452,312 @@ def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, 303)
 
 
-# --- settings ------------------------------------------------------------------------
+def _group_or_404(gid: str):
+    group = GROUPS_BY_ID.get(gid)
+    if group is None:
+        raise HTTPException(404, "Unknown group")
+    return group
+
+
+def _services_text(t: i18n.Translator, services: list[str]) -> str:
+    return ", ".join(services) if services else t("services.none")
+
+
+# --- saving several settings at once --------------------------------------------------------
+
+
+def _ordered_languages(session: Session, ticked: list[str]) -> list[str]:
+    """Ticked languages: those already in UI_LANGUAGES keep their order, new ones follow."""
+    raw = session.workspace.env.get("UI_LANGUAGES") or ""
+    before = [code.strip() for code in raw.split(",") if code.strip()]
+    known = session.known_languages or sorted(set(ticked))
+    return [c for c in before if c in ticked] + [c for c in known if c in ticked and c not in before]
+
+
+def apply_form(
+    session: Session, t: i18n.Translator, form: FormData
+) -> tuple[list[Setting], dict[str, str], dict[str, str]]:
+    """Write the changed fields of a settings form to .env.
+
+    Returns (settings saved, errors by field name, posted values by field name).
+    A field equal to what the form showed (the current value, or the default
+    when unset) is not written, so the defaults stay out of .env.
+    """
+    ws = session.workspace
+    changed: list[Setting] = []
+    errors: dict[str, str] = {}
+    posted: dict[str, str] = {}
+    reset = field(form, "reset")
+    values: dict[str, str] = {}
+    for name in form:
+        if name.startswith("v:"):
+            items = [v for v in form.getlist(name) if isinstance(v, str)]
+            if items:
+                values[name] = items[-1].replace("\r\n", "\n")  # toggles: hidden "false", then the checkbox
+    if field(form, "langs-present") == "1":
+        langs = [v for v in form.getlist("langs") if isinstance(v, str)]
+        values[f"v:{STACK}:UI_LANGUAGES"] = ",".join(_ordered_languages(session, langs))
+    for name, value in values.items():
+        scope, _, key = name[2:].partition(":")
+        setting = find_setting(session, scope, key)
+        if f"{scope}:{key}" == reset:
+            continue
+        current = ws.current(setting)
+        if _same(setting, value, current):
+            continue
+        if setting.key == "UI_LANGUAGES" and value == "" and current is not None:
+            error = ws.unset(setting)  # nothing ticked: every language
+        else:
+            error = ws.set(setting, value)
+        if error:
+            errors[name] = i18n.core_message(t.lang, error)
+            posted[name] = value
+        else:
+            changed.append(setting)
+    if reset:
+        scope, _, key = reset.partition(":")
+        setting = find_setting(session, scope, key)
+        error = ws.unset(setting)
+        if error:
+            errors[f"v:{scope}:{key}"] = i18n.core_message(t.lang, error)
+        else:
+            changed.append(setting)
+    return changed, errors, posted
+
+
+def _save(session: Session, t: i18n.Translator, settings: list[Setting]) -> None:
+    ws = session.workspace
+    # .env.bak: the file as it was before this session (first save only).
+    saved = ws.save(backup=not ws.saved_changes)
+    if not saved:
+        session.flash("info", t("flash.unchanged"))
+        return
+    names = []
+    for s in settings:
+        f = session.index.featured_of.get((s.scope, s.key))
+        if s.env in saved:
+            names.append(f.label[t.lang] if f else s.key)
+    services = ws.services_to_recreate(saved)
+    session.flash("ok", t("flash.saved", names=", ".join(names), services=_services_text(t, services)))
+
+
+# --- start page (essentials) ------------------------------------------------------------------
 
 
 async def index(request: Request) -> Response:
-    return redirect("/settings")
+    return redirect("/start")
 
 
-async def settings_list(request: Request) -> Response:
+async def start_page(request: Request) -> Response:
+    return start_view(request)
+
+
+def start_view(
+    request: Request, errors: dict[str, str] | None = None, posted: dict[str, str] | None = None, status: int = 200
+) -> Response:
     session: Session = request.app.state.session
-    ws = session.workspace
-    scope = request.query_params.get("scope", STACK)
-    if scope not in SCOPES:
-        scope = STACK
-    q = request.query_params.get("q", "")
-    mode = request.query_params.get("filter", "all")
-    if mode not in FILTERS:
-        mode = "all"
-    rows = ws.search(scope, q, changed_only=mode != "all")
-    if mode == "changed":
-        rows = [s for s in rows if ws.status(s) == CHANGED]
+    t = i18n.Translator(pick_language(request))
+    errors, posted = errors or {}, posted or {}
+    sections = []
+    for section_id, keys in ESSENTIALS:
+        fields = []
+        for scope, key in keys:
+            s = session.index.get(scope, key)
+            if s is None:
+                continue
+            name = f"v:{s.scope}:{s.key}"
+            fields.append(field_view(session, t, s, posted.get(name), errors.get(name, "")))
+        if fields:
+            sections.append((section_id, fields))
+    items = checklist(session.workspace, session.site, session.ui_languages)
+    done = sum(1 for item in items if item.status == OK)
+    return render(
+        request,
+        "start.html",
+        status=status,
+        nav="start",
+        sections=sections,
+        items=items,
+        done=done,
+        anchors=CHECK_ANCHORS,
+        OK=OK,
+        TODO=TODO,
+        **_site_context(session),
+    )
+
+
+# --- groups -----------------------------------------------------------------------------------
+
+
+def _page(request: Request, total: int) -> tuple[int, int]:
     try:
         page = max(1, int(request.query_params.get("page", "1")))
     except ValueError:
         page = 1
-    pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
-    page = min(page, pages)
-    shown = rows[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
-    groups: list[tuple[str, list[Setting]]] = []
-    for setting in shown:
-        if not groups or groups[-1][0] != setting.group:
-            groups.append((setting.group, []))
-        groups[-1][1].append(setting)
-    back = str(request.url.path) + ("?" + request.url.query if request.url.query else "")
-    counts = {s: len(ws.settings[s]) for s in SCOPES}
+    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    return min(page, pages), pages
+
+
+async def group_page(request: Request) -> Response:
+    return group_view(request, request.path_params["gid"])
+
+
+def group_view(
+    request: Request,
+    gid: str,
+    errors: dict[str, str] | None = None,
+    posted: dict[str, str] | None = None,
+    status: int = 200,
+    pg_content: str | None = None,
+    pg_errors: list[str] | None = None,
+) -> Response:
+    session: Session = request.app.state.session
+    group = _group_or_404(gid)
+    t = i18n.Translator(pick_language(request))
+    ws, index = session.workspace, session.index
+    errors, posted = errors or {}, posted or {}
+    featured = []
+    for f, s in index.featured(gid):
+        name = f"v:{s.scope}:{s.key}"
+        featured.append(field_view(session, t, s, posted.get(name), errors.get(name, "")))
+
+    q = request.query_params.get("q", "").strip()
+    mode = request.query_params.get("filter", "all")
+    mode = mode if mode in FILTERS else "all"
+    sub = request.query_params.get("sub", "")
+    show_all = request.query_params.get("all") == "1" or bool(q) or mode != "all" or bool(sub)
+    everything = index.by_group[gid]
+    sources = index.sources(gid)
+    listed: list[Setting] = []
+    if show_all and (gid != ADVANCED or sub or q or mode != "all"):
+        listed = index.search(q, gid)
+        if sub:
+            listed = [s for s in listed if source(s) == sub]
+        if mode == "set":
+            listed = [s for s in listed if ws.current(s) is not None]
+        elif mode == "changed":
+            listed = [s for s in listed if ws.status(s) == CHANGED]
+    page, pages = _page(request, len(listed))
+    shown = rows(session, t, listed[(page - 1) * PAGE_SIZE : page * PAGE_SIZE])
+    sections: list[tuple[str, list[Row]]] = []
+    for row in shown:
+        src = source(row.s)
+        if not sections or sections[-1][0] != src:
+            sections.append((src, []))
+        sections[-1][1].append(row)
+
+    def page_url(p: int) -> str:
+        params = {"all": "1", "q": q, "filter": mode, "sub": sub, "page": p}
+        return (
+            f"/group/{gid}?"
+            + urlencode({k: v for k, v in params.items() if v not in ("", "all") or k == "all"})
+            + "#all"
+        )
+
+    context = {}
+    if gid == "appearance":
+        context = _site_context(session)
+    if gid == "database":
+        context = {
+            "pg_content": session.pg.read() if pg_content is None else pg_content,
+            "pg_errors": pg_errors or [],
+            "autotune": parameters(session.pg.autotune()),
+            "local_file": LOCAL_FILE,
+            "pg_available": session.pg.available,
+        }
+    advanced_sources: list[tuple[str, list[tuple[str, int]]]] = []
+    if gid == ADVANCED:
+        for src, count in sources:
+            head = "modules/*.cfg" if src.startswith("modules/") else src.split(" · ", 1)[0]
+            if not advanced_sources or advanced_sources[-1][0] != head:
+                advanced_sources.append((head, []))
+            advanced_sources[-1][1].append((src, count))
     return render(
         request,
-        "settings.html",
-        nav="settings",
-        scope=scope,
-        scopes=SCOPE_LABELS,
-        counts=counts,
+        "group.html",
+        status=status,
+        nav=gid,
+        group=group,
+        featured=featured,
+        total=len(everything),
+        show_all=show_all,
         q=q,
         mode=mode,
+        sub=sub,
         filters=FILTERS,
-        groups=groups,
-        total=len(rows),
+        sections=sections,
+        listed_total=len(listed),
         page=page,
         pages=pages,
-        page_url=lambda p: "/settings?" + urlencode({"scope": scope, "q": q, "filter": mode, "page": p}),
-        back=back,
-        ws=ws,
+        page_url=page_url,
+        advanced_sources=advanced_sources,
+        back=request.url.path + ("?" + request.url.query if request.url.query else ""),
         CHANGED=CHANGED,
         DEFAULT=DEFAULT,
+        **context,
     )
+
+
+async def settings_save(request: Request) -> Response:
+    """The form of the start page or of a group: several settings at once."""
+    session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
+    form = await read_form(request, max_fields=400)
+    view = field(form, "view")
+    if view != "start":
+        _group_or_404(view)
+    changed, errors, posted = apply_form(session, t, form)
+    if changed:
+        _save(session, t, changed)
+    if errors:
+        session.flash("error", t("flash.fix_errors", n=len(errors)))
+        if view == "start":
+            return start_view(request, errors, posted, 400)
+        return group_view(request, view, errors, posted, 400)
+    if not changed:
+        session.flash("info", t("flash.unchanged"))
+    target = "/start" if view == "start" else f"/group/{view}"
+    return redirect(target + "#form")
+
+
+# --- search -------------------------------------------------------------------------------
+
+
+async def search_page(request: Request) -> Response:
+    session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
+    q = request.query_params.get("q", "").strip()
+    results: list[tuple[object, list[Row], int]] = []
+    total = 0
+    if q:
+        found = session.index.search(q)
+        total = len(found)
+        by_group: dict[str, list[Setting]] = {}
+        for s in found:
+            by_group.setdefault(session.index.group(s).id, []).append(s)
+        for group in GROUPS:
+            items = by_group.get(group.id)
+            if items:
+                # Featured (human-labelled) settings first.
+                items.sort(key=lambda s: (s.scope, s.key) not in session.index.featured_of)
+                results.append((group, rows(session, t, items[:SEARCH_PER_GROUP]), len(items)))
+    return render(request, "search.html", nav="find", q=q, results=results, total=total, CHANGED=CHANGED)
+
+
+async def settings_list(request: Request) -> Response:
+    """The former list page: now the search."""
+    q = request.query_params.get("q", "")
+    return redirect("/search" + ("?" + urlencode({"q": q}) if q else ""))
+
+
+# --- one setting ------------------------------------------------------------------------------
 
 
 async def setting_edit(request: Request) -> Response:
     session: Session = request.app.state.session
     setting = find_setting(session, request.query_params.get("scope", ""), request.query_params.get("key", ""))
-    back = safe_back(request.query_params.get("back", ""), f"/settings?scope={setting.scope}")
+    gid = session.index.group(setting).id
+    back = safe_back(request.query_params.get("back", ""), f"/group/{gid}")
     return edit_page(request, setting, back)
 
 
@@ -298,69 +765,81 @@ def edit_page(
     request: Request, setting: Setting, back: str, value: str | None = None, error: str = "", status: int = 200
 ):
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     ws = session.workspace
-    current = ws.current(setting)
-    if value is None:
-        value = current if current is not None else (setting.default or "")
+    fv = field_view(session, t, setting, value, error, name="value")
     return render(
         request,
         "setting.html",
         status=status,
-        nav="settings",
+        nav=session.index.group(setting).id,
         s=setting,
-        current=current,
-        value=value,
-        error=error,
+        fv=fv,
+        group=session.index.group(setting),
+        source=source(setting),
         back=back,
-        status_=ws.status(setting),
-        services=ws.services_to_recreate([setting.env]),
-        scopes=SCOPE_LABELS,
+        recreate=ws.services_to_recreate([setting.env]),
+        note=i18n.core_message(t.lang, setting.note) if setting.note else "",
         CHANGED=CHANGED,
     )
 
 
 async def setting_set(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     form = await read_form(request)
     setting = find_setting(session, field(form, "scope"), field(form, "key"))
-    back = safe_back(field(form, "back"), f"/settings?scope={setting.scope}")
+    back = safe_back(field(form, "back"), f"/group/{session.index.group(setting).id}")
     value = field(form, "value").replace("\r\n", "\n")
     ws = session.workspace
-    error = ws.set(setting, value)
-    if error:
-        return edit_page(request, setting, back, value=value, error=error, status=400)
-    _save(session, setting)
+    if _same(setting, value, ws.current(setting)):
+        session.flash("info", t("flash.unchanged"))
+    else:
+        error = ws.set(setting, value)
+        if error:
+            return edit_page(request, setting, back, value=value, error=i18n.core_message(t.lang, error), status=400)
+        _save(session, t, [setting])
     return redirect("/settings/edit?" + urlencode({"scope": setting.scope, "key": setting.key, "back": back}))
 
 
 async def setting_unset(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     form = await read_form(request)
     setting = find_setting(session, field(form, "scope"), field(form, "key"))
-    back = safe_back(field(form, "back"), f"/settings?scope={setting.scope}")
+    back = safe_back(field(form, "back"), f"/group/{session.index.group(setting).id}")
     error = session.workspace.unset(setting)
     if error:
-        return edit_page(request, setting, back, error=error, status=400)
-    _save(session, setting)
+        return edit_page(request, setting, back, error=i18n.core_message(t.lang, error), status=400)
+    _save(session, t, [setting])
     return redirect("/settings/edit?" + urlencode({"scope": setting.scope, "key": setting.key, "back": back}))
 
 
-def _save(session: Session, setting: Setting) -> None:
-    ws = session.workspace
-    # .env.bak: the file as it was before this session (first save only).
-    changed = ws.save(backup=not ws.saved_changes)
-    if changed:
-        current = ws.current(setting)
-        what = "removed from .env (default applies)" if current is None else "saved"
-        session.flash(
-            "ok",
-            f"{setting.key}: {what}. Applies after recreating: {', '.join(ws.services_to_recreate([setting.env]))}.",
-        )
-    else:
-        session.flash("info", f"{setting.key}: unchanged.")
-
-
 # --- site/ -----------------------------------------------------------------------------
+
+
+def _site_context(session: Session) -> dict:
+    site = session.site
+    files = {slot.id: site.slot_files(slot) for slot in SLOTS}
+    lang_rows: dict[str, list[tuple[str, object]]] = {}
+    for slot in SLOTS:
+        if slot.param == "lang":
+            present = {f.param: f for f in files[slot.id]}
+            langs = list(dict.fromkeys(session.ui_languages + sorted(present)))
+            lang_rows[slot.id] = [(lang, present.get(lang)) for lang in langs]
+    return {
+        "site_groups": [(title, [SLOTS_BY_ID[i] for i in ids]) for title, ids in SITE_GROUPS],
+        "files": files,
+        "lang_rows": lang_rows,
+        "site": site,
+        "site_path": _display_path(session, site.root),
+        "mtime": lambda f: int((site.root / f.path).stat().st_mtime),
+        "labels": session.language_labels,
+        "known": session.known_languages,
+        "IMAGE": IMAGE,
+        "slots": SLOTS_BY_ID,
+        "ui_languages": session.ui_languages,
+    }
 
 
 def _slot(value: str) -> Slot:
@@ -371,30 +850,7 @@ def _slot(value: str) -> Slot:
 
 
 async def site_page(request: Request) -> Response:
-    session: Session = request.app.state.session
-    site = session.site
-    files = {slot.id: site.slot_files(slot) for slot in SLOTS}
-    rows: dict[str, list[tuple[str, object]]] = {}
-    for slot in SLOTS:
-        if slot.param == "lang":
-            present = {f.param: f for f in files[slot.id]}
-            langs = list(dict.fromkeys(session.ui_languages + sorted(present)))
-            rows[slot.id] = [(lang, present.get(lang)) for lang in langs]
-    groups = [(title, [SLOTS_BY_ID[i] for i in ids]) for title, ids in GROUPS]
-    return render(
-        request,
-        "site.html",
-        nav="site",
-        groups=groups,
-        files=files,
-        rows=rows,
-        site=site,
-        site_path=_display_path(session, site.root),
-        mtime=lambda f: int((site.root / f.path).stat().st_mtime),
-        labels=session.language_labels,
-        known=session.known_languages,
-        IMAGE=IMAGE,
-    )
+    return redirect("/group/appearance#content")
 
 
 def _display_path(session: Session, path: Path) -> str:
@@ -416,63 +872,74 @@ async def site_file(request: Request) -> Response:
     return response
 
 
-def _param(slot: Slot, value: str, upload_name: str = "") -> str:
+def _param(t: i18n.Translator, slot: Slot, value: str, upload_name: str = "") -> str:
     """The {ext}/{lang}/{name} value from the form (ext: from the uploaded file's name)."""
     if slot.param == "ext":
         ext = upload_name.rsplit(".", 1)[-1].lower() if "." in upload_name else ""
         if ext not in slot.exts:
-            raise SiteError(f"{slot.title}: expected a file ending in " + ", ".join("." + e for e in slot.exts))
+            raise SiteError(t("site.bad_ext", slot=t.slot_title(slot), exts=", ".join("." + e for e in slot.exts)))
         return ext
     return value.strip()
 
 
-def _report(session: Session, slot: Slot, name: str, check) -> None:
-    services = ", ".join(slot.services)
+def _site_back(form: FormData, slot: Slot) -> str:
+    return safe_back(field(form, "back"), "/group/appearance") + f"#{slot.id}"
+
+
+def _report(session: Session, t: i18n.Translator, slot: Slot, name: str, check) -> None:
     extra = f" ({check.info})" if check.info else ""
-    session.flash("ok", f"Saved {slot.dir}/{name}{extra}. Applies after restarting: {services}.")
+    session.flash(
+        "ok", t("flash.site_saved", path=f"{slot.dir}/{name}", extra=extra, services=", ".join(slot.services))
+    )
     for warning in check.warnings:
-        session.flash("warn", f"{slot.dir}/{name}: {warning}")
+        session.flash("warn", f"{slot.dir}/{name}: {i18n.core_message(t.lang, warning)}")
 
 
 async def site_upload(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     form = await read_form(request)
     slot = _slot(field(form, "slot"))
+    back = _site_back(form, slot)
     upload = form.get("file")
     if not isinstance(upload, UploadFile) or not upload.filename:
-        session.flash("error", f"{slot.title}: choose a file first.")
-        return redirect(f"/site#{slot.id}")
+        session.flash("error", t("site.choose_file", slot=t.slot_title(slot)))
+        return redirect(back)
     try:
-        name = slot.filename(_param(slot, field(form, "param"), upload.filename))
+        name = slot.filename(_param(t, slot, field(form, "param"), upload.filename))
         data = await upload.read(slot.max_size + 1)
         check = session.site.write(slot, name, data, session.known_languages)
     except SiteError as exc:
-        session.flash("error", str(exc))
-        return redirect(f"/site#{slot.id}")
+        session.flash("error", i18n.core_message(t.lang, str(exc)))
+        return redirect(back)
     if check.ok:
-        _report(session, slot, name, check)
+        _report(session, t, slot, name, check)
     else:
-        session.flash("error", f"{upload.filename} not saved as {slot.dir}/{name}: " + "; ".join(check.errors))
-    return redirect(f"/site#{slot.id}")
+        errors = "; ".join(i18n.core_message(t.lang, e) for e in check.errors)
+        session.flash("error", t("site.not_saved", upload=upload.filename, path=f"{slot.dir}/{name}", errors=errors))
+    return redirect(back)
 
 
 async def site_remove(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     form = await read_form(request)
     slot = _slot(field(form, "slot"))
+    back = _site_back(form, slot)
     name = field(form, "name")
     try:
         removed = session.site.remove(slot, name)
     except SiteError as exc:
-        session.flash("error", str(exc))
-        return redirect(f"/site#{slot.id}")
+        session.flash("error", i18n.core_message(t.lang, str(exc)))
+        return redirect(back)
     if removed:
-        session.flash("ok", f"Removed {slot.dir}/{name}. Applies after restarting: {', '.join(slot.services)}.")
-    return redirect(f"/site#{slot.id}")
+        session.flash("ok", t("flash.site_removed", path=f"{slot.dir}/{name}", services=", ".join(slot.services)))
+    return redirect(back)
 
 
 async def site_edit(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     slot = _slot(request.query_params.get("slot", ""))
     if not slot.editable_as_text:
         raise HTTPException(404, "Images are uploaded, not edited")
@@ -480,8 +947,8 @@ async def site_edit(request: Request) -> Response:
         name = slot.filename(request.query_params.get("param", "").strip())
         path = session.site.resolve(slot, name)
     except SiteError as exc:
-        session.flash("error", str(exc))
-        return redirect(f"/site#{slot.id}")
+        session.flash("error", i18n.core_message(t.lang, str(exc)))
+        return redirect(f"/group/appearance#{slot.id}")
     template = session.site.template(slot, name)
     if request.query_params.get("from") == "template" and template is not None:
         content = template
@@ -489,8 +956,8 @@ async def site_edit(request: Request) -> Response:
         try:
             content = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
-            session.flash("error", f"{slot.dir}/{name} is not UTF-8 text; upload a new file instead.")
-            return redirect(f"/site#{slot.id}")
+            session.flash("error", t("site.not_utf8", path=f"{slot.dir}/{name}"))
+            return redirect(f"/group/appearance#{slot.id}")
     else:
         content = ""
     return edit_text_page(request, slot, name, content, exists=path.is_file(), has_template=template is not None)
@@ -501,7 +968,7 @@ def edit_text_page(request, slot, name, content, exists, has_template, errors=()
         request,
         "site_edit.html",
         status=status,
-        nav="site",
+        nav="appearance",
         slot=slot,
         name=name,
         param=slot.regex.fullmatch(name).group(slot.param) if slot.param else "",
@@ -514,6 +981,7 @@ def edit_text_page(request, slot, name, content, exists, has_template, errors=()
 
 async def site_save(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     form = await read_form(request)
     slot = _slot(field(form, "slot"))
     if not slot.editable_as_text:
@@ -524,13 +992,14 @@ async def site_save(request: Request) -> Response:
         path = session.site.resolve(slot, name)
         check = session.site.write(slot, name, content.encode("utf-8"), session.known_languages)
     except SiteError as exc:
-        session.flash("error", str(exc))
-        return redirect(f"/site#{slot.id}")
+        session.flash("error", i18n.core_message(t.lang, str(exc)))
+        return redirect(f"/group/appearance#{slot.id}")
     if not check.ok:
         has_template = session.site.template(slot, name) is not None
-        return edit_text_page(request, slot, name, content, path.is_file(), has_template, check.errors, 400)
-    _report(session, slot, name, check)
-    return redirect(f"/site#{slot.id}")
+        errors = [i18n.core_message(t.lang, e) for e in check.errors]
+        return edit_text_page(request, slot, name, content, path.is_file(), has_template, errors, 400)
+    _report(session, t, slot, name, check)
+    return redirect(f"/group/appearance#{slot.id}")
 
 
 # --- PostgreSQL ------------------------------------------------------------------------
@@ -538,31 +1007,16 @@ async def site_save(request: Request) -> Response:
 
 async def postgres_page(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     if request.method == "POST":
         form = await read_form(request)
         content = field(form, "content")
         errors = session.pg.write(content)
         if errors:
-            return pg_page(request, content, errors, 400)
-        session.flash("ok", f"Saved {LOCAL_FILE}. Applies after recreating: db.")
-        return redirect("/postgres")
-    return pg_page(request, session.pg.read(), [])
-
-
-def pg_page(request, content, errors, status=200):
-    session: Session = request.app.state.session
-    autotune = session.pg.autotune()
-    return render(
-        request,
-        "postgres.html",
-        status=status,
-        nav="postgres",
-        content=content,
-        errors=errors,
-        autotune=parameters(autotune),
-        local_file=LOCAL_FILE,
-        available=session.pg.available,
-    )
+            errors = [i18n.core_message(t.lang, e) for e in errors]
+            return group_view(request, "database", status=400, pg_content=content, pg_errors=errors)
+        session.flash("ok", t("flash.pg_saved", file=LOCAL_FILE))
+    return redirect("/group/database#postgres")
 
 
 # --- summary and finish -------------------------------------------------------------------
@@ -570,23 +1024,47 @@ def pg_page(request, content, errors, status=200):
 
 async def summary(request: Request) -> Response:
     session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
     ws = session.workspace
     changed = []
-    for key in sorted(ws.saved_changes):
-        # The backend/UI key (dspace.name) says more than the variable (dspace__P__name).
-        setting = next((s for scope in (BACKEND, FRONTEND, STACK) for s in ws.settings[scope] if s.env == key), None)
-        changed.append((key, setting, ws.env.get(key)))
+    why: dict[str, list[str]] = {}
+    for env in sorted(ws.saved_changes):
+        setting = session.index.by_env(env)
+        f = session.index.featured_of.get((setting.scope, setting.key)) if setting else None
+        label = f.label[t.lang] if f else (setting.key if setting else env)
+        before, after = session.initial.get(env), ws.env.get(env)
+        if before == after:
+            continue  # changed and changed back
+        secret = setting is not None and is_secret(setting)
+        changed.append((label, setting, before, after, secret))
+        for service in ws.services_to_recreate([env]):
+            why.setdefault(service, []).append(label)
+    site_changes = sorted(session.site.changes.items())
+    for path, _ in site_changes:
+        directory = path.split("/", 1)[0]
+        for slot in SLOTS:
+            if slot.dir == directory:
+                for service in slot.services:
+                    why.setdefault(service, []).append(path)
+                break
+    if session.pg.changed:
+        why.setdefault("db", []).append(LOCAL_FILE)
+    recreate, restart = session.pending()
     return render(
         request,
         "summary.html",
         nav="summary",
         changed=changed,
-        site_changes=sorted(session.site.changes.items()),
+        site_changes=site_changes,
         pg_changed=session.pg.changed,
         backup_file=BACKUP_FILE,
         backup_dir=_display_path(session, session.site.backup_dir) if session.site.changes else "",
         apply_file=APPLY_FILE,
         restart_file=RESTART_FILE,
+        why={k: list(dict.fromkeys(v)) for k, v in why.items()},
+        service_info=i18n.service_info(t.lang),
+        recreate=recreate,
+        restart=restart,
     )
 
 
@@ -617,7 +1095,11 @@ def create_app(project: Path, catalog: Catalog | None, token: str, site_dir: Pat
 
     routes = [
         Route("/", index),
+        Route("/start", start_page),
+        Route("/group/{gid}", group_page),
+        Route("/search", search_page),
         Route("/settings", settings_list),
+        Route("/settings/save", settings_save, methods=["POST"]),
         Route("/settings/edit", setting_edit),
         Route("/settings/set", setting_set, methods=["POST"]),
         Route("/settings/unset", setting_unset, methods=["POST"]),
