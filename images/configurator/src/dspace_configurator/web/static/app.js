@@ -53,3 +53,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const search = document.getElementById('sq');
   if (search) search.setSelectionRange(search.value.length, search.value.length);
 });
+
+// Finish page: copy a command to the clipboard (127.0.0.1 is a secure context).
+document.querySelectorAll('button[data-copy]').forEach((button) => {
+  if (!navigator.clipboard) return;
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    const text = document.getElementById(button.dataset.copy).textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const label = button.textContent;
+      button.textContent = button.dataset.copied;
+      setTimeout(() => { button.textContent = label; }, 1500);
+    }, () => { window.getSelection().selectAllChildren(document.getElementById(button.dataset.copy)); });
+  });
+});

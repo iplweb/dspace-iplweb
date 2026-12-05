@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t("init.title") }} · {{ t("app.name") }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top"><span class="brand">{{ t("app.name") }}</span></header>
+<main id="content" class="init">
+<h1>{{ t("init.title") }}</h1>
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+{% if has_example %}
+<p class="lead">{{ t("init.intro", project=project) }}</p>
+<ul>
+  <li>{% if bundled %}{{ t("init.env_bundled", secrets=secrets|join(", ")) }}{% else %}{{ t("init.env", secrets=secrets|join(", ")) }}{% endif %}</li>
+  {% if has_site %}<li>{{ t("init.site_exists") }}</li>{% elif site_example %}<li>{{ t("init.site") }}</li>{% endif %}
+</ul>
+<form method="post" action="/init">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="primary">{{ t("init.button") }}</button>
+</form>
+<p class="muted">{{ t("init.after") }}</p>
+{% else %}
+<p class="flash error">{{ t("init.no_example") }}</p>
+<pre>git clone https://github.com/iplweb/dspace-iplweb.git
+cd dspace-iplweb</pre>
+{% endif %}
+</main>
+</body>
+</html>

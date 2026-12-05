@@ -3,118 +3,95 @@
 #
 #   scripts/web-configure.sh IMAGE
 #
-# The container sees only the project directory (no Docker socket) and runs as
-# the host user. Its port is published on 127.0.0.1 only, on a random free port;
-# the URL carries a random token (exchanged for a cookie on the first visit).
-# On a desktop the browser opens; over SSH the script prints the tunnel command.
-# Ctrl-C here or "Finish" in the browser ends the session; then
-# scripts/configure-apply.sh asks what to recreate/restart.
-# The configuration is saved before the session (scripts/config-history.sh);
-# the snapshot is kept only if the session changed something.
+# A thin wrapper over what works without make (docs/configurator.md):
+#
+#   docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" IMAGE
+#
+# The container does the rest by itself: it becomes the owner of the project
+# directory, offers to create .env if there is none, snapshots the
+# configuration, prints the address with its token, and at the end (Finish in
+# the browser, or Ctrl-C here) finishes the snapshot and writes
+# .configure-apply / .configure-restart. On top of that, this script picks a
+# free port (8765 or the next free one; CONFIGURATOR_PORT to start elsewhere),
+# runs the container hardened (no capabilities except the two needed to switch
+# to the directory's owner, read-only root filesystem), mounts an absolute
+# SITE_DIR, opens the browser on a desktop, passes the host name for the SSH
+# tunnel hint, and afterwards scripts/configure-apply.sh asks what to
+# recreate/restart.
 set -euo pipefail
 
 image="${1:?usage: $0 CONFIGURATOR_IMAGE}"
 cd "$(dirname "$0")/.."
-[ -f .env ] || { echo "No .env yet: run make init first." >&2; exit 1; }
 
-if ! docker run --rm --network none "$image" web --help >/dev/null 2>&1; then
-    echo "$image has no web configurator (built before it existed)." >&2
+if ! docker run --rm --network none "$image" web --help 2>/dev/null | grep -q -- --public-port; then
+    echo "$image is older than this make target (it cannot run on its own yet)." >&2
     echo "Rebuild it: docker compose --profile tools build configurator" >&2
     exit 1
 fi
 
-name="dspace-configurator-web-$$"
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+first="${CONFIGURATOR_PORT:-8765}"
+port=""
+for candidate in $(seq "$first" "$((first + 30))"); do
+    if ! port_in_use "$candidate"; then port="$candidate"; break; fi
+done
+[ -n "$port" ] || { echo "No free port in $first-$((first + 30)) (set CONFIGURATOR_PORT)." >&2; exit 1; }
+
 CONFIGURATOR_TOKEN="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
-export CONFIGURATOR_TOKEN
-snapshot="$(scripts/config-history.sh "$image" snapshot --tool web)"
+CONFIGURATOR_USER="${USER:-$(id -un)}"
+CONFIGURATOR_SSH_HOST=""
+if [ -n "${SSH_CONNECTION:-}" ]; then CONFIGURATOR_SSH_HOST="$(hostname -f 2>/dev/null || hostname)"; fi
+export CONFIGURATOR_TOKEN CONFIGURATOR_USER CONFIGURATOR_SSH_HOST
+url="http://127.0.0.1:$port/?token=$CONFIGURATOR_TOKEN"
 rm -f .configure-apply .configure-restart
 
 # An absolute SITE_DIR lies outside the project directory: mount it as well.
 site_args=()
-site_dir="$(sed -n 's/^SITE_DIR=//p' .env | tail -n 1)"
-site_dir="${site_dir%\"}"; site_dir="${site_dir#\"}"; site_dir="${site_dir%\'}"; site_dir="${site_dir#\'}"
-case "$site_dir" in
-    /*) site_args=(-v "$site_dir:/site" -e CONFIGURATOR_SITE=/site) ;;
-esac
+if [ -f .env ]; then
+    site_dir="$(sed -n 's/^SITE_DIR=//p' .env | tail -n 1)"
+    site_dir="${site_dir%\"}"; site_dir="${site_dir#\"}"; site_dir="${site_dir%\'}"; site_dir="${site_dir#\'}"
+    case "$site_dir" in
+        /*) site_args=(-v "$site_dir:/site" -e CONFIGURATOR_SITE=/site) ;;
+    esac
+fi
+tty_args=()
+if [ -t 0 ] && [ -t 1 ]; then tty_args=(-it); fi
 
-finish_snapshot() {
-    if [ -n "${snapshot:-}" ]; then
-        local id="$snapshot"
-        snapshot=""
-        scripts/config-history.sh "$image" finish "$id"
+# On a desktop, open the browser as soon as the server answers (at most ~20 s).
+open_browser() {
+    local _
+    for _ in $(seq 1 100); do
+        if port_in_use "$port"; then break; fi
+        sleep 0.2
+    done
+    sleep 0.5
+    if [ "$(uname -s)" = Darwin ] && command -v open >/dev/null; then
+        open "$url"
+    elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null; then
+        xdg-open "$url" >/dev/null 2>&1
     fi
 }
-
+opener=""
+if [ -z "${SSH_CONNECTION:-}" ]; then
+    open_browser &
+    opener=$!
+fi
 cleanup() {
-    docker rm -f "$name" >/dev/null 2>&1 || :  # already gone
-    finish_snapshot
-    if [ -n "${logs_pid:-}" ]; then kill "$logs_pid" 2>/dev/null || :; fi  # already ended
+    if [ -n "$opener" ]; then kill "$opener" 2>/dev/null || :; fi  # already done
 }
 trap cleanup EXIT
 
-docker run -d --name "$name" \
-    --user "$(id -u):$(id -g)" \
-    --cap-drop ALL --security-opt no-new-privileges \
+status=0
+docker run --rm ${tty_args[@]+"${tty_args[@]}"} \
+    --cap-drop ALL --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
     --read-only --tmpfs /tmp \
     -v "$PWD:/project" ${site_args[@]+"${site_args[@]}"} \
-    -e CONFIGURATOR_TOKEN -e CONFIGURATOR_USER="${USER:-$(id -un)}" -e CONFIG_HISTORY_KEEP \
-    -p 127.0.0.1::8000 \
-    "$image" web --host 0.0.0.0 --port 8000 >/dev/null
-
-port="$(docker port "$name" 8000/tcp | sed -n 's/^127\.0\.0\.1:\([0-9]*\)$/\1/p' | head -n 1)"
-[ -n "$port" ] || { echo "Could not find the published port of $name." >&2; docker logs "$name" >&2; exit 1; }
-url="http://127.0.0.1:$port/?token=$CONFIGURATOR_TOKEN"
-
-# Wait until the server answers (at most ~10 s).
-for _ in $(seq 1 50); do
-    if docker logs "$name" 2>&1 | grep -q 'Web configurator running'; then break; fi
-    if [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then
-        docker logs "$name" >&2
-        exit 1
-    fi
-    sleep 0.2
-done
-sleep 0.5
-
-echo
-echo "  Web configurator: $url"
-echo
-opened=""
-if [ -z "${SSH_CONNECTION:-}" ]; then
-    if [ "$(uname -s)" = Darwin ] && command -v open >/dev/null; then
-        open "$url" && opened=1
-    elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null; then
-        xdg-open "$url" >/dev/null 2>&1 && opened=1
-    fi
-fi
-if [ -z "$opened" ]; then
-    host="$(hostname -f 2>/dev/null || hostname)"
-    echo "  No browser here. From your computer, open a tunnel:"
-    echo "      ssh -L $port:127.0.0.1:$port $host"
-    echo "  and open the address above there."
-    echo
-fi
-echo "  Finish in the browser (or press Ctrl-C here) to end the session."
-echo
-
-docker logs -f --since 0s "$name" &
-logs_pid=$!
-
-stop() { docker stop -t 10 "$name" >/dev/null; }
-trap stop INT TERM
-# Ctrl-C also interrupts "docker wait": wait again until the container is gone.
-status=""
-for _ in 1 2 3; do
-    if status="$(docker wait "$name" 2>/dev/null)"; then break; fi
-done
-trap - INT TERM
-kill "$logs_pid" 2>/dev/null || :  # already ended
-wait "$logs_pid" 2>/dev/null || :  # killed above
-logs_pid=""
-finish_snapshot
+    -e CONFIGURATOR_TOKEN -e CONFIGURATOR_USER -e CONFIGURATOR_SSH_HOST -e CONFIG_HISTORY_KEEP \
+    -e CONFIGURATOR_WRAPPER=make -e PUBLIC_PORT="$port" \
+    -p "127.0.0.1:$port:8765" \
+    "$image" web || status=$?
 if [ "$status" != 0 ]; then
-    echo "The configurator exited with status ${status:-unknown}:" >&2
-    docker logs --tail 20 "$name" >&2
+    echo "The configurator exited with status $status." >&2
     exit 1
 fi
 

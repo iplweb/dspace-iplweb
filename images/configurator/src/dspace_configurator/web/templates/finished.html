@@ -2,12 +2,18 @@
 {% block title %}{{ t("finished.title") }}{% endblock %}
 {% block content %}
 <h1>{{ t("finished.title") }}</h1>
-{% if recreate or restart %}
-<p class="lead">{{ t("finished.go_terminal") }}
-{% if recreate %}{{ t("finished.recreate", services=recreate|join(", ")) }}{% endif %}
-{% if restart %}{{ t("finished.restart", services=restart|join(", ")) }}{% endif %}</p>
+{% if commands %}
+<p class="lead">{% if by_make %}{{ t("finished.by_make") }}{% else %}{{ t("finished.run") }}{% endif %}</p>
+<ul class="commands">
+{% for command in commands %}
+  <li><code id="cmd-{{ loop.index }}">{{ command }}</code>
+    <button type="button" class="copy" data-copy="cmd-{{ loop.index }}" data-copied="{{ t('finished.copied') }}" hidden>{{ t("finished.copy") }}</button></li>
+{% endfor %}
+</ul>
+{% if not by_make %}<p class="muted">{{ t("finished.not_running") }} {{ t("finished.printed") }}</p>{% endif %}
 {% else %}
 <p class="lead">{{ t("finished.nothing") }}</p>
 {% endif %}
+{% if kept %}<p>{{ t("finished.snapshot", id=kept.id) }}</p>{% endif %}
 <p class="muted">{{ t("finished.close") }}</p>
 {% endblock %}

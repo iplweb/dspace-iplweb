@@ -20,7 +20,7 @@ One version for the whole stack. Every image of a release carries the same tag:
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
 | `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
-| `dspace-configurator` | `make web-configure` / `make configure`: editor of `.env` and `site/`, in the browser or the terminal (`images/configurator`) |
+| `dspace-configurator` | editor of `.env` and `site/`, in the browser or the terminal; runs on its own with `docker run` (no make needed) or as `make web-configure` / `make configure` (`images/configurator`) |
 
 PostgreSQL (`postgres:17`) and Caddy (`caddy:2`) are used as published.
 
@@ -61,6 +61,17 @@ Details: [Installation](docs/installation.md); how releases are made:
 
 The first backend start creates the database schema. It takes a few minutes.
 
+The configurator also runs without make (Linux, macOS, Windows with Docker
+Desktop): in the cloned directory,
+
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1
+
+(PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
+the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it
+offers to create one (like `make init`); at the end it prints the
+`docker compose` commands that apply the changes. See
+[Configurator](docs/configurator.md#quick-start-without-make).
+
 Taking over a DSpace 7, 8 or 9 installed the classic way on the same server
 (Tomcat, pm2, system Solr and PostgreSQL): `make adopt-report`, `make adopt-propose`,
 `make adopt` — see [Taking over an existing DSpace](docs/adopt.md).
@@ -77,8 +88,9 @@ renders it as a site):
 - [Site content](docs/site.md) — `site/`: logo, favicon, banner, privacy statement,
   end user agreement, deposit licence, translations, extra CSS, DSpace config files;
   applied at container start, no rebuild
-- [Configurator](docs/configurator.md) — `make web-configure` (browser: settings,
-  logo, licence, texts) and `make configure` (terminal)
+- [Configurator](docs/configurator.md) — one `docker run` without make, or
+  `make web-configure` (browser: settings, logo, licence, texts) and
+  `make configure` (terminal)
 - [Database](docs/database.md) — `DB_MEM_LIMIT`, `make db-autotune`
 - [Scheduled tasks](docs/cronicle.md) — Cronicle at `<site>/cronicle/` for DSpace
   administrators

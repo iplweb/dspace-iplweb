@@ -105,7 +105,9 @@ import:
 	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)" $(if $(STATISTICS),--statistics "$(STATISTICS)")
 
 # The configurator runs with plain "docker run": "docker compose run" would rebuild
-# the backend and frontend images first (they are its build contexts).
+# the backend and frontend images first (they are its build contexts). It also
+# works without make (docs/configurator.md):
+#   docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" $(CONFIGURATOR_IMAGE)
 CONFIGURATOR_IMAGE = $(shell $(COMPOSE) --profile tools config --images configurator)
 CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/project"
 
@@ -114,19 +116,21 @@ configurator-image:
 	 || docker pull $(CONFIGURATOR_IMAGE) \
 	 || $(COMPOSE) --profile tools build configurator
 
-# Web version: a container on 127.0.0.1 (random port, token in the URL), see
-# scripts/web-configure.sh. Both ask afterwards what to recreate or restart
-# (scripts/configure-apply.sh).
+# Web version: the same container as without make (port 8765 or the next free
+# one, published on 127.0.0.1, token in the URL), plus the browser opening and,
+# afterwards, the question what to recreate or restart (scripts/configure-apply.sh);
+# see scripts/web-configure.sh. Without a .env the page offers to create it.
 web-configure: configurator-image
 	@scripts/web-configure.sh "$(CONFIGURATOR_IMAGE)"
 
+# The TUI snapshots the configuration itself (history), as the web version does.
 configure: configurator-image
-	@test -f .env || { echo "No .env yet: run make init first"; exit 1; }
+	@test -f .env || { echo "No .env yet: run make init first (or make web-configure, which offers to create it)"; exit 1; }
+	@$(CONFIGURATOR) $(CONFIGURATOR_IMAGE) tui --help | grep -q -- --no-history || \
+	 { echo "$(CONFIGURATOR_IMAGE) is too old; rebuild it: docker compose --profile tools build configurator"; exit 1; }
 	@rm -f .configure-apply .configure-restart
-	@snapshot="$$(scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" snapshot --tool tui)"; \
-	status=0; $(CONFIGURATOR) -it -e TERM $(CONFIGURATOR_IMAGE) tui || status=$$?; \
-	if [ -n "$$snapshot" ]; then scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" finish "$$snapshot"; fi; \
-	exit $$status
+	@$(CONFIGURATOR) -it -e TERM -e CONFIGURATOR_USER="$${USER:-$$(id -un)}" -e CONFIGURATOR_WRAPPER=make \
+	 $(CONFIGURATOR_IMAGE) tui
 	@scripts/configure-apply.sh
 
 # Configuration history: make configure / make web-configure save .env, site/ and

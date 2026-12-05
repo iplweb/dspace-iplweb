@@ -312,11 +312,28 @@ class ConfiguratorApp(App):
         self.exit(self.workspace.write_apply_file())
 
 
-def run(project: Path, catalog: Catalog | None) -> int:
+def run(project: Path, catalog: Catalog | None, history: bool = True) -> int:
+    """history: snapshot the configuration first and finish the snapshot at the end
+    (also after docker stop: SIGTERM quits the editor like q does)."""
+    import signal
+
+    from . import container
+    from .history_cli import open_history
+
     workspace = Workspace(project, catalog)
-    services = ConfiguratorApp(workspace).run()
+    hist = open_history(Path(project)) if history else None
+    snapshot = hist.snapshot("tui") if hist else None
+    app = ConfiguratorApp(workspace)
+    previous = signal.signal(signal.SIGTERM, lambda signum, frame: app.finish())
+    try:
+        app.run()
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        kept = hist.finish(snapshot) if hist and snapshot else None
     if workspace.saved_changes:
         print("Changed in .env: " + ", ".join(sorted(workspace.saved_changes)))
-        if services:
-            print("Services to recreate: " + " ".join(services))
+    if kept is not None:
+        print(f"The configuration before this session is saved as snapshot {kept.id}.")
+    recreate = workspace.services_to_recreate()
+    print(container.apply_text(recreate, []))
     return 0
