@@ -1,5 +1,14 @@
 # Notes for agents and contributors
 
+## README: keep "What it adds to standard DSpace" current
+
+A user-visible feature, a new setting that upstream lacks, or a change to what
+the stack patches belongs in README.md, in the section "What it adds to standard
+DSpace". User-interface features go first. When a branch with an "In
+development" entry is merged, move that entry into the main list. Keep the
+compatibility claims true: if a change alters the database schema, the REST API
+or upstream behaviour visible to harvesters, say so there.
+
 ## Appearance: colours must pass the contrast checks
 
 Any new or changed palette, preset, layout scheme or CSS that affects colours

@@ -13,6 +13,7 @@ as the HTTPS front, built from upstream release tags and released as a whole.
 - [Configurator](configurator.md) — `make web-configure` (browser: `.env` and `site/`), `make configure` (terminal)
 - [Database](database.md) — PostgreSQL resources and tuning (`make db-autotune`)
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`
+- [Follow and RSS](follow.md) — *Follow* on community and collection pages: e-mail notifications, RSS feed address; the RSS icon hidden, feeds kept
 - [MCP server](mcp.md) — AI clients acting as a DSpace user
 - [Handle server](handle-server.md) — hdl.handle.net resolution for a registered prefix (optional)
 - [Operations](operations.md) — backup, import, upgrades, logs

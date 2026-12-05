@@ -7,6 +7,90 @@ Upstream DSpace says its published Docker images are "not production ready" and
 recommends building your own. This repository builds its own images and releases
 the stack as a whole.
 
+## What it adds to standard DSpace
+
+dspace-iplweb is a distribution of DSpace, not a fork: the images are built from
+the unmodified upstream release tags, and everything below is added on top.
+
+### Compatible with standard DSpace
+
+- **Same DSpace.** Backend and UI are built from the official `DSpace/DSpace` and
+  `DSpace/dspace-angular` tags (`dspace-10.1`). Our additions are new files plus
+  a few small text patches that stop the build if upstream changes the patched
+  code, instead of silently drifting.
+- **Same data.** The database schema is the upstream one, migrated by DSpace
+  itself. Our settings and texts are ordinary DSpace metadata on the Site object
+  (`dspace.cms.*` fields from an extra registry file). The assetstore is
+  untouched.
+- **Same interfaces.** The REST API, OAI-PMH, handles, statistics and Discovery
+  behave as in standard DSpace, so harvesters, OpenAIRE and other clients see a
+  normal DSpace.
+- **No lock-in.** The database and assetstore can be run by a standard DSpace
+  10.1; our extra metadata is simply unused there.
+- **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
+  installed the classic way (see [Installation](#installation)).
+
+### For visitors and repository staff (user interface)
+
+- **Appearance designer** in the browser (*Administration → Appearance*), with a
+  live preview and no image rebuild (see [docs/appearance.md](docs/appearance.md)):
+  - two steps: *page layout* (13 layouts: menu at the top, side or bottom,
+    mega menu, banners, results as a list, cards or gallery, item page variants,
+    footers) and *colour scheme* (16 palettes) with self-hosted fonts;
+  - 16 ready-made sets, custom CSS with an editor, "imitate a site";
+  - history of published versions with one-click rollback, and a safe mode
+    (`?appearance=safe`).
+- **Light and dark mode** in every theme, with a switch in the header next to the
+  language menu. Visitors' choice is remembered, and the system setting is
+  followed until they choose.
+- **Contrast checked automatically.** Every palette passes WCAG AA in both modes,
+  enforced by tests; one palette is high contrast (AAA, larger type).
+- **News** ("Aktualności"): the latest items on the home page, an archive at
+  `/news`, and pages with their own title and social media previews. Admins
+  write them in a visual editor (see [docs/news.md](docs/news.md)).
+- **Site texts without Markdown.** Header text, banner text, footer (including
+  the "DSpace software copyright" bar), privacy statement, end user agreement and
+  deposit licence are edited in a WYSIWYG editor, under human-readable names.
+  The texts are prefilled in Polish and English.
+- **Statistics pages readable in every theme.** Standard DSpace paints white
+  table rows under dark themes; here they follow the theme.
+- **Quick search** from any page: press `/` or click the magnifier. A dialog
+  shows the best matches as you type, grouped into publications, authors,
+  communities and collections, and subjects. It works from the keyboard and on
+  phones, and replaces the upstream search field that slid off screen in some
+  layouts (see [docs/quick-search.md](docs/quick-search.md)).
+- **Settings missing upstream:** results per search page, items on the home page
+  and news count, all in the configurator. The RSS icon can be switched off.
+
+In development (branches, not released yet):
+- a self-hosted *Share* button instead of the third-party AddToAny bar;
+- a *Follow* button on community and collection pages (e-mail notifications
+  through DSpace subscriptions, the RSS feed address to copy); upstream's RSS
+  icon hidden by default while the feeds and their autodiscovery tags stay
+  (also in the server-rendered HTML);
+- admin sidebar colours matching the theme;
+- header menus that stay on screen in every layout;
+- cleaner browse lists;
+- reading PDFs aloud with highlighting (planned).
+
+### For administrators (installation and operations)
+
+- **Configurator** in the browser or terminal, in 9 languages. It groups the
+  hundreds of DSpace and UI settings by topic, starting with a short "most important" list.
+  It keeps a snapshot of the configuration before each change, with diff and
+  restore. It runs with a single `docker run` (see [docs/configurator.md](docs/configurator.md)).
+- **Versioned releases** of the whole stack, with multi-arch images
+  (`linux/amd64`, `linux/arm64`) on ghcr.io.
+- **HTTPS out of the box** (Caddy) or behind your own proxy.
+- **Backups** with `make backup`.
+- **Database tuning** with `make db-autotune`.
+- **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
+- **Optional handle server** in the stack, switched on in the configurator.
+- **MCP server** for AI clients, acting as the logged-in DSpace user.
+- **Takeover of an existing DSpace 7/8/9** (`make adopt`): it finds the old
+  installation and proposes the configuration. Then it moves the database,
+  assetstore and usage statistics, and verifies the result.
+
 ## Versioning
 
 One version for the whole stack. Every image of a release carries the same tag:
@@ -112,5 +196,6 @@ the stack pins its version (`MCP_VERSION`). The configurator: `images/configurat
 ## License
 
 BSD-3-Clause, see [LICENSE](LICENSE). DSpace itself is BSD-licensed; this repository
-contains only the build and deployment around it. Independent project, not affiliated
+contains the build and deployment around it and the additions listed above, not a
+copy of DSpace. Independent project, not affiliated
 with or endorsed by LYRASIS or the DSpace project.

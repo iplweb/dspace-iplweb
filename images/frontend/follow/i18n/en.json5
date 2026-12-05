@@ -1,0 +1,20 @@
+// dspace-iplweb follow button (images/frontend/follow/build.js merges these
+// into src/assets/i18n/en.json5)
+{
+  "iplweb.follow.button": "Follow",
+  "iplweb.follow.button.label": "Follow new items: e-mail notifications or RSS feed",
+  "iplweb.follow.email.heading": "E-mail notifications",
+  "iplweb.follow.email.subscribe": "E-mail me about new items",
+  "iplweb.follow.email.manage": "Change notifications",
+  "iplweb.follow.email.active": "You get e-mails about new items here.",
+  "iplweb.follow.email.login-hint": "Log in to get an e-mail about new items here: daily, weekly or monthly.",
+  "iplweb.follow.email.login": "Log in",
+  "iplweb.follow.email.unavailable": "E-mail notifications are not available here for your account.",
+  "iplweb.follow.email.loading": "Checking…",
+  "iplweb.follow.email.admin-hint": "Administrators: the e-mails are sent by the scheduled tasks (Cronicle, dspace_subscription_*) and need the mail settings of the configurator.",
+  "iplweb.follow.rss.heading": "RSS feed",
+  "iplweb.follow.rss.copy": "Copy RSS feed address",
+  "iplweb.follow.rss.hint": "Paste it into a feed reader (e.g. Feedly, Inoreader, Thunderbird) or a website to see new items.",
+  "iplweb.follow.rss.copied": "Feed address copied",
+  "iplweb.follow.rss.copy-manually": "Copy the address (Ctrl+C):",
+}

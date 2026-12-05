@@ -58,6 +58,9 @@ jobs:
       - name: quick search (unit tests of the query, grouping and keyboard logic)
         working-directory: images/frontend/quick-search
         run: npm ci --no-audit --no-fund && npm test
+      - name: follow button (unit tests of settings, feed address, head links, e-mail state, copying)
+        working-directory: images/frontend/follow
+        run: npm ci --no-audit --no-fund && npm test
 
   compose:
     runs-on: ubuntu-24.04

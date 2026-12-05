@@ -168,6 +168,8 @@ GROUPS: tuple[Group, ...] = (
             F(FRONTEND, "search.defaultFiltersCount"),
             F(FRONTEND, "search.advancedFilters.enabled"),
             F(FRONTEND, "browseBy.pageSize"),
+            F(FRONTEND, "follow.enabled"),
+            F(FRONTEND, "follow.rssIcon"),
             F(BACKEND, "websvc.opensearch.enable"),
             F(FRONTEND, "browseBy.showThumbnails"),
             F(BACKEND, "sitemap.cron"),
@@ -367,6 +369,7 @@ _FRONTEND_TOP = {
     "searchResults": "search",
     "browseBy": "search",
     "vocabularies": "search",
+    "follow": "search",
     "submission": "submission",
     "form": "submission",
     **{

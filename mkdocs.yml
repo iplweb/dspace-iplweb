@@ -20,6 +20,7 @@ nav:
   - News: news.md
   - Share button: share.md
   - Quick search: quick-search.md
+  - Follow and RSS: follow.md
   - Configurator: configurator.md
   - Database: database.md
   - Scheduled tasks: cronicle.md
