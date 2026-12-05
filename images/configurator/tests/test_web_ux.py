@@ -83,6 +83,9 @@ def test_every_key_used_exists():
     used |= {f"site.no_file.{s.kind}" for s in SLOTS if s.param == "lang"}
     used |= {f"site.not_set.{s.id}" for s in SLOTS if not s.param and s.kind != "image"}
     used |= {"summary.action.written", "summary.action.removed"}
+    used |= {"summary.action.restored"}
+    used |= {f"history.tool.{tool}" for tool in ("web", "tui", "restore", "web-restore", "manual")}
+    used |= {f"history.status.{status}" for status in ("added", "removed", "changed")}
     missing = sorted(used - set(i18n.CATALOGS[i18n.FALLBACK]))
     assert missing == []
 

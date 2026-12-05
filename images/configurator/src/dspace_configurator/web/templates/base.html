@@ -43,6 +43,7 @@
     <a href="/summary" class="side-summary{% if nav == 'summary' %} active{% endif %}" {% if nav == 'summary' %}aria-current="page"{% endif %}>
       <span>{{ t("nav.summary") }}</span>{% if pending_recreate or pending_restart %}<span class="badge pending">{{ (pending_recreate + pending_restart)|length }}</span>{% endif %}
     </a>
+    <a href="/history" class="side-history{% if nav == 'history' %} active{% endif %}" {% if nav == 'history' %}aria-current="page"{% endif %}><span>{{ t("nav.history") }}</span></a>
   </nav>
   <main id="content">
   {% if nav and not session.finished and (pending_recreate or pending_restart) and nav != 'summary' %}

@@ -31,6 +31,21 @@ Restore: `docker compose stop backend cron`, then
 `docker compose exec -T db pg_restore -U dspace -d dspace --clean --if-exists < backups/….dump`,
 restore the assetstore, `docker compose up -d`, `make dspace ARGS='index-discovery -b'`.
 
+## Rolling back configuration
+
+Every `make configure` / `make web-configure` session that changes something
+leaves a snapshot of the configuration as it was before (`.env`, `site/`,
+PostgreSQL parameters) in `.configure-history/`:
+
+    make config-history                    # list: when, who, with what, what changed
+    make config-diff SNAP=<id>             # differences between the snapshot and now
+    make config-restore SNAP=<id>          # go back; asks, then asks what to restart
+
+A restore saves the current state first, so it can itself be undone. The web
+configurator has the same under *Change history*. Details:
+[Configurator → Change history](configurator.md#change-history-make-config-history).
+This covers the files only, not the database or the assetstore (see Backup).
+
 ## Importing an existing DSpace
 
     make import DB=dspace.dump ASSETSTORE=user@oldhost:/dspace/assetstore

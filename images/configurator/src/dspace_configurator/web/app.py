@@ -42,6 +42,7 @@ from .. import i18n
 from ..core.catalog import Catalog
 from ..core.essentials import OK, TODO, checklist
 from ..core.groups import ADVANCED, GROUPS, GROUPS_BY_ID, Featured, Index, is_secret, source
+from ..core.history import PG_AUTOTUNE, PG_LOCAL, SITE, History, HistoryError, Summary
 from ..core.model import SCOPES, STACK, Setting
 from ..core.pgconf import LOCAL_FILE, PgLocal, parameters
 from ..core.site import CONTENT_TYPES, IMAGE, SLOTS, SLOTS_BY_ID, SiteDir, SiteError, Slot, site_root
@@ -117,6 +118,7 @@ class Session:
             example_dir=self.project / "site.example",
         )
         self.pg = PgLocal(self.project)
+        self.history = History(self.project, root)
         self.flashes: list[tuple[str, str]] = []
         self.finished = False
         self.stop = None  # set by the server runner: ends the process
@@ -1063,6 +1065,67 @@ async def summary(request: Request) -> Response:
     )
 
 
+# --- history (snapshots of the configuration) ----------------------------------------------
+
+
+def _history_rows(session: Session) -> list[tuple]:
+    rows = []
+    for snap in session.history.snapshots():
+        summary = Summary.from_dict(snap.changes) if snap.changes else None
+        rows.append((snap, summary))
+    return rows
+
+
+async def history_page(request: Request) -> Response:
+    session: Session = request.app.state.session
+    return render(request, "history.html", nav="history", rows=_history_rows(session))
+
+
+async def history_view(request: Request) -> Response:
+    session: Session = request.app.state.session
+    t = i18n.Translator(pick_language(request))
+    try:
+        snap = session.history.get(request.query_params.get("id", ""))
+    except HistoryError as exc:
+        raise HTTPException(404, t("history.unknown")) from exc
+    diffs = session.history.diff(snap)
+    summary = Summary.from_dict(snap.changes) if snap.changes else None
+    removes = [d.name for d in diffs if d.status == "added" and d.name != PG_AUTOTUNE]
+    return render(
+        request, "history_view.html", nav="history", snap=snap, diffs=diffs, summary=summary, removes=removes,
+        autotune=PG_AUTOTUNE,
+    )  # fmt: skip
+
+
+async def history_restore(request: Request) -> Response:
+    session: Session = request.app.state.session
+    form = await read_form(request)
+    t = i18n.Translator(pick_language(request))
+    snap_id = field(form, "id")
+    try:
+        snap = session.history.get(snap_id)
+    except HistoryError as exc:
+        raise HTTPException(404, t("history.unknown")) from exc
+    if field(form, "confirm") != "1":
+        session.flash("error", t("history.not_confirmed"))
+        return RedirectResponse("/history/view?" + urlencode({"id": snap.id}), 303)
+    try:
+        result = session.history.restore(snap, "web-restore", session.workspace.compose)
+    except HistoryError as exc:
+        session.flash("error", str(exc))
+        return RedirectResponse("/history/view?" + urlencode({"id": snap.id}), 303)
+    # The session's view of the files: the restored values are changes of this session.
+    ws = session.workspace
+    ws.reload()
+    ws.saved_changes |= set(result.summary.env_keys) - {"(comments or formatting)"}
+    for name in (*result.summary.site_added, *result.summary.site_changed, *result.summary.site_removed):
+        session.site.changes[name.removeprefix(SITE)] = "restored"
+    if PG_LOCAL in result.summary.postgres:
+        session.pg.changed = True
+    session.flash("ok", t("history.restored", id=snap.id, before=result.before.id))
+    return RedirectResponse("/summary", 303)
+
+
 async def finish(request: Request) -> Response:
     session: Session = request.app.state.session
     await read_form(request)
@@ -1106,6 +1169,9 @@ def create_app(project: Path, catalog: Catalog | None, token: str, site_dir: Pat
         Route("/site/save", site_save, methods=["POST"]),
         Route("/postgres", postgres_page, methods=["GET", "POST"]),
         Route("/summary", summary),
+        Route("/history", history_page),
+        Route("/history/view", history_view),
+        Route("/history/restore", history_restore, methods=["POST"]),
         Route("/finish", finish, methods=["POST"]),
         Mount("/static", StaticFiles(directory=HERE / "static"), name="static"),
     ]

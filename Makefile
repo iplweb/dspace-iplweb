@@ -3,13 +3,14 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push up down ps logs dspace create-admin backup import web-configure configure configurator-image config-reference db-autotune
+.PHONY: help init check-version build push up down ps logs dspace create-admin backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune
 
 help:
 	@echo "dspace-iplweb $(TAG)"
 	@echo "  make init           create .env from .env.example with generated secrets, site/ from site.example/"
 	@echo "  make web-configure  edit settings (.env) and site content (logo, texts, licence) in the browser"
 	@echo "  make configure      the same settings in a text-mode editor (TUI)"
+	@echo "  make config-history configuration snapshots; make config-diff / config-restore SNAP=<id>"
 	@echo "  make config-reference  regenerate docs/reference/ from the release"
 	@echo "  make build          build all images ($(TAG))"
 	@echo "  make push           push images to the registry"
@@ -98,7 +99,29 @@ web-configure: configurator-image
 configure: configurator-image
 	@test -f .env || { echo "No .env yet: run make init first"; exit 1; }
 	@rm -f .configure-apply .configure-restart
-	@$(CONFIGURATOR) -it -e TERM $(CONFIGURATOR_IMAGE) tui
+	@snapshot="$$(scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" snapshot --tool tui)"; \
+	status=0; $(CONFIGURATOR) -it -e TERM $(CONFIGURATOR_IMAGE) tui || status=$$?; \
+	if [ -n "$$snapshot" ]; then scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" finish "$$snapshot"; fi; \
+	exit $$status
+	@scripts/configure-apply.sh
+
+# Configuration history: make configure / make web-configure save .env, site/ and
+# the PostgreSQL parameters before each session (.configure-history/, kept only
+# if the session changed something; CONFIG_HISTORY_KEEP, default 50).
+#   make config-history                 list the snapshots
+#   make config-diff SNAP=<id>          what changed since (secrets masked)
+#   make config-restore SNAP=<id>       go back (the current state is saved first)
+config-history: configurator-image
+	@scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" list
+
+config-diff: configurator-image
+	@test -n "$(SNAP)" || { echo "usage: make config-diff SNAP=<id> (ids: make config-history)"; exit 1; }
+	@scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" diff "$(SNAP)"
+
+config-restore: configurator-image
+	@test -n "$(SNAP)" || { echo "usage: make config-restore SNAP=<id> (ids: make config-history)"; exit 1; }
+	@rm -f .configure-apply .configure-restart
+	@scripts/config-history.sh "$(CONFIGURATOR_IMAGE)" restore "$(SNAP)"
 	@scripts/configure-apply.sh
 
 config-reference: configurator-image
