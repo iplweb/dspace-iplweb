@@ -6,6 +6,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
+First release: DSpace 10.1 as a versioned Docker Compose stack, with images
+published on `ghcr.io/iplweb` (`linux/amd64` and `linux/arm64`).
+
 ### Added
 
 - Documentation site at <https://iplweb.github.io/dspace-iplweb/> (MkDocs
@@ -183,11 +188,6 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   Also readable: hover colours, links and muted text on surfaces, badges,
   outline buttons and facet titles in the derived light/dark palettes, and the
   footer of the minimal variant.
-
-## [0.1.0] - unreleased
-
-First release: DSpace 10.1 as a versioned Docker Compose stack, with images
-published on `ghcr.io/iplweb` (`linux/amd64` and `linux/arm64`).
 
 ### Images
 
