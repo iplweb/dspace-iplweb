@@ -48,7 +48,14 @@ class EditScreen(ModalScreen):
     def compose(self) -> ComposeResult:
         s = self.setting
         current = self.workspace.current(s)
-        hint = {"boolean": "true or false", "integer": "integer", "url": "http(s):// URL", "email": "e-mail address"}
+        hint = {
+            "boolean": "true or false",
+            "integer": "integer",
+            "url": "http(s):// URL",
+            "email": "e-mail address",
+            "dsn": "Sentry DSN, https://<key>@<host>/<project number>",
+            "fraction": "number from 0 to 1",
+        }
         default = "(none)" if s.default is None else (repr(s.default) if s.default == "" else s.default)
         with Vertical(id="dialog"):
             yield Label(Text.assemble((s.key, "bold"), "  ", (s.env, "dim")))

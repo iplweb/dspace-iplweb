@@ -137,6 +137,8 @@ CORE_MESSAGES: tuple[tuple[str, re.Pattern], ...] = tuple(
         ("expected_number", r"^expected a number$"),
         ("expected_url", r"^expected an http:// or https:// URL$"),
         ("expected_email", r"^expected an e-mail address$"),
+        ("expected_dsn", r"^expected a Sentry DSN: https://<key>@<host>/<project number>$"),
+        ("expected_fraction", r"^expected a number from 0 to 1$"),
         ("arrays_not_env", r"^arrays cannot be set through environment variables$"),
         ("required_by_compose", r"^required by docker-compose.yml, cannot be unset$"),
         ("not_settable", r"^this setting cannot be set through .env$"),
