@@ -154,7 +154,8 @@ function modeColors(theme: Theme, c: ThemeColors, mode: Mode): ModeColors {
     tableActive: withAlpha(c.primary, 0.12),
     fill,
     info: solidFill(c.link),
-    darkFill: dark ? lighten(c.background, 0.12) : fill,
+    // Bootstrap's "dark": .text-dark (facet titles) and .bg-dark; the text colour reads as both in light mode
+    darkFill: dark ? lighten(c.background, 0.12) : c.text,
     code: dark ? readableHsl(lighten(c.accent, 0.2), c.background) : c.text,
     linkHover: away(c.link, c.background, 0.18),
     primaryInk: readableOnAll(fill, [c.background, c.surface, cardBg]),
@@ -254,9 +255,14 @@ export function contrastPairs(theme: Theme, mode: Mode): ContrastPair[] {
   add('badges (info)', textOn(d.info), d.info);
   add('badges (secondary)', textOn(d.secondary), d.secondary);
   add('badges (dark)', textOn(d.darkFill), d.darkFill);
+  if (!d.dark) {
+    add('text-dark (facet titles) on surfaces', d.darkFill, c.surface);
+  }
   add('text-info', d.infoInk, c.background);
   add('text-primary', d.primaryInk, c.background);
   add('text-primary on surfaces', d.primaryInk, c.surface);
+  add('text-secondary', d.secondary, c.background);
+  add('text-secondary on surfaces', d.secondary, c.surface);
   add('accordion (open)', c.text, c.surface);
   add('light/dark switch icon', c.headerText, c.headerBg, 3);
   if (d.dark) {

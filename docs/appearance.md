@@ -171,9 +171,49 @@ The designer previews either mode (sun / moon buttons in the top bar); in the
 colours step the opposite mode's colours are edited as `scheme.alternate`
 (each with "back to the derived colour"). Contrast warnings cover both modes.
 
-### Presets
+### Two stages: page layout and colour scheme
 
-Complete theme documents in `presets.ts`, applied and then tweaked:
+A look is chosen in two independent stages (`engine/schemes.ts`):
+
+1. **Page layout** (*Schemat strony*): the theme groups `shape`, `layout`,
+   `header`, `home`, `results`, `item`, `footer` — where the menu is, banner,
+   results and their filters, item page, footer, width, density, corners.
+   13 named layouts, each drawn as a schematic thumbnail (`wireframe()`, SVG
+   boxes coloured with the current palette, not a screenshot):
+
+   | Id | Name | Character |
+   |---|---|---|
+   | `classic` | Klasyczny | menu on top, photo banner, list, filters left (upstream) |
+   | `campus` | Kampus | centred logo, mega menu, large search, dark footer |
+   | `gallery` | Galeria | menu over the photo, tall banner, image grid, filters on top, hero item |
+   | `reading` | Lektura | narrow column, thin sticky bar, compact list without thumbnails |
+   | `archive` | Archiwum | centred logo, split banner, reading item page, centred footer |
+   | `sidebar` | Menu boczne | side navigation, result cards, wide item page |
+   | `catalogue` | Katalog | dense: compact list, filters right, sticky menu, reversed item page |
+   | `bottom` | Menu dolne | app-like bottom bar, cards without filters |
+   | `poster` | Plakat | full width, two-column cards, hard shadows |
+   | `airy` | Przestronny | round corners, split banner, three-column gallery |
+   | `magazine` | Magazyn | large centred logo, mega menu, no banner, filters on top |
+   | `portfolio` | Portfolio | side navigation, gallery, hero item page |
+   | `clear` | Przejrzysty | spacious, banner without a photo, list without thumbnails |
+
+2. **Colour scheme** (*Kolorystyka*): `mode`, `colors` and `scheme.alternate`
+   — 16 palettes, each with its light and dark version (the other mode is
+   derived, hand-set colours on top), shown as swatches of both. Each palette
+   suggests a font set (*Czcionki*, `typography`, 16 sets); picking a palette
+   brings its fonts unless the fonts were chosen by hand.
+
+Any layout goes with any palette: the unit tests compose all 13 × 16
+combinations and require them to validate and pass every contrast pair in
+both modes. The theme document is unchanged (no new fields): the designer
+recognises which layout, palette and font set a theme uses by comparing the
+groups (`matchLayout`, `matchPalette`, `matchFonts`), so themes saved before
+show their parts too, or "custom" when they were tweaked.
+
+### Ready-made sets (presets)
+
+Named combinations of a layout, a palette and a font set (`QUICK_PICKS` in
+`schemes.ts`, `presets.ts`), applied and then tweaked:
 
 | Id | Name | Character |
 |---|---|---|
@@ -185,12 +225,12 @@ Complete theme documents in `presets.ts`, applied and then tweaked:
 | `modern` | Nowoczesny | bold violet + coral, pill buttons, cards, Space Grotesk / DM Sans, side navigation |
 | `library` | Biblioteka cyfrowa | green, filters on the right, compact list, Merriweather / Open Sans |
 | `night` | Nocny | dark blue-grey, high contrast, bottom navigation |
-| `journal` | Czasopismo naukowe | academic press: Source Serif 4 / Libre Franklin, narrow column, list without thumbnails, compact header |
-| `heritage` | Dziedzictwo narodowe | burgundy + gold, Cormorant Garamond capitals / Lora, tall banner, mega menu, hero item page |
+| `journal` | Czasopismo naukowe | academic press: Source Serif 4 / Libre Franklin, *Lektura* layout |
+| `heritage` | Dziedzictwo narodowe | burgundy + gold, Cormorant Garamond capitals / Lora, *Kampus* layout |
 | `brutalist` | Brutalistyczny | black, white, signal-yellow header, Bricolage Grotesque capitals, square, hard shadows, full width |
 | `nordic` | Skandynawski | soft pastels, Montserrat / Nunito, large radius, pill buttons, gallery results, split banner |
 | `accessible` | Wysoki kontrast | 20 px type, AAA contrast (7:1) in both modes with a hand-set dark palette |
-| `lab` | Laboratorium otwartej nauki | teal + coral, JetBrains Mono headings / IBM Plex Sans, dense lists; follows the device's light/dark setting |
+| `lab` | Laboratorium otwartej nauki | teal + coral, JetBrains Mono headings / IBM Plex Sans, *Katalog* layout; follows the device's light/dark setting |
 | `avantgarde` | Awangarda | magenta + turquoise, Fraunces 900, side navigation, gallery, rounded |
 | `editorial` | Redakcyjny | newspaper: Playfair Display masthead, red accents, front-page cards, filters on top |
 
@@ -205,11 +245,14 @@ by the backend):
 - full-screen page: left a panel with steps, right the live site in an
   `<iframe>` (same origin, the admin's session) at desktop / tablet (820 px) /
   mobile (390 px) width, with quick links (home, search, browse, an item);
-- steps: 1 style (preset gallery), 2 colours (with "derive from the main
-  colour" and contrast warnings), 3 fonts, 4 shapes (corners, buttons,
-  shadows, spacing, page width), 5 header & menu, 6 home page, 7 results
-  pages, 8 item page, 9 footer, 10 custom CSS (CodeMirror 6, lazy loaded from
-  the image, live), 11 imitate a site, 12 history / import / export;
+- steps: *Ready-made sets*; stage 1 *Page layout* (layout thumbnails, then
+  its details: header & menu, home page, results pages, item page, footer,
+  shapes); stage 2 *Colour scheme* (palette swatches in both modes, then single
+  colours with "derive from the main colour", the light/dark settings and
+  contrast warnings) and *Fonts* (font sets, the palette's suggestion marked,
+  then single fonts); more: custom CSS (CodeMirror 6, lazy loaded from the
+  image, live), imitate a site, history / import / export. Each stage shows
+  what the draft uses now, or "custom";
 - every change is rendered by the same engine and posted to the iframe
   (`postMessage`, same origin only): the frame applies the draft instead of the
   published theme. Nothing reaches visitors until *Publish*;
@@ -269,7 +312,8 @@ by the backend):
 
 1. Log in as a site administrator and open *Appearance* in the administrator
    menu (`/admin/appearance`).
-2. Pick a style, then go through the steps; the preview on the right shows
+2. Pick a ready-made set, or a page layout and then a colour scheme (and
+   fonts), then fine-tune in the following steps; the preview on the right shows
    every change at once (desktop / tablet / phone width buttons at the top).
    The preview follows the step: results pages open the search page, the item
    step opens an item. You can click around inside the preview.

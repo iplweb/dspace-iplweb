@@ -68,6 +68,26 @@ import {
   PRESETS,
 } from '../engine/presets';
 import { renderTheme } from '../engine/render';
+import {
+  FONT_SETS,
+  FontSet,
+  fontSetById,
+  LAYOUTS,
+  LayoutScheme,
+  matchFonts,
+  matchLayout,
+  matchPalette,
+  matchQuickPick,
+  Palette,
+  paletteById,
+  PALETTES,
+  QUICK_PICKS,
+  WireBox,
+  wireframe,
+  withFonts,
+  withLayout,
+  withPalette,
+} from '../engine/schemes';
 import { checkCustomCss } from '../engine/sanitize';
 import {
   BANNER_STYLES,
@@ -107,6 +127,8 @@ import { CssEditorComponent } from './css-editor.component';
 interface Step {
   id: string;
   icon: string;
+  /** heading the step is listed under in the rail (none for the first step) */
+  stage?: 'layout' | 'colors' | 'more';
   /** page shown in the preview when the step is opened */
   preview?: 'home' | 'search' | 'item';
 }
@@ -128,20 +150,28 @@ interface ImitateResponse {
 const DRAFT_KEY = 'dspace-appearance-draft';
 const DEVICES = { desktop: '100%', tablet: '820px', mobile: '390px' };
 
+// Two stages: the page layout (and its details), then colours and fonts.
 export const STEPS: Step[] = [
   { id: 'style', icon: 'fa-wand-magic-sparkles', preview: 'home' },
-  { id: 'colors', icon: 'fa-palette', preview: 'home' },
-  { id: 'fonts', icon: 'fa-font', preview: 'home' },
-  { id: 'shape', icon: 'fa-shapes', preview: 'search' },
-  { id: 'header', icon: 'fa-bars', preview: 'home' },
-  { id: 'home', icon: 'fa-house', preview: 'home' },
-  { id: 'results', icon: 'fa-table-cells-large', preview: 'search' },
-  { id: 'item', icon: 'fa-file-lines', preview: 'item' },
-  { id: 'footer', icon: 'fa-window-minimize', preview: 'home' },
-  { id: 'css', icon: 'fa-code' },
-  { id: 'imitate', icon: 'fa-eye-dropper' },
-  { id: 'history', icon: 'fa-clock-rotate-left' },
+  { id: 'layout', icon: 'fa-table-columns', preview: 'home', stage: 'layout' },
+  { id: 'header', icon: 'fa-bars', preview: 'home', stage: 'layout' },
+  { id: 'home', icon: 'fa-house', preview: 'home', stage: 'layout' },
+  { id: 'results', icon: 'fa-table-cells-large', preview: 'search', stage: 'layout' },
+  { id: 'item', icon: 'fa-file-lines', preview: 'item', stage: 'layout' },
+  { id: 'footer', icon: 'fa-window-minimize', preview: 'home', stage: 'layout' },
+  { id: 'shape', icon: 'fa-shapes', preview: 'search', stage: 'layout' },
+  { id: 'colors', icon: 'fa-palette', preview: 'home', stage: 'colors' },
+  { id: 'fonts', icon: 'fa-font', preview: 'home', stage: 'colors' },
+  { id: 'css', icon: 'fa-code', stage: 'more' },
+  { id: 'imitate', icon: 'fa-eye-dropper', stage: 'more' },
+  { id: 'history', icon: 'fa-clock-rotate-left', stage: 'more' },
 ];
+
+/** A palette as shown in the designer: its colours in both modes. */
+interface PaletteCard {
+  palette: Palette;
+  modes: { mode: Mode, colors: ThemeColors }[];
+}
 
 const ICONS: Record<string, Record<string, string>> = {
   header: { classic: 'fa-window-maximize', centered: 'fa-align-center', compact: 'fa-grip-lines', side: 'fa-table-columns', bottom: 'fa-mobile-screen-button', overlay: 'fa-image' },
@@ -200,6 +230,20 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
   };
   readonly devices = Object.keys(DEVICES) as (keyof typeof DEVICES)[];
   readonly modes = MODES;
+  readonly layouts: { layout: LayoutScheme, boxes: WireBox[] }[] = LAYOUTS.map((layout) => ({ layout, boxes: wireframe(layout.parts) }));
+  readonly paletteCards: PaletteCard[] = PALETTES.map((palette) => {
+    const theme = withPalette(DEFAULT_THEME, palette);
+    return { palette, modes: MODES.map((mode) => ({ mode, colors: schemeColors(theme, mode) })) };
+  });
+  readonly fontSets = FONT_SETS;
+  readonly presetCards = PRESETS.map((preset) => ({ preset, boxes: wireframe(preset.theme) }));
+  readonly swatchKeys: (keyof ThemeColors)[] = ['background', 'surface', 'headerBg', 'primary', 'accent', 'text'];
+  /** the draft's colours in the mode shown, for the layout thumbnails */
+  shownColors: ThemeColors = DEFAULT_THEME.colors;
+  readonly detailSteps = STEPS.filter((s) => s.stage === 'layout' && s.id !== 'layout');
+  /** what the draft is made of: layout, palette, fonts and ready-made set ids (null = custom) */
+  match: { layout: string | null, palette: string | null, fonts: string | null, preset: string | null } =
+    { layout: null, palette: null, fonts: null, preset: null };
   readonly schemeDefaults = SCHEME_DEFAULTS;
   /** light/dark mode shown in the preview and edited in the colours step (null = the theme's own) */
   previewMode: Mode | null = null;
@@ -256,6 +300,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       return;
     }
     this.doc.defaultView.addEventListener('message', this.onMessage);
+    PRESETS.forEach((p) => this.loadFont(p.theme.typography.headings));
     void this.load();
   }
 
@@ -437,6 +482,13 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
   }
 
   private afterChange(save = true): void {
+    this.match = {
+      layout: matchLayout(this.draft),
+      palette: matchPalette(this.draft),
+      fonts: matchFonts(this.draft),
+      preset: matchQuickPick(this.draft),
+    };
+    this.shownColors = schemeColors(this.draft, this.shownMode);
     const rendered = renderTheme(this.draft);
     this.warnings = rendered.warnings;
     this.cssErrors = this.draft.customCss ? checkCustomCss(this.draft.customCss, this.draft.customCssExternal).errors : [];
@@ -503,6 +555,10 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
 
   openStep(step: Step): void {
     this.step = step;
+    // the samples of the step's cards are set in their own fonts
+    if (step.id === 'fonts') {
+      FONT_SETS.forEach((f) => this.loadFont(f.typography.headings));
+    }
     const url = this.frameUrl;
     if (step.preview === 'search' && !/^\/(search|browse)/.test(url)) {
       this.navigate('search');
@@ -531,6 +587,84 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     theme.customCss = this.draft.customCss;
     theme.customCssExternal = this.draft.customCssExternal;
     this.replaceDraft(theme);
+  }
+
+  // ------------------------------------------------- layouts and palettes
+
+  /** Stage 1: another page layout, colours and fonts kept. */
+  applyLayout(layout: LayoutScheme): void {
+    this.replaceDraft(this.withPresetId(withLayout(this.draft, layout)));
+  }
+
+  /**
+   * Stage 2: another palette. Its suggested fonts come with it unless the
+   * fonts were chosen by hand (they are not the previous palette's suggestion).
+   */
+  applyPalette(palette: Palette): void {
+    const before = this.match.palette ? paletteById(this.match.palette) : null;
+    let theme = withPalette(this.draft, palette);
+    const suggested = fontSetById(palette.fonts);
+    if (suggested && (!this.match.fonts || this.match.fonts === before?.fonts)) {
+      theme = withFonts(theme, suggested);
+    }
+    this.previewMode = null;
+    this.replaceDraft(this.withPresetId(theme));
+  }
+
+  applyFonts(fonts: FontSet): void {
+    this.replaceDraft(this.withPresetId(withFonts(this.draft, fonts)));
+  }
+
+  /** The ready-made set id when the draft is exactly one, else empty ("custom"). */
+  private withPresetId(theme: Theme): Theme {
+    theme.preset = QUICK_PICKS.find((q) => q.layout === matchLayout(theme) && q.palette === matchPalette(theme)
+      && q.fonts === matchFonts(theme))?.id ?? '';
+    return theme;
+  }
+
+  /** Colour of a thumbnail box. */
+  wireFill(box: WireBox, c: ThemeColors): string {
+    switch (box.kind) {
+      case 'bar': return c.headerBg === c.background ? c.navBg : c.headerBg;
+      case 'logo': return c.headerBg === c.background && c.navBg !== c.background ? c.navText : c.headerText;
+      case 'image': return c.primary;
+      case 'accent': return c.primary;
+      case 'box': return c.surface;
+      case 'line': return c.muted;
+      case 'panel': return c.surface;
+      case 'foot': return c.footerBg;
+    }
+  }
+
+  get suggestedFonts(): string | null {
+    return this.match.palette ? paletteById(this.match.palette)?.fonts ?? null : null;
+  }
+
+  fontSetLabel(set: FontSet): string {
+    const name = (id: string) => this.fonts.find((f) => f.id === id)?.label ?? id;
+    return set.typography.body === set.typography.headings ? name(set.typography.body)
+      : `${name(set.typography.headings)} + ${name(set.typography.body)}`;
+  }
+
+  /** Name of the layout, palette or font set the draft uses, or "custom". */
+  partName(kind: 'layout' | 'palette' | 'fonts'): string {
+    const id = this.match[kind];
+    if (!id) {
+      return this.translate.instant(`appearance.custom.${kind}`);
+    }
+    if (kind === 'fonts') {
+      return this.fontSetLabel(fontSetById(id));
+    }
+    return this.translate.instant(`appearance.${kind}.${id}.name`);
+  }
+
+  /** "Layout · palette" of a ready-made set. */
+  presetParts(preset: Preset): string {
+    const pick = QUICK_PICKS.find((q) => q.id === preset.id);
+    return pick ? this.translate.instant('appearance.preset.parts', {
+      layout: this.translate.instant(`appearance.layout.${pick.layout}.name`),
+      palette: this.translate.instant(`appearance.palette.${pick.palette}.name`),
+    }) : '';
   }
 
   presetName(preset: Preset): string {

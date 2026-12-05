@@ -62,6 +62,9 @@
   <div class="ap-body">
     <nav class="ap-rail" [attr.aria-label]="'appearance.steps' | translate">
       @for (s of steps; track s.id; let i = $index) {
+        @if (s.stage && s.stage !== steps[i - 1]?.stage) {
+          <span class="ap-rail-stage">{{ 'appearance.stage.' + s.stage | translate }}</span>
+        }
         <button type="button" class="ap-rail-item" [class.active]="step === s" (click)="openStep(s)"
           [attr.aria-current]="step === s ? 'step' : null">
           <i class="fas {{ s.icon }}" aria-hidden="true"></i>
@@ -88,24 +91,13 @@
         @switch (step.id) {
           @case ('style') {
             <div class="ap-presets">
-              @for (p of presets; track p.id) {
-                <button type="button" class="ap-preset" [class.active]="draft.preset === p.id" (click)="applyPreset(p)">
-                  <span class="ap-mock" [style.background]="p.theme.colors.background" [style.borderColor]="p.theme.colors.border">
-                    <span class="ap-mock-header" [style.background]="p.theme.colors.headerBg"
-                      [style.borderBottomColor]="p.theme.colors.accent"
-                      [class.ap-mock-header--side]="p.theme.header.variant === 'side'"
-                      [class.ap-mock-header--bottom]="p.theme.header.variant === 'bottom'">
-                      <span class="ap-mock-logo" [style.background]="p.theme.colors.headerText"></span>
-                    </span>
-                    <span class="ap-mock-banner" [style.background]="p.theme.colors.bannerOverlay"></span>
-                    <span class="ap-mock-tiles">
-                      <span [style.background]="p.theme.colors.primary"></span>
-                      <span [style.background]="p.theme.colors.surface"></span>
-                      <span [style.background]="p.theme.colors.accent"></span>
-                    </span>
-                  </span>
-                  <span class="ap-preset-name" [style.fontFamily]="fontFamily(p.theme.typography.headings)">{{ presetName(p) }}</span>
-                  <span class="ap-preset-desc">{{ 'appearance.preset.' + p.id + '.description' | translate }}</span>
+              @for (pc of presetCards; track pc.preset.id) {
+                <button type="button" class="ap-preset" [class.active]="match.preset === pc.preset.id"
+                  [attr.aria-pressed]="match.preset === pc.preset.id" (click)="applyPreset(pc.preset)">
+                  <ng-container *ngTemplateOutlet="wire; context: { boxes: pc.boxes, c: pc.preset.theme.colors }"></ng-container>
+                  <span class="ap-preset-name" [style.fontFamily]="fontFamily(pc.preset.theme.typography.headings)">{{ presetName(pc.preset) }}</span>
+                  <span class="ap-preset-parts">{{ presetParts(pc.preset) }}</span>
+                  <span class="ap-preset-desc">{{ 'appearance.preset.' + pc.preset.id + '.description' | translate }}</span>
                 </button>
               }
             </div>
@@ -114,7 +106,45 @@
               [ngModel]="draft.name" (ngModelChange)="set('name', $event)">
           }
 
+          @case ('layout') {
+            <p class="ap-current">{{ 'appearance.current' | translate: { name: partName('layout') } }}</p>
+            <div class="ap-presets">
+              @for (l of layouts; track l.layout.id) {
+                <button type="button" class="ap-preset" [class.active]="match.layout === l.layout.id"
+                  [attr.aria-pressed]="match.layout === l.layout.id" (click)="applyLayout(l.layout)">
+                  <ng-container *ngTemplateOutlet="wire; context: { boxes: l.boxes, c: shownColors }"></ng-container>
+                  <span class="ap-preset-name">{{ 'appearance.layout.' + l.layout.id + '.name' | translate }}</span>
+                  <span class="ap-preset-desc">{{ 'appearance.layout.' + l.layout.id + '.description' | translate }}</span>
+                </button>
+              }
+            </div>
+            <p class="ap-details">
+              {{ 'appearance.layout.details' | translate }}
+              @for (d of detailSteps; track d.id; let last = $last) {
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="openStep(d)">{{ 'appearance.step.' + d.id | translate }}</button>@if (!last) {<span aria-hidden="true"> · </span>}
+              }
+            </p>
+          }
+
           @case ('colors') {
+            <p class="ap-current">{{ 'appearance.current' | translate: { name: partName('palette') } }}</p>
+            <div class="ap-palettes">
+              @for (pc of paletteCards; track pc.palette.id) {
+                <button type="button" class="ap-palette" [class.active]="match.palette === pc.palette.id"
+                  [attr.aria-pressed]="match.palette === pc.palette.id" (click)="applyPalette(pc.palette)">
+                  <span class="ap-palette-name">{{ 'appearance.palette.' + pc.palette.id + '.name' | translate }}</span>
+                  @for (m of pc.modes; track m.mode) {
+                    <span class="ap-swatches" [title]="'appearance.mode.' + m.mode | translate">
+                      <i class="fas" [class.fa-sun]="m.mode === 'light'" [class.fa-moon]="m.mode === 'dark'" aria-hidden="true"></i>
+                      @for (k of swatchKeys; track k) {
+                        <span class="ap-swatch" [style.background]="m.colors[k]"></span>
+                      }
+                    </span>
+                  }
+                </button>
+              }
+            </div>
+            <h3 class="ap-subhead">{{ 'appearance.palette.edit' | translate }}</h3>
             <div class="ap-row">
               <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-secondary" [class.active]="draft.mode === 'light'" (click)="setMode('light')">
@@ -200,6 +230,21 @@
           }
 
           @case ('fonts') {
+            <p class="ap-current">{{ 'appearance.current' | translate: { name: partName('fonts') } }}</p>
+            <div class="ap-fontsets">
+              @for (f of fontSets; track f.id) {
+                <button type="button" class="ap-fontset" [class.active]="match.fonts === f.id"
+                  [attr.aria-pressed]="match.fonts === f.id" (click)="applyFonts(f)">
+                  <span class="ap-fontset-sample" [style.fontFamily]="fontFamily(f.typography.headings)"
+                    [style.fontWeight]="f.typography.headingWeight">Aa</span>
+                  <span class="ap-fontset-name">{{ fontSetLabel(f) }}</span>
+                  @if (suggestedFonts === f.id) {
+                    <span class="ap-fontset-tag">{{ 'appearance.fonts.suggested' | translate }}</span>
+                  }
+                </button>
+              }
+            </div>
+            <h3 class="ap-subhead">{{ 'appearance.fonts.own' | translate }}</h3>
             @for (which of ['body', 'headings']; track which) {
               <label class="form-label" [for]="'ap-font-' + which">{{ 'appearance.fonts.' + which | translate }}</label>
               <select class="form-select form-select-sm" [id]="'ap-font-' + which"
@@ -419,6 +464,18 @@ html[data-ap-results="gallery"] ds-search-results {{ '{' }} … {{ '}' }}</pre>
     </section>
   </div>
 </div>
+
+<!-- schematic page: boxes from the engine's wireframe(), coloured with a palette -->
+<ng-template #wire let-boxes="boxes" let-c="c">
+  <svg class="ap-wire" viewBox="0 0 120 80" aria-hidden="true" focusable="false">
+    <rect x="0" y="0" width="120" height="80" [attr.fill]="c.background"></rect>
+    @for (b of boxes; track $index) {
+      <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" [attr.rx]="b.kind === 'box' || b.kind === 'logo' ? 1 : 0"
+        [attr.fill]="wireFill(b, c)" [attr.fill-opacity]="b.kind === 'image' ? 0.5 : 1"
+        [attr.stroke]="b.kind === 'box' || b.kind === 'panel' ? c.border : 'none'" stroke-width="0.5"></rect>
+    }
+  </svg>
+</ng-template>
 
 <ng-template #choice let-group="group" let-path="path" let-large="large">
   <fieldset class="ap-field">

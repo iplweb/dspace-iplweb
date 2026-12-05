@@ -18,7 +18,23 @@ import {
   FONTS,
   fontStack,
 } from '../../overlay/src/app/appearance/engine/fonts';
-import { PRESETS } from '../../overlay/src/app/appearance/engine/presets';
+import { PRESETS, presetById } from '../../overlay/src/app/appearance/engine/presets';
+import {
+  composeTheme,
+  fontSetById,
+  LAYOUTS,
+  layoutById,
+  matchFonts,
+  matchLayout,
+  matchPalette,
+  matchQuickPick,
+  PALETTES,
+  paletteById,
+  QUICK_PICKS,
+  wireframe,
+  withLayout,
+  withPalette,
+} from '../../overlay/src/app/appearance/engine/schemes';
 import {
   defaultScheme,
   oppositeColors,
@@ -388,6 +404,72 @@ describe('contrast of every rendered colour pair', () => {
         const block = css.split('\n').filter((l) => l.includes(`[data-bs-theme="${mode}"]) .table {`)).join('');
         assert.match(block, /--bs-table-accent-bg: transparent;/, `${p.id} ${mode}`);
         assert.match(block, /--bs-table-bg: transparent;/, `${p.id} ${mode}`);
+      }
+    }
+  });
+});
+
+describe('two stages: layout schemes, palettes, font sets', () => {
+  it('has 10-13 distinct layouts and 12-16 distinct palettes with known font sets', () => {
+    assert.ok(LAYOUTS.length >= 10 && LAYOUTS.length <= 13, `${LAYOUTS.length} layouts`);
+    assert.ok(PALETTES.length >= 12 && PALETTES.length <= 16, `${PALETTES.length} palettes`);
+    assert.equal(new Set(LAYOUTS.map((l) => JSON.stringify(l.parts))).size, LAYOUTS.length);
+    assert.equal(new Set(PALETTES.map((p) => JSON.stringify(p.colors))).size, PALETTES.length);
+    for (const p of PALETTES) assert.ok(fontSetById(p.fonts), `${p.id} suggests ${p.fonts}`);
+    assert.equal(new Set(LAYOUTS.map((l) => JSON.stringify(wireframe(l.parts)))).size, LAYOUTS.length, 'distinct thumbnails');
+  });
+  it('validates every layout × palette and passes contrast in both modes', () => {
+    const failures: string[] = [];
+    for (const layout of LAYOUTS) {
+      for (const palette of PALETTES) {
+        const theme = composeTheme(layout.id, palette.id);
+        assert.deepEqual(validateTheme(theme).errors, [], `${layout.id} + ${palette.id}`);
+        assert.deepEqual(renderTheme(theme).warnings, [], `${layout.id} + ${palette.id}`);
+        failures.push(...contrastFailures(theme, `${layout.id} + ${palette.id}`, palette.id === 'accessible'));
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+  it('builds the sixteen ready-made sets from the three parts and recognises them', () => {
+    assert.equal(QUICK_PICKS.length, 16);
+    for (const pick of QUICK_PICKS) {
+      const theme = presetById(pick.id).theme;
+      assert.equal(matchLayout(theme), pick.layout, pick.id);
+      assert.equal(matchPalette(theme), pick.palette, pick.id);
+      assert.equal(matchFonts(theme), pick.fonts, pick.id);
+      assert.equal(matchQuickPick(theme), pick.id);
+    }
+  });
+  it('recognises themes saved before the two stages, or calls them custom', () => {
+    // as stored by the previous version: no scheme group, the preset's values
+    const old = JSON.parse(JSON.stringify(presetById('night').theme));
+    delete old.scheme;
+    const theme = validateTheme(old).theme;
+    assert.equal(matchLayout(theme), 'bottom');
+    assert.equal(matchPalette(theme), 'night');
+    assert.equal(matchFonts(theme), 'night');
+    const tweaked = validateTheme({ ...old, header: { ...old.header, logoHeight: 50 }, colors: { ...old.colors, primary: '#ff0000' } }).theme;
+    assert.equal(matchLayout(tweaked), null);
+    assert.equal(matchPalette(tweaked), null);
+    assert.equal(matchQuickPick(tweaked), null);
+  });
+  it('changes one stage and keeps the others', () => {
+    const base = { ...presetById('night').theme, customCss: '.x { color: red; }' };
+    const t = withLayout(base, layoutById('gallery'));
+    assert.equal(matchLayout(t), 'gallery');
+    assert.equal(matchPalette(t), 'night');
+    assert.equal(t.customCss, '.x { color: red; }');
+    const u = withPalette(t, paletteById('accessible'));
+    assert.equal(matchLayout(u), 'gallery');
+    assert.equal(matchPalette(u), 'accessible');
+    assert.equal(matchFonts(u), 'night');
+  });
+  it('draws thumbnails inside the frame', () => {
+    for (const l of LAYOUTS) {
+      const boxes = wireframe(l.parts);
+      assert.ok(boxes.length > 5, l.id);
+      for (const b of boxes) {
+        assert.ok(b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 120.01 && b.y + b.h <= 80.01, `${l.id} ${JSON.stringify(b)}`);
       }
     }
   });

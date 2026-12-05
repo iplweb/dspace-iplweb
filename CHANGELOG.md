@@ -19,10 +19,27 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   `dsColorScheme` cookie and rendered by the server without a flash. Tables
   (statistics), forms, modals, dropdowns and the HTML editor follow the mode.
   Themes saved before keep working unchanged.
+- Appearance designer in two stages: *page layout* (13 named layouts with
+  schematic thumbnails: menu position, banner, results, item page, footer,
+  width, density, shape) and *colour scheme* (16 palettes, light and dark,
+  each suggesting a font set). Any layout works with any palette; the 16
+  presets stay as ready-made sets of the three. Saved themes load unchanged
+  and show which layout and palette they use, or "custom".
+- Contrast checks of every text/background pair the theme CSS paints, in both
+  modes (unit tests for every preset and layout × palette, and
+  `scripts/appearance-contrast.py` for a running site).
 - UI setting `search.pageSize` (`DSPACE_SEARCH_PAGESIZE`): results per page of
   the search pages (upstream fixed at 10).
 - Configurator, *Search* group: results per search page and the RSS icon
   (`websvc.opensearch.enable`, which also switches the OpenSearch/RSS service).
+
+### Fixed
+
+- Statistics pages (site, item, collection) in dark themes: light text on white
+  table rows (DSpace's `--bs-table-accent-bg: #fff` painted the cells).
+  Also readable: hover colours, links and muted text on surfaces, badges,
+  outline buttons and facet titles in the derived light/dark palettes, and the
+  footer of the minimal variant.
 
 ## [0.1.0] - unreleased
 
