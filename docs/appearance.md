@@ -6,6 +6,20 @@ browser, with a live preview, and publish it. **No image rebuild and no
 restart**: the theme is data stored in the database, applied by code that is
 already in the frontend image.
 
+![The designer: ready-made sets on the left, live preview on the right](img/designer-sets.webp)
+
+Pick one of 16 ready-made sets, or build a look in two stages: the **page
+layout** (menu, banner, results, item page, footer) and the **colour scheme**
+(16 palettes in light and dark, fonts). Preview it on a desktop, tablet or
+phone, in light or dark mode, then publish. Every published look stays in the
+history. Step by step with pictures: [Feature tour](features.md#1-appearance-designer);
+how to use it: [Using it](#using-it).
+
+| | |
+|---|---|
+| ![Page layouts](img/designer-layout.webp) | ![Colour schemes](img/designer-colours.webp) |
+| ![Phone preview](img/designer-mobile.webp) | ![History](img/designer-history.webp) |
+
 This page is the design (architecture, data model, what can be switched at
 runtime and how), followed by how to use it and what is left to do.
 

@@ -1,11 +1,62 @@
 # dspace-iplweb
 
-A versioned Docker stack for running [DSpace](https://dspace.org/) in production,
-built from upstream release tags.
+**The simplest way to run a complete, ready-made [DSpace](https://dspace.org/) 10.**
+
+dspace-iplweb has two aims: **stay compatible with standard DSpace** (built
+from the official release tags, same database, REST API and OAI-PMH, no fork,
+no lock-in), and **add simple, convenient features** that institutions running
+a repository need every day: an appearance designer with ready-made looks,
+light and dark mode, quick search, citation export, share and follow buttons,
+news, and a configurator instead of hand-edited configuration files.
+
+📖 **Documentation: [iplweb.github.io/dspace-iplweb](https://iplweb.github.io/dspace-iplweb/)**
+· [Quick start](https://iplweb.github.io/dspace-iplweb/quick-start/)
+· [Feature tour](https://iplweb.github.io/dspace-iplweb/features/)
+
+![The appearance designer: ready-made sets and a live preview](docs/img/designer-sets.webp)
+
+## Quick start: three steps
+
+On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
+pointing to it:
+
+    # 1. download
+    git clone --branch v0.1.0 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    # 2. configure in the browser: address, administrator e-mail, mail server
+    make web-configure
+    # 3. start, then create the administrator
+    make up && make create-admin
+
+Then open your address, log in and choose the look in *Administration →
+Appearance*. Details: [Quick start](docs/quick-start.md), [Installation](#installation).
+
+## What it looks like
+
+16 ready-made looks, each with a light and a dark version, all chosen and
+published in the browser:
+
+![The home page in each of the 16 ready-made looks](docs/img/presets-collage.webp)
+
+| | |
+|---|---|
+| ![Page layout step](docs/img/designer-layout.webp) | ![Colour scheme step](docs/img/designer-colours.webp) |
+| *Page layout: menu, banner, results, item page, footer* | *Colour scheme: 16 palettes, light and dark, WCAG-checked* |
+| ![Phone preview](docs/img/designer-mobile.webp) | ![History of published looks](docs/img/designer-history.webp) |
+| *Preview on desktop, tablet and phone* | *History, export and one-click rollback* |
+| ![Quick search](docs/img/quick-search.webp) | ![Citation export](docs/img/cite.webp) |
+| *Quick search: press `/` anywhere* | *Cite: APA, MLA, Chicago, BibTeX, RIS…* |
+| ![Follow a collection](docs/img/follow.webp) | ![Results as a picture gallery](docs/img/search-gallery.webp) |
+| *Follow: e-mail notifications and RSS* | *Results as list, cards or picture gallery* |
+| ![Dark mode](docs/img/home-university-dark.webp) | ![The configurator](docs/img/configurator.webp) |
+| *Light and dark mode for visitors* | *Configurator for `.env`, in 9 languages* |
+
+More in the [feature tour](docs/features.md).
+
+## Why
 
 Upstream DSpace says its published Docker images are "not production ready" and
 recommends building your own. This repository builds its own images and releases
-the stack as a whole.
+the stack as a whole: one version for all services, tested together.
 
 ## What it adds to standard DSpace
 
@@ -196,8 +247,14 @@ Taking over a DSpace 7, 8 or 9 installed the classic way on the same server
 
 ## Documentation
 
-In [`docs/`](docs/index.md) (Markdown; `mkdocs serve` with `mkdocs-material`
-renders it as a site):
+Published at **[iplweb.github.io/dspace-iplweb](https://iplweb.github.io/dspace-iplweb/)**
+from [`docs/`](docs/index.md) (Markdown, MkDocs Material; built by
+`.github/workflows/docs.yml`). The pictures are taken with
+`scripts/docs-screenshots.py`.
+
+- [Quick start](docs/quick-start.md) — DSpace in three steps
+- [Feature tour](docs/features.md) — what it adds, step by step, with pictures
+- [Appearance designer](docs/appearance.md) — the look of the site in the browser
 
 - [Installation](docs/installation.md)
 - [Configuration](docs/configuration.md) — how `.env` maps to DSpace (`dspace.name`
