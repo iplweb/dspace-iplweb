@@ -26,9 +26,23 @@ RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' dspace/config/s
     && sed -i 's|^registry.metadata.load = journal-types.xml$|&\nregistry.metadata.load = iplweb-cms-types.xml|' \
         dspace/config/dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace/config/dspace.cfg
+# dspace-iplweb: optional error reporting to Sentry/GlitchTip (docs/error-reporting.md):
+# the Sentry SDK and our log4j2 appender (overlay .../pl/iplweb/dspace/sentry),
+# wired into the additions pom and the container/CLI logging configuration.
+ARG SENTRY_JAVA_VERSION=8.67.0
+COPY patch-error-reporting.sh /tmp/
+RUN bash /tmp/patch-error-reporting.sh /app "${SENTRY_JAVA_VERSION}"
 ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
+# After the build: unit tests of the report scrubbing (test/SentryScrubberTest.java,
+# JDK single-file launcher) and a check that the appender plugin is registered.
+COPY test/SentryScrubberTest.java /tmp/test/
 RUN --mount=type=cache,target=/root/.m2 \
     mvn --no-transfer-progress package ${MAVEN_FLAGS} \
+    && additions="dspace/modules/additions/target/additions-${DSPACE_VERSION}.jar" \
+    && sentry="/root/.m2/repository/io/sentry/sentry/${SENTRY_JAVA_VERSION}/sentry-${SENTRY_JAVA_VERSION}.jar" \
+    && jar tf "$additions" | grep -qx 'META-INF/org/apache/logging/log4j/core/config/plugins/Log4j2Plugins.dat' \
+    && java -cp "$additions:$sentry:/root/.m2/repository/io/sentry/sentry-log4j2/${SENTRY_JAVA_VERSION}/sentry-log4j2-${SENTRY_JAVA_VERSION}.jar" \
+        /tmp/test/SentryScrubberTest.java \
     && mkdir /install \
     && mv /app/dspace/target/dspace-installer/* /install \
     && rm -rf /install/webapps/server/
@@ -51,8 +65,10 @@ LABEL org.opencontainers.image.title="dspace-iplweb backend" \
       org.opencontainers.image.source="https://github.com/iplweb/dspace-iplweb" \
       pl.iplweb.dspace.version="${DSPACE_VERSION}"
 # "dspace__P__dir" overrides the "dspace.dir" setting (dots are written as __P__).
+# DSPACE_IPLWEB_VERSION: the release of error reports (dspace-iplweb@<version>).
 ENV dspace__P__dir=/dspace \
-    JAVA_OPTS=-Xmx2g
+    JAVA_OPTS=-Xmx2g \
+    DSPACE_IPLWEB_VERSION=${STACK_VERSION}-dspace${DSPACE_VERSION}
 COPY --from=ant_build /dspace /dspace
 WORKDIR /dspace
 # host: needed by bin/make-handle-config; curl: healthcheck
