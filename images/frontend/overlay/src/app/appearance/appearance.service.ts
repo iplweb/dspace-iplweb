@@ -4,7 +4,15 @@
 //
 //   <style id="ap-theme">        variables, variant CSS, custom CSS
 //   <link data-ap-font>          bundled fonts in use
-//   <html data-ap-* data-bs-theme>  variant switches
+//   <html data-ap-* data-bs-theme>  variant switches; data-bs-theme is the
+//                                   light/dark mode shown (both are in the CSS)
+//   <script id="ap-scheme">      sets data-bs-theme before the first paint from
+//                                   the visitor's cookie or device setting
+//
+// Light/dark switch: the visitor's choice is the dsColorScheme cookie
+// (light|dark, a year), read on the server, so the HTML comes in the right
+// mode; without it the theme's default applies ('system' = the device's
+// prefers-color-scheme, settled by the inline script before the first paint).
 //
 // Inside the designer's preview frame (/admin/appearance) the draft posted by
 // the designer is shown instead. ?appearance=safe disables the theme for the
@@ -19,23 +27,29 @@ import {
   Injectable,
   makeStateKey,
   PLATFORM_ID,
+  signal,
   TransferState,
 } from '@angular/core';
 import {
   NavigationEnd,
   Router,
 } from '@angular/router';
+import { CookieService } from '@dspace/core/cookies/cookie.service';
 import { SiteDataService } from '@dspace/core/data/site-data.service';
 import {
   filter,
   take,
 } from 'rxjs';
 
+import { defaultScheme } from './engine/palette';
 import {
   renderTheme,
   THEME_ATTRS,
 } from './engine/render';
-import { Theme } from './engine/theme.model';
+import {
+  Mode,
+  Theme,
+} from './engine/theme.model';
 import {
   parseThemeJson,
   validateTheme,
@@ -44,6 +58,18 @@ import {
 export const THEME_FIELD = 'dspace.cms.theme';
 const STYLE_ID = 'ap-theme';
 const FRAME_STYLE_ID = 'ap-frame';
+const SCRIPT_ID = 'ap-scheme';
+export const SCHEME_COOKIE = 'dsColorScheme';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+/**
+ * Runs in <head> before the body is parsed (no flash of the wrong mode, also
+ * for pages from the server-side cache): visitor's cookie when the switch is
+ * on, else the default, 'system' meaning the device setting.
+ */
+const SCHEME_SCRIPT = `(function(){var d=document.documentElement,s=d.getAttribute('data-ap-scheme');if(!s)return;` +
+  `var m=d.hasAttribute('data-ap-toggle')&&/(?:^|;\\s*)${SCHEME_COOKIE}=(light|dark)(?:;|$)/.exec(document.cookie);` +
+  `d.setAttribute('data-bs-theme',m?m[1]:s==='system'?(window.matchMedia&&matchMedia('${DARK_QUERY}').matches?'dark':'light'):s);})();`;
 const SAFE_KEY = 'dspace-appearance-safe';
 const SEED_KEY = makeStateKey<string>('dspace-appearance-seed');
 
@@ -51,6 +77,8 @@ const SEED_KEY = makeStateKey<string>('dspace-appearance-seed');
 export interface PreviewMessage {
   type: 'ap-preview' | 'ap-frame-ready' | 'ap-frame-url';
   theme?: unknown;
+  /** mode the designer previews (light or dark), whatever the visitor cookie says */
+  mode?: Mode;
   url?: string;
 }
 
@@ -62,12 +90,20 @@ export class AppearanceService {
   private readonly router = inject(Router);
   private readonly siteService = inject(SiteDataService);
   private readonly transferState = inject(TransferState);
+  private readonly cookies = inject(CookieService);
 
   private started = false;
   /** published theme JSON (or the site/ seed when nothing is published) */
   private publishedJson: string | null = null;
   /** draft shown in the designer's preview frame */
   private preview: Theme | null = null;
+  /** mode forced by the designer's preview */
+  private previewMode: Mode | null = null;
+  /** theme in the document, for the light/dark switch */
+  private current: Theme | null = null;
+  private mediaListener: ((e: MediaQueryListEvent) => void) | null = null;
+  /** light/dark mode shown */
+  readonly mode = signal<Mode>('light');
   /** whether this document is the designer's preview frame */
   readonly isPreviewFrame: boolean;
   readonly safeMode: boolean;
@@ -75,6 +111,65 @@ export class AppearanceService {
   constructor() {
     this.isPreviewFrame = this.detectPreviewFrame();
     this.safeMode = this.detectSafeMode();
+    // In the browser the server-rendered page (and its inline script) already chose.
+    if (this.doc.documentElement.getAttribute('data-bs-theme') === 'dark') {
+      this.mode.set('dark');
+    }
+  }
+
+  /** Visitor's light/dark switch: show the other mode and remember it (cookie). */
+  toggleMode(): void {
+    const theme = this.current;
+    if (!theme || !theme.scheme.toggle) {
+      return;
+    }
+    const next: Mode = this.mode() === 'dark' ? 'light' : 'dark';
+    this.cookies.set(SCHEME_COOKIE, next, { expires: 365, path: '/', sameSite: 'Lax' });
+    this.showMode(next);
+  }
+
+  private showMode(mode: Mode): void {
+    this.doc.documentElement.setAttribute('data-bs-theme', mode);
+    this.mode.set(mode);
+  }
+
+  /** Mode for a theme: designer preview, visitor's choice, default, device setting. */
+  private resolveMode(theme: Theme): Mode {
+    if (this.previewMode) {
+      return this.previewMode;
+    }
+    const choice: unknown = theme.scheme.toggle ? this.cookies.get(SCHEME_COOKIE) : undefined;
+    if (choice === 'light' || choice === 'dark') {
+      return choice;
+    }
+    const def = defaultScheme(theme);
+    if (def !== 'system') {
+      return def;
+    }
+    const win = isPlatformBrowser(this.platformId) ? this.doc.defaultView : null;
+    // On the server the device is unknown: the inline script settles it.
+    return win?.matchMedia ? (win.matchMedia(DARK_QUERY).matches ? 'dark' : 'light') : theme.mode;
+  }
+
+  /** While the device decides, follow its changes (until the visitor chooses). */
+  private followDevice(theme: Theme | null): void {
+    const win = isPlatformBrowser(this.platformId) ? this.doc.defaultView : null;
+    const query = win?.matchMedia ? win.matchMedia(DARK_QUERY) : null;
+    if (!query) {
+      return;
+    }
+    if (this.mediaListener) {
+      query.removeEventListener('change', this.mediaListener);
+      this.mediaListener = null;
+    }
+    if (theme && defaultScheme(theme) === 'system') {
+      this.mediaListener = () => {
+        if (this.current) {
+          this.showMode(this.resolveMode(this.current));
+        }
+      };
+      query.addEventListener('change', this.mediaListener);
+    }
   }
 
   /** Called once at application start (provideAppearance). */
@@ -146,8 +241,12 @@ export class AppearanceService {
     }
     doc.querySelectorAll('link[data-ap-font]').forEach((el) => el.remove());
     let style = doc.getElementById(STYLE_ID);
+    this.current = null;
+    this.followDevice(null);
     if (!theme) {
       style?.remove();
+      doc.getElementById(SCRIPT_ID)?.remove();
+      this.mode.set('light');
       return;
     }
     let rendered: ReturnType<typeof renderTheme>;
@@ -178,6 +277,15 @@ export class AppearanceService {
     for (const [name, value] of Object.entries(rendered.attrs)) {
       root.setAttribute(name, value);
     }
+    if (!doc.getElementById(SCRIPT_ID)) {
+      const script = doc.createElement('script');
+      script.id = SCRIPT_ID;
+      script.textContent = SCHEME_SCRIPT;
+      doc.head.appendChild(script);
+    }
+    this.current = theme;
+    this.showMode(this.resolveMode(theme));
+    this.followDevice(theme);
   }
 
   private detectSafeMode(): boolean {
@@ -226,6 +334,7 @@ export class AppearanceService {
         return;
       }
       this.preview = event.data.theme ? validateTheme(event.data.theme).theme : null;
+      this.previewMode = event.data.mode === 'light' || event.data.mode === 'dark' ? event.data.mode : null;
       if (this.preview) {
         this.apply(this.preview);
       } else {

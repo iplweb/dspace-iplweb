@@ -268,53 +268,114 @@
   .ap-preset-desc { font-size: .72rem; color: var(--apd-muted); line-height: 1.3; }
 }
 
-.ap-mock {
+.ap-preset-parts { font-size: .72rem; font-weight: 600; color: var(--apd-accent); line-height: 1.2; }
+
+// schematic page (layout thumbnail)
+.ap-wire {
   display: block;
-  position: relative;
-  height: 4.5rem;
-  border: 1px solid;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border: 1px solid var(--apd-line);
   border-radius: .375rem;
-  overflow: hidden;
 }
 
-.ap-mock-header {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: .9rem;
-  border-bottom: 2px solid;
-
-  &--side { right: auto; bottom: 0; width: 1.4rem; height: auto; border-bottom: 0; border-right: 2px solid; }
-  &--bottom { top: auto; bottom: 0; border-bottom: 0; border-top: 2px solid; }
+.ap-current {
+  font-size: .8125rem;
+  color: var(--apd-muted);
+  margin-bottom: .5rem;
 }
 
-.ap-mock-logo {
-  position: absolute;
-  left: .25rem;
-  top: .3rem;
-  width: .9rem;
-  height: .25rem;
-  border-radius: 1px;
+.ap-details {
+  font-size: .8125rem;
+  margin-top: .75rem;
+  color: var(--apd-muted);
+  .btn-link { font-size: .8125rem; color: var(--apd-accent); }
 }
 
-.ap-mock-banner {
-  position: absolute;
-  left: 1.6rem;
-  right: .4rem;
-  top: 1.25rem;
-  height: 1.3rem;
-  border-radius: 2px;
+// palettes: name and swatches of both modes
+.ap-palettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: .5rem;
 }
 
-.ap-mock-tiles {
-  position: absolute;
-  left: 1.6rem;
-  right: .4rem;
-  bottom: .4rem;
+.ap-palette {
+  border: 1px solid var(--apd-line);
+  background: #fff;
+  border-radius: .625rem;
+  padding: .45rem .5rem;
   display: flex;
-  gap: .25rem;
-  span { flex: 1; height: 1rem; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .08); }
+  flex-direction: column;
+  gap: .3rem;
+  text-align: left;
+  color: var(--apd-ink);
+
+  &:hover { border-color: #c7cbd1; }
+  &.active { border-color: var(--apd-accent); box-shadow: 0 0 0 2px rgba(79, 70, 229, .2); }
+}
+
+.ap-palette-name { font-weight: 600; font-size: .85rem; line-height: 1.2; }
+
+.ap-swatches {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  i { width: 1rem; font-size: .7rem; color: var(--apd-muted); }
+}
+
+.ap-swatch {
+  flex: 1;
+  height: 1rem;
+  border: 1px solid rgba(0, 0, 0, .12);
+  &:nth-child(2) { border-radius: 3px 0 0 3px; }
+  &:last-child { border-radius: 0 3px 3px 0; }
+}
+
+// font pairs
+.ap-fontsets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: .5rem;
+}
+
+.ap-fontset {
+  border: 1px solid var(--apd-line);
+  background: #fff;
+  border-radius: .625rem;
+  padding: .4rem .5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  color: var(--apd-ink);
+
+  &:hover { border-color: #c7cbd1; }
+  &.active { border-color: var(--apd-accent); box-shadow: 0 0 0 2px rgba(79, 70, 229, .2); }
+}
+
+.ap-fontset-sample { font-size: 1.6rem; line-height: 1.1; }
+.ap-fontset-name { font-size: .72rem; color: var(--apd-muted); line-height: 1.25; }
+.ap-fontset-tag {
+  font-size: .65rem;
+  font-weight: 600;
+  color: var(--apd-accent);
+  background: var(--apd-accent-soft);
+  border-radius: 1rem;
+  padding: 0 .4rem;
+  margin-top: .2rem;
+}
+
+.ap-rail-stage {
+  display: block;
+  font-size: .62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--apd-muted);
+  text-align: center;
+  margin: .6rem 0 .1rem;
+  line-height: 1.15;
 }
 
 // ---------------------------------------------------------------- colours
@@ -335,6 +396,15 @@
   .ap-color-name { display: block; font-weight: 600; font-size: .8125rem; }
   .ap-color-desc { display: block; font-size: .7rem; color: var(--apd-muted); }
   .ap-alpha { grid-column: 2 / 4; }
+  .ap-color-reset { grid-column: 3; justify-self: end; font-size: .75rem; }
+}
+
+.ap-scheme {
+  border: 1px solid var(--apd-line);
+  border-radius: .375rem;
+  padding: .5rem .75rem .75rem;
+  margin: 0 0 .75rem;
+  legend { float: none; width: auto; padding: 0 .25rem; margin: 0; font-size: .8125rem; font-weight: 600; }
 }
 
 .ap-warnings {
@@ -488,6 +558,7 @@
   .ap-body { flex-direction: column; }
   .ap-rail { flex-direction: row; flex: 0 0 auto; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--apd-line); }
   .ap-rail-item { min-width: 4.5rem; }
+  .ap-rail-stage { display: none; }
   .ap-panel { flex: 0 0 45vh; border-right: 0; }
   .ap-devices, .ap-theme-name { display: none; }
 }

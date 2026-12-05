@@ -161,9 +161,11 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "search",
         (
+            F(FRONTEND, "search.pageSize"),
             F(FRONTEND, "search.defaultFiltersCount"),
             F(FRONTEND, "search.advancedFilters.enabled"),
             F(FRONTEND, "browseBy.pageSize"),
+            F(BACKEND, "websvc.opensearch.enable"),
             F(FRONTEND, "browseBy.showThumbnails"),
             F(BACKEND, "sitemap.cron"),
         ),

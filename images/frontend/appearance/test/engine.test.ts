@@ -18,8 +18,34 @@ import {
   FONTS,
   fontStack,
 } from '../../overlay/src/app/appearance/engine/fonts';
-import { PRESETS } from '../../overlay/src/app/appearance/engine/presets';
-import { renderTheme } from '../../overlay/src/app/appearance/engine/render';
+import { PRESETS, presetById } from '../../overlay/src/app/appearance/engine/presets';
+import {
+  composeTheme,
+  fontSetById,
+  LAYOUTS,
+  layoutById,
+  matchFonts,
+  matchLayout,
+  matchPalette,
+  matchQuickPick,
+  PALETTES,
+  paletteById,
+  QUICK_PICKS,
+  wireframe,
+  withLayout,
+  withPalette,
+} from '../../overlay/src/app/appearance/engine/schemes';
+import {
+  defaultScheme,
+  oppositeColors,
+  otherMode,
+  schemeColors,
+} from '../../overlay/src/app/appearance/engine/palette';
+import {
+  contrastPairs,
+  renderedModes,
+  renderTheme,
+} from '../../overlay/src/app/appearance/engine/render';
 import {
   checkCustomCss,
   decodeCssEscapes,
@@ -27,6 +53,8 @@ import {
 import {
   DEFAULT_THEME,
   HEADER_VARIANTS,
+  Theme,
+  ThemeColors,
   ITEM_LAYOUTS,
   RESULT_LAYOUTS,
 } from '../../overlay/src/app/appearance/engine/theme.model';
@@ -179,13 +207,16 @@ describe('renderer', () => {
   });
   it('warns about poor contrast', () => {
     const { theme } = validateTheme({ colors: { text: '#eeeeee', background: '#ffffff' } });
-    assert.ok(renderTheme(theme).warnings.some((w) => w.includes('text on the page background')));
+    assert.ok(renderTheme(theme).warnings.some((w) => w.endsWith('for text')));
   });
 });
 
 describe('presets', () => {
-  it('has at least six valid, distinct presets', () => {
-    assert.ok(PRESETS.length >= 6);
+  it('has sixteen valid, distinct presets, without contrast warnings in either mode', () => {
+    assert.equal(PRESETS.length, 16);
+    for (const id of ['journal', 'heritage', 'brutalist', 'nordic', 'accessible', 'lab', 'avantgarde', 'editorial']) {
+      assert.ok(PRESETS.some((p) => p.id === id), id);
+    }
     const looks = new Set(PRESETS.map((p) => JSON.stringify([p.theme.colors.primary, p.theme.header.variant, p.theme.results.layout])));
     assert.equal(looks.size, PRESETS.length);
     for (const p of PRESETS) {
@@ -224,6 +255,221 @@ describe('derived palettes', () => {
         const { theme, errors } = validateTheme({ mode, colors });
         assert.deepEqual(errors, [], `${primary} ${mode}`);
         assert.deepEqual(renderTheme(theme).warnings, [], `${primary} ${mode}`);
+      }
+    }
+  });
+});
+
+/** The colour pairs visitors read, with the minimum ratio for each. */
+function readablePairs(c: ThemeColors): [string, number, number][] {
+  return [
+    ['text', contrast(c.text, c.background), 4.5],
+    ['muted', contrast(c.muted, c.background), 4.5],
+    ['link', contrast(c.link, c.background), 4.5],
+    ['header', contrast(c.headerText, c.headerBg), 4.5],
+    ['nav', contrast(c.navText, c.navBg), 4.5],
+    ['footer', contrast(c.footerText, c.footerBg), 4.5],
+    ['primary', contrast(c.primary, c.background), 3],
+  ];
+}
+
+describe('light/dark switch', () => {
+  const themeOf = (input: unknown): Theme => validateTheme(input).theme;
+
+  it('accepts themes saved before the switch existed', () => {
+    const old = { ...JSON.parse(JSON.stringify(PRESETS.find((p) => p.id === 'gallery').theme)) };
+    delete old.scheme;
+    const { theme, errors } = validateTheme(old);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(theme.scheme, { default: 'theme', toggle: true, alternate: {} });
+    assert.equal(defaultScheme(theme), 'dark');
+    assert.equal(renderTheme(theme).attrs['data-bs-theme'], 'dark');
+  });
+  it('validates the scheme settings', () => {
+    const { theme, errors } = validateTheme({
+      scheme: { default: 'sepia', toggle: 'yes', alternate: { background: '#000', text: 'white; }', bogus: '#fff' } },
+    });
+    assert.equal(theme.scheme.default, 'theme');
+    assert.equal(theme.scheme.toggle, true);
+    assert.deepEqual(theme.scheme.alternate, { background: '#000' });
+    for (const fragment of ['scheme.default', 'scheme.toggle', 'scheme.alternate.text', 'scheme.alternate.bogus']) {
+      assert.ok(errors.some((e) => e.includes(fragment)), `expected an error about ${fragment}: ${errors.join(' | ')}`);
+    }
+    assert.ok(validateTheme({ scheme: { alternate: [] } }).errors.some((e) => e.startsWith('scheme.alternate')));
+  });
+  it('renders both modes, each scoped without raising specificity', () => {
+    const r = renderTheme(DEFAULT_THEME);
+    assert.match(r.css, /html:root:where\(\[data-bs-theme="light"\]\) \{/);
+    assert.match(r.css, /html:root:where\(\[data-bs-theme="dark"\]\) \{/);
+    assert.match(r.css, /color-scheme: dark;/);
+    assert.equal(r.attrs['data-ap-scheme'], 'light');
+    assert.equal(r.attrs['data-ap-toggle'], '');
+    assert.equal((r.css.match(/{/g) ?? []).length, (r.css.match(/}/g) ?? []).length);
+  });
+  it('renders one mode when visitors cannot switch', () => {
+    const fixed = themeOf({ scheme: { toggle: false } });
+    assert.deepEqual(renderedModes(fixed), ['light']);
+    const r = renderTheme(fixed);
+    assert.doesNotMatch(r.css, /data-bs-theme="dark"/);
+    assert.equal(r.attrs['data-ap-toggle'], undefined);
+    const forcedDark = themeOf({ scheme: { toggle: false, default: 'dark' } });
+    assert.deepEqual(renderedModes(forcedDark), ['dark']);
+    assert.equal(renderTheme(forcedDark).attrs['data-bs-theme'], 'dark');
+    // following the device needs both, whatever the switch
+    assert.deepEqual(renderedModes(themeOf({ scheme: { toggle: false, default: 'system' } })), ['light', 'dark']);
+    assert.equal(renderTheme(themeOf({ scheme: { default: 'system' } })).attrs['data-ap-scheme'], 'system');
+  });
+  it('derives a readable opposite palette for every preset', () => {
+    for (const p of PRESETS) {
+      for (const mode of ['light', 'dark'] as const) {
+        for (const [what, ratio, min] of readablePairs(schemeColors(p.theme, mode))) {
+          assert.ok(ratio >= min, `${p.id} ${mode} ${what}: ${ratio.toFixed(2)} < ${min}`);
+        }
+      }
+      assert.ok(renderTheme(p.theme).warnings.length === 0, p.id);
+    }
+  });
+  it('derives readable opposites from palettes derived from one colour', async () => {
+    const { derivePalette } = await import('../../overlay/src/app/appearance/engine/palette');
+    for (const primary of ['#1f3a5f', '#ffcc00', '#e91e63', '#00897b', '#777777', '#000000', '#ffffff']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const opposite = oppositeColors(derivePalette(primary, mode), mode);
+        for (const [what, ratio, min] of readablePairs(opposite)) {
+          assert.ok(ratio >= min, `${primary} ${mode}->${otherMode(mode)} ${what}: ${ratio.toFixed(2)} < ${min}`);
+        }
+        const { theme } = validateTheme({ mode, colors: derivePalette(primary, mode) });
+        assert.deepEqual(renderTheme(theme).warnings, [], `${primary} ${mode}`);
+      }
+    }
+  });
+  it('keeps hand-set colours of the opposite mode', () => {
+    const theme = themeOf({ scheme: { alternate: { link: '#ffcc00' } } });
+    assert.equal(schemeColors(theme, 'dark').link, '#ffcc00');
+    assert.equal(schemeColors(theme, 'light'), theme.colors);
+  });
+  it('keeps the high-contrast preset at WCAG AAA (7:1) in both modes', () => {
+    const p = PRESETS.find((x) => x.id === 'accessible');
+    for (const mode of ['light', 'dark'] as const) {
+      const c = schemeColors(p.theme, mode);
+      for (const [what, ratio] of readablePairs(c).filter(([w]) => w !== 'primary')) {
+        assert.ok(ratio >= 7, `${mode} ${what}: ${ratio.toFixed(2)}`);
+      }
+    }
+  });
+});
+
+/**
+ * Every text/background pair the colour CSS produces, in both modes, must
+ * reach WCAG AA (4.5:1 text, 3:1 icons and UI parts); the high-contrast
+ * preset AAA (7:1 and 4.5:1). Lists all failures at once.
+ */
+function contrastFailures(theme: Theme, label: string, aaa = false): string[] {
+  const out: string[] = [];
+  for (const mode of ['light', 'dark'] as const) {
+    for (const p of contrastPairs(theme, mode)) {
+      const min = aaa ? (p.min >= 4.5 ? 7 : 4.5) : p.min;
+      if (p.ratio < min) out.push(`${label} ${mode}: ${p.what} ${p.fg} on ${p.bg} = ${p.ratio.toFixed(2)} < ${min}`);
+    }
+  }
+  return out;
+}
+
+describe('contrast of every rendered colour pair', () => {
+  it('lists the pairs the CSS paints, tables and statistics included', () => {
+    const whats = contrastPairs(DEFAULT_THEME, 'dark').map((p) => p.what);
+    for (const what of ['text', 'table stripes', 'table rows (hover)', 'text on surfaces (facets, table head, breadcrumbs, input addons)',
+      'primary buttons (hover)', 'badges (info)', 'footer text', 'banner text', 'form placeholders', 'menu headings']) {
+      assert.ok(whats.includes(what), what);
+    }
+  });
+  it('passes for every preset in both modes (AAA for the high-contrast one)', () => {
+    const failures = PRESETS.flatMap((p) => contrastFailures(p.theme, p.id, p.id === 'accessible'));
+    assert.deepEqual(failures, []);
+  });
+  it('passes for palettes derived from one colour and their opposites', async () => {
+    const { derivePalette } = await import('../../overlay/src/app/appearance/engine/palette');
+    const failures: string[] = [];
+    for (const primary of ['#1f3a5f', '#ffcc00', '#e91e63', '#00897b', '#777777', '#000000', '#ffffff', '#7cc0ff']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const { theme } = validateTheme({ mode, colors: derivePalette(primary, mode) });
+        failures.push(...contrastFailures(theme, `${primary} from ${mode}`));
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+  it('paints tables from the palette: no white rows under light text', () => {
+    for (const p of PRESETS) {
+      const css = renderTheme(p.theme).css;
+      for (const mode of renderedModes(p.theme)) {
+        const block = css.split('\n').filter((l) => l.includes(`[data-bs-theme="${mode}"]) .table {`)).join('');
+        assert.match(block, /--bs-table-accent-bg: transparent;/, `${p.id} ${mode}`);
+        assert.match(block, /--bs-table-bg: transparent;/, `${p.id} ${mode}`);
+      }
+    }
+  });
+});
+
+describe('two stages: layout schemes, palettes, font sets', () => {
+  it('has 10-13 distinct layouts and 12-16 distinct palettes with known font sets', () => {
+    assert.ok(LAYOUTS.length >= 10 && LAYOUTS.length <= 13, `${LAYOUTS.length} layouts`);
+    assert.ok(PALETTES.length >= 12 && PALETTES.length <= 16, `${PALETTES.length} palettes`);
+    assert.equal(new Set(LAYOUTS.map((l) => JSON.stringify(l.parts))).size, LAYOUTS.length);
+    assert.equal(new Set(PALETTES.map((p) => JSON.stringify(p.colors))).size, PALETTES.length);
+    for (const p of PALETTES) assert.ok(fontSetById(p.fonts), `${p.id} suggests ${p.fonts}`);
+    assert.equal(new Set(LAYOUTS.map((l) => JSON.stringify(wireframe(l.parts)))).size, LAYOUTS.length, 'distinct thumbnails');
+  });
+  it('validates every layout × palette and passes contrast in both modes', () => {
+    const failures: string[] = [];
+    for (const layout of LAYOUTS) {
+      for (const palette of PALETTES) {
+        const theme = composeTheme(layout.id, palette.id);
+        assert.deepEqual(validateTheme(theme).errors, [], `${layout.id} + ${palette.id}`);
+        assert.deepEqual(renderTheme(theme).warnings, [], `${layout.id} + ${palette.id}`);
+        failures.push(...contrastFailures(theme, `${layout.id} + ${palette.id}`, palette.id === 'accessible'));
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+  it('builds the sixteen ready-made sets from the three parts and recognises them', () => {
+    assert.equal(QUICK_PICKS.length, 16);
+    for (const pick of QUICK_PICKS) {
+      const theme = presetById(pick.id).theme;
+      assert.equal(matchLayout(theme), pick.layout, pick.id);
+      assert.equal(matchPalette(theme), pick.palette, pick.id);
+      assert.equal(matchFonts(theme), pick.fonts, pick.id);
+      assert.equal(matchQuickPick(theme), pick.id);
+    }
+  });
+  it('recognises themes saved before the two stages, or calls them custom', () => {
+    // as stored by the previous version: no scheme group, the preset's values
+    const old = JSON.parse(JSON.stringify(presetById('night').theme));
+    delete old.scheme;
+    const theme = validateTheme(old).theme;
+    assert.equal(matchLayout(theme), 'bottom');
+    assert.equal(matchPalette(theme), 'night');
+    assert.equal(matchFonts(theme), 'night');
+    const tweaked = validateTheme({ ...old, header: { ...old.header, logoHeight: 50 }, colors: { ...old.colors, primary: '#ff0000' } }).theme;
+    assert.equal(matchLayout(tweaked), null);
+    assert.equal(matchPalette(tweaked), null);
+    assert.equal(matchQuickPick(tweaked), null);
+  });
+  it('changes one stage and keeps the others', () => {
+    const base = { ...presetById('night').theme, customCss: '.x { color: red; }' };
+    const t = withLayout(base, layoutById('gallery'));
+    assert.equal(matchLayout(t), 'gallery');
+    assert.equal(matchPalette(t), 'night');
+    assert.equal(t.customCss, '.x { color: red; }');
+    const u = withPalette(t, paletteById('accessible'));
+    assert.equal(matchLayout(u), 'gallery');
+    assert.equal(matchPalette(u), 'accessible');
+    assert.equal(matchFonts(u), 'night');
+  });
+  it('draws thumbnails inside the frame', () => {
+    for (const l of LAYOUTS) {
+      const boxes = wireframe(l.parts);
+      assert.ok(boxes.length > 5, l.id);
+      for (const b of boxes) {
+        assert.ok(b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 120.01 && b.y + b.h <= 80.01, `${l.id} ${JSON.stringify(b)}`);
       }
     }
   });

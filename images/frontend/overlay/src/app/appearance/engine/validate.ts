@@ -26,6 +26,7 @@ import {
   MODES,
   RECENT_STYLES,
   RESULT_LAYOUTS,
+  SCHEME_DEFAULTS,
   SEARCH_STYLES,
   SHADOWS,
   Theme,
@@ -117,18 +118,34 @@ export function validateTheme(input: unknown, base: Theme = DEFAULT_THEME): Them
   str(input, 'theme', 'preset', 40, (v) => out.preset = v);
   oneOf(input, 'theme', 'mode', MODES, (v) => out.mode = v);
 
-  const colors = group('colors');
-  for (const key of Object.keys(colors)) {
-    if (!(key in out.colors)) {
-      errors.push(`colors.${key}: unknown colour`);
-      continue;
+  const colorsInto = (src: Obj, path: string, target: Record<string, string>) => {
+    for (const key of Object.keys(src)) {
+      if (!(key in DEFAULT_THEME.colors)) {
+        errors.push(`${path}.${key}: unknown colour`);
+        continue;
+      }
+      const v = src[key];
+      if (!isThemeColor(v)) {
+        errors.push(`${path}.${key}: "${String(v)}" is not a colour (#rrggbb, #rgb, rgb() or rgba())`);
+        continue;
+      }
+      target[key] = v;
     }
-    const v = colors[key];
-    if (!isThemeColor(v)) {
-      errors.push(`colors.${key}: "${String(v)}" is not a colour (#rrggbb, #rgb, rgb() or rgba())`);
-      continue;
+  };
+  colorsInto(group('colors'), 'colors', out.colors as unknown as Record<string, string>);
+
+  // Themes saved before the light/dark switch have no "scheme": defaults
+  // (the theme's own mode, switch shown, opposite palette derived).
+  const sc = group('scheme');
+  oneOf(sc, 'scheme', 'default', SCHEME_DEFAULTS, (v) => out.scheme.default = v);
+  bool(sc, 'scheme', 'toggle', (v) => out.scheme.toggle = v);
+  if (sc.alternate !== undefined) {
+    if (!isObj(sc.alternate)) {
+      errors.push('scheme.alternate: not an object');
+    } else {
+      out.scheme.alternate = {};
+      colorsInto(sc.alternate, 'scheme.alternate', out.scheme.alternate as Record<string, string>);
     }
-    (out.colors as unknown as Record<string, string>)[key] = v;
   }
 
   const t = group('typography');
@@ -205,7 +222,7 @@ export function validateTheme(input: unknown, base: Theme = DEFAULT_THEME): Them
   str(meta, 'meta', 'savedBy', 200, (v) => out.meta.savedBy = v);
   str(meta, 'meta', 'note', 500, (v) => out.meta.note = v);
 
-  const known = ['version', 'name', 'preset', 'mode', 'colors', 'typography', 'shape', 'layout', 'header', 'home',
+  const known = ['version', 'name', 'preset', 'mode', 'colors', 'scheme', 'typography', 'shape', 'layout', 'header', 'home',
     'results', 'item', 'footer', 'customCss', 'customCssExternal', 'meta'];
   for (const key of Object.keys(input)) {
     if (!known.includes(key)) errors.push(`${key}: unknown field, ignored`);

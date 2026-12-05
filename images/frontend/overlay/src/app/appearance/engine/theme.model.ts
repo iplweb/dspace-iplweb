@@ -15,6 +15,8 @@ export const ITEM_LAYOUTS = ['classic', 'hero', 'wide', 'reading', 'reversed'] a
 export const FOOTER_VARIANTS = ['default', 'minimal', 'centered', 'dark', 'light'] as const;
 export const WIDTHS = ['narrow', 'standard', 'wide', 'full'] as const;
 export const MODES = ['light', 'dark'] as const;
+/** what visitors see before they use the light/dark switch ('theme' = the theme's own mode) */
+export const SCHEME_DEFAULTS = ['theme', 'light', 'dark', 'system'] as const;
 export const HEADING_CASES = ['none', 'uppercase', 'small-caps'] as const;
 export const BUTTON_STYLES = ['rounded', 'pill', 'square'] as const;
 export const SHADOWS = ['none', 'soft', 'strong'] as const;
@@ -27,6 +29,8 @@ export type ResultLayout = typeof RESULT_LAYOUTS[number];
 export type FilterPosition = typeof FILTER_POSITIONS[number];
 export type ItemLayout = typeof ITEM_LAYOUTS[number];
 export type FooterVariant = typeof FOOTER_VARIANTS[number];
+export type Mode = typeof MODES[number];
+export type SchemeDefault = typeof SCHEME_DEFAULTS[number];
 
 export interface ThemeColors {
   /** buttons, active states, pagination */
@@ -58,8 +62,20 @@ export interface Theme {
   version: number;
   name: string;
   preset: string;
-  mode: typeof MODES[number];
+  /** the mode `colors` are designed for */
+  mode: Mode;
   colors: ThemeColors;
+  /**
+   * Light/dark switch for visitors. The opposite mode's colours are derived
+   * from `colors` (palette.ts, oppositeColors); `alternate` overrides single
+   * colours of that derived palette.
+   */
+  scheme: {
+    default: SchemeDefault;
+    /** show the switch in the header */
+    toggle: boolean;
+    alternate: Partial<ThemeColors>;
+  };
   typography: {
     body: string;
     headings: string;
@@ -132,7 +148,7 @@ export const DEFAULT_THEME: Theme = {
     background: '#ffffff',
     surface: '#f8f9fa',
     text: '#343a40',
-    muted: '#6c757d',
+    muted: '#69727a',
     border: '#dee2e6',
     headerBg: '#ffffff',
     headerText: '#43515f',
@@ -142,6 +158,11 @@ export const DEFAULT_THEME: Theme = {
     footerText: '#ffffff',
     bannerText: '#ffffff',
     bannerOverlay: 'rgba(0, 0, 0, 0.58)',
+  },
+  scheme: {
+    default: 'theme',
+    toggle: true,
+    alternate: {},
   },
   typography: {
     body: 'nunito',

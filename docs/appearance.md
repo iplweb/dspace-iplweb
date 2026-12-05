@@ -53,7 +53,8 @@ validation fills defaults and reports what it dropped. Shape:
 | Group | Fields | Notes |
 |---|---|---|
 | `name`, `preset` | display name, id of the preset it started from | |
-| `mode` | `light` \| `dark` | dark also sets `data-bs-theme="dark"` (Bootstrap 5.3) |
+| `mode` | `light` \| `dark` | the mode `colors` are designed for |
+| `scheme` | `default`: `theme` (= `mode`) / `light` / `dark` / `system` (visitor's device); `toggle`: show the visitors' light/dark switch; `alternate`: colours of the opposite mode set by hand (any subset of `colors`) | absent in themes saved before the switch: defaults (`theme`, switch on, nothing set by hand) |
 | `colors` | `primary`, `accent`, `link`, `background`, `surface`, `text`, `muted`, `border`, `headerBg`, `headerText`, `navBg`, `navText`, `footerBg`, `footerText`, `bannerText`, `bannerOverlay` | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb[a]()`, `transparent` only |
 | `typography` | `body`, `headings` (bundled font ids), `baseSize` (px), `headingWeight`, `headingCase` (`none`/`uppercase`/`small-caps`), `headingSpacing` (em), `lineHeight` | |
 | `shape` | `radius` (px), `buttons` (`rounded`/`pill`/`square`), `shadow` (`none`/`soft`/`strong`), `density` (`compact`/`normal`/`spacious`) | |
@@ -136,9 +137,83 @@ checks that fail the build if upstream changes (same approach as
 entry), `admin/admin-routes.ts` (route), `server.ts` (imitate endpoint), the
 `dspace` theme's Google Fonts `@import` (replaced by the bundled Nunito).
 
-### Presets
+### Light and dark mode
 
-Complete theme documents in `presets.ts`, applied and then tweaked:
+Every theme has both modes. `colors` is the palette of `mode`; the opposite
+palette is derived from it (`engine/palette.ts`, `oppositeColors`: hues kept,
+lightness turned around, so a dark background tinted with the theme's hue and
+light text, or the reverse, and every pair the renderer checks moved until it
+reads at least 4.5:1, main colour 3:1), then `scheme.alternate` overrides
+single colours. The CSS carries both palettes, each scoped to
+`html:where([data-bs-theme="light"|"dark"])` (`:where()` keeps specificity), so
+switching is one attribute; with the switch off and a fixed default only one
+palette is emitted.
+
+Which mode a page shows:
+
+1. the visitor's choice, cookie `dsColorScheme` = `light` | `dark` (one year,
+   path `/`), when the theme shows the switch;
+2. otherwise `scheme.default`; `system` = `prefers-color-scheme` of the device
+   (followed live until the visitor chooses).
+
+The server reads the cookie, so the HTML comes in the chosen mode. A small
+inline script in `<head>` (`<script id="ap-scheme">`) settles the device
+setting and pages from the server-side cache before the first paint, so there
+is no flash of the wrong mode. `<html>` carries `data-ap-scheme` (the default)
+and `data-ap-toggle` (switch shown). `?appearance=safe` removes all of it.
+
+The switch (`ds-appearance-mode-toggle`, moon / sun icon) sits in the header
+next to the language menu (added to the `dspace` theme's and the base header
+templates at build time); it is a button with `aria-pressed`, a translated
+label and tooltip, hidden by CSS unless `<html data-ap-toggle>`.
+
+The designer previews either mode (sun / moon buttons in the top bar); in the
+colours step the opposite mode's colours are edited as `scheme.alternate`
+(each with "back to the derived colour"). Contrast warnings cover both modes.
+
+### Two stages: page layout and colour scheme
+
+A look is chosen in two independent stages (`engine/schemes.ts`):
+
+1. **Page layout** (*Schemat strony*): the theme groups `shape`, `layout`,
+   `header`, `home`, `results`, `item`, `footer` — where the menu is, banner,
+   results and their filters, item page, footer, width, density, corners.
+   13 named layouts, each drawn as a schematic thumbnail (`wireframe()`, SVG
+   boxes coloured with the current palette, not a screenshot):
+
+   | Id | Name | Character |
+   |---|---|---|
+   | `classic` | Klasyczny | menu on top, photo banner, list, filters left (upstream) |
+   | `campus` | Kampus | centred logo, mega menu, large search, dark footer |
+   | `gallery` | Galeria | menu over the photo, tall banner, image grid, filters on top, hero item |
+   | `reading` | Lektura | narrow column, thin sticky bar, compact list without thumbnails |
+   | `archive` | Archiwum | centred logo, split banner, reading item page, centred footer |
+   | `sidebar` | Menu boczne | side navigation, result cards, wide item page |
+   | `catalogue` | Katalog | dense: compact list, filters right, sticky menu, reversed item page |
+   | `bottom` | Menu dolne | app-like bottom bar, cards without filters |
+   | `poster` | Plakat | full width, two-column cards, hard shadows |
+   | `airy` | Przestronny | round corners, split banner, three-column gallery |
+   | `magazine` | Magazyn | large centred logo, mega menu, no banner, filters on top |
+   | `portfolio` | Portfolio | side navigation, gallery, hero item page |
+   | `clear` | Przejrzysty | spacious, banner without a photo, list without thumbnails |
+
+2. **Colour scheme** (*Kolorystyka*): `mode`, `colors` and `scheme.alternate`
+   — 16 palettes, each with its light and dark version (the other mode is
+   derived, hand-set colours on top), shown as swatches of both. Each palette
+   suggests a font set (*Czcionki*, `typography`, 16 sets); picking a palette
+   brings its fonts unless the fonts were chosen by hand.
+
+Any layout goes with any palette: the unit tests compose all 13 × 16
+combinations and require them to validate and pass every contrast pair in
+both modes. The theme document is unchanged (no new fields): the designer
+recognises which layout, palette and font set a theme uses by comparing the
+groups (`matchLayout`, `matchPalette`, `matchFonts`), so themes saved before
+show their parts too, or "custom" when they were tweaked.
+
+### Ready-made sets (presets)
+
+Named combinations of a layout, a palette and a font set (`QUICK_PICKS` in
+`schemes.ts`, `presets.ts`), applied and then tweaked:
 
 | Id | Name | Character |
 |---|---|---|
@@ -150,6 +225,16 @@ Complete theme documents in `presets.ts`, applied and then tweaked:
 | `modern` | Nowoczesny | bold violet + coral, pill buttons, cards, Space Grotesk / DM Sans, side navigation |
 | `library` | Biblioteka cyfrowa | green, filters on the right, compact list, Merriweather / Open Sans |
 | `night` | Nocny | dark blue-grey, high contrast, bottom navigation |
+| `journal` | Czasopismo naukowe | academic press: Source Serif 4 / Libre Franklin, *Lektura* layout |
+| `heritage` | Dziedzictwo narodowe | burgundy + gold, Cormorant Garamond capitals / Lora, *Kampus* layout |
+| `brutalist` | Brutalistyczny | black, white, signal-yellow header, Bricolage Grotesque capitals, square, hard shadows, full width |
+| `nordic` | Skandynawski | soft pastels, Montserrat / Nunito, large radius, pill buttons, gallery results, split banner |
+| `accessible` | Wysoki kontrast | 20 px type, AAA contrast (7:1) in both modes with a hand-set dark palette |
+| `lab` | Laboratorium otwartej nauki | teal + coral, JetBrains Mono headings / IBM Plex Sans, *Katalog* layout; follows the device's light/dark setting |
+| `avantgarde` | Awangarda | magenta + turquoise, Fraunces 900, side navigation, gallery, rounded |
+| `editorial` | Redakcyjny | newspaper: Playfair Display masthead, red accents, front-page cards, filters on top |
+
+All presets render without contrast warnings in both modes (unit tested).
 
 ### Designer (admin UI)
 
@@ -160,11 +245,14 @@ by the backend):
 - full-screen page: left a panel with steps, right the live site in an
   `<iframe>` (same origin, the admin's session) at desktop / tablet (820 px) /
   mobile (390 px) width, with quick links (home, search, browse, an item);
-- steps: 1 style (preset gallery), 2 colours (with "derive from the main
-  colour" and contrast warnings), 3 fonts, 4 shapes (corners, buttons,
-  shadows, spacing, page width), 5 header & menu, 6 home page, 7 results
-  pages, 8 item page, 9 footer, 10 custom CSS (CodeMirror 6, lazy loaded from
-  the image, live), 11 imitate a site, 12 history / import / export;
+- steps: *Ready-made sets*; stage 1 *Page layout* (layout thumbnails, then
+  its details: header & menu, home page, results pages, item page, footer,
+  shapes); stage 2 *Colour scheme* (palette swatches in both modes, then single
+  colours with "derive from the main colour", the light/dark settings and
+  contrast warnings) and *Fonts* (font sets, the palette's suggestion marked,
+  then single fonts); more: custom CSS (CodeMirror 6, lazy loaded from the
+  image, live), imitate a site, history / import / export. Each stage shows
+  what the draft uses now, or "custom";
 - every change is rendered by the same engine and posted to the iframe
   (`postMessage`, same origin only): the frame applies the draft instead of the
   published theme. Nothing reaches visitors until *Publish*;
@@ -224,13 +312,18 @@ by the backend):
 
 1. Log in as a site administrator and open *Appearance* in the administrator
    menu (`/admin/appearance`).
-2. Pick a style, then go through the steps; the preview on the right shows
+2. Pick a ready-made set, or a page layout and then a colour scheme (and
+   fonts), then fine-tune in the following steps; the preview on the right shows
    every change at once (desktop / tablet / phone width buttons at the top).
    The preview follows the step: results pages open the search page, the item
    step opens an item. You can click around inside the preview.
 3. *Publish* (optionally with a note) makes it the look of the site for
    everyone at their next page load. The previous look is kept in *History*.
-4. *Discard changes* returns the draft to what is published. An unpublished
+4. Light/dark: in *Colours* choose what visitors see first (the theme's own
+   mode, light, dark, or their device's setting) and whether the header shows
+   the switch; the sun/moon buttons at the top preview (and, in *Colours*,
+   edit) the other mode.
+5. *Discard changes* returns the draft to what is published. An unpublished
    draft is kept in the browser (it survives a reload of the designer).
 
 If a published look makes the site unusable, open any page with
@@ -257,8 +350,31 @@ published in the database; *Publish* in the designer takes over from it.
   cd images/frontend/appearance && npm ci && npm test
   ```
 
-  They cover validation, colours, the CSS sanitiser, rendering of every preset
-  and variant, the SSRF address checks and the extraction.
+  They cover validation (also of themes saved before the light/dark switch),
+  colours, the CSS sanitiser, rendering of every preset and variant, contrast
+  of every preset and derived palette in both modes, the SSRF address checks
+  and the extraction.
+
+### Contrast rule for colour changes
+
+Every new or changed palette, preset or colour CSS must pass, in both light
+and dark mode:
+
+- the unit tests above: `contrastPairs()` (`engine/render.ts`) lists every
+  text/background pair the CSS paints (body, muted, links, buttons in all
+  states, badges, tables and stripes, forms, menus, header, footer, banner,
+  breadcrumbs, pagination) and the tests require WCAG AA for each (4.5:1
+  text, 3:1 icons and UI parts; AAA for the high-contrast palette);
+- the check on a running site, which measures the colours really painted
+  (including Bootstrap's table backgrounds):
+
+  ```
+  pip install playwright && playwright install chromium
+  python3 scripts/appearance-contrast.py http://localhost:8088 [/search ...]
+  ```
+
+Always look at `/statistics` and an item's statistics too: the tables there
+show a palette leak first. A palette with a contrast warning is not shipped.
 
 ## TODO
 

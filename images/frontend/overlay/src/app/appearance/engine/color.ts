@@ -190,3 +190,65 @@ export function readableOn(color: string, background: string, min = 4.5): string
   }
   return c;
 }
+
+/** Hue (0..360), saturation and lightness (0..1) of a colour; alpha is kept separately. */
+export function toHsl(color: string): { h: number, s: number, l: number, a: number } {
+  const c = parseColor(color) ?? { r: 0, g: 0, b: 0, a: 1 };
+  const r = c.r / 255;
+  const g = c.g / 255;
+  const b = c.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l, a: c.a };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+  return { h, s, l, a: c.a };
+}
+
+export function fromHsl(h: number, s: number, l: number, a = 1): string {
+  const [r, g, b] = hslToRgb(h, Math.max(0, Math.min(1, s)), Math.max(0, Math.min(1, l)));
+  return toHex({ r, g, b, a });
+}
+
+/**
+ * Move a colour's lightness (hue and saturation kept, unlike readableOn's
+ * mixing with black/white) until it reaches the contrast ratio on the
+ * background; used when a palette is turned into its opposite mode.
+ */
+export function readableHsl(color: string, background: string, min = 4.5): string {
+  const { h, s, l } = toHsl(color);
+  const up = isDark(background);
+  let out = fromHsl(h, s, l);
+  for (let i = 1; i <= 40 && contrast(out, background) < min; i++) {
+    out = fromHsl(h, s, up ? l + (1 - l) * i / 40 : l * (1 - i / 40));
+  }
+  return out;
+}
+
+/**
+ * A colour used as a background under text (buttons, active pages, badges):
+ * kept when black or white text reads on it at the ratio, otherwise its
+ * lightness is moved away from the better of the two until it does.
+ */
+export function solidFill(color: string, min = 4.5): string {
+  const fg = textOn(color);
+  return contrast(fg, color) >= min ? color : readableHsl(color, fg, min);
+}
+
+/** Darken a colour on a light background, lighten it on a dark one (hover states that gain contrast). */
+export function away(color: string, background: string, amount: number): string {
+  return isDark(background) ? lighten(color, amount) : darken(color, amount);
+}
+
+/** readableHsl against several backgrounds (all light or all dark): reads on each of them. */
+export function readableOnAll(color: string, backgrounds: string[], min = 4.5): string {
+  let out = color;
+  for (let i = 0; i < 4; i++) {
+    const worst = backgrounds.reduce((w, b) => (contrast(out, b) < contrast(out, w) ? b : w));
+    if (contrast(out, worst) >= min) break;
+    out = readableHsl(out, worst, min);
+  }
+  return out;
+}
