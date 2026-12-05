@@ -1,0 +1,21 @@
+<article class="iplweb-news-entry h-100" [class.iplweb-news-pinned]="item.pinned">
+  <div class="iplweb-news-meta">
+    <time [attr.datetime]="item.date">{{ date }}</time>
+    @if (item.pinned) {
+      <span class="iplweb-news-badge ms-2">
+        <i class="fas fa-thumbtack me-1" aria-hidden="true"></i>{{ 'iplweb.news.pinned' | translate }}
+      </span>
+    }
+  </div>
+  @if (level === 2) {
+    <h2 class="iplweb-news-title"><a [routerLink]="['/news', item.slug]">{{ item.title }}</a></h2>
+  } @else {
+    <h3 class="iplweb-news-title"><a [routerLink]="['/news', item.slug]">{{ item.title }}</a></h3>
+  }
+  @if (excerpt) {
+    <p class="iplweb-news-excerpt">{{ excerpt }}</p>
+  }
+  <a class="iplweb-news-more" [routerLink]="['/news', item.slug]" tabindex="-1" aria-hidden="true">
+    {{ 'iplweb.news.more' | translate }}<i class="fas fa-angle-right ms-1" aria-hidden="true"></i>
+  </a>
+</article>

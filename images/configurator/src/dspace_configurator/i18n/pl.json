@@ -358,6 +358,8 @@
   "groups.appearance.description": "Logo, ikony, baner, teksty (licencja, polityka prywatności), CSS, tłumaczenia oraz to, co widać na stronie głównej i stronach pozycji.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Ostatnie zgłoszenia na stronie głównej",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "Ile pozycji pokazać (0 = sekcja ukryta).",
+  "featured.frontend.homePage.news.pageSize.label": "Aktualności na stronie głównej",
+  "featured.frontend.homePage.news.pageSize.help": "Ile najnowszych aktualności pokazać na stronie głównej, przypięte na początku (0 = blok ukryty). Administratorzy piszą je w Administracja > Aktualności; wszystkie są pod /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Zbiory na stronie głównej",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "Ile zbiorów najwyższego poziomu pokazać na stronę.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Filtry wyszukiwania na stronie głównej",

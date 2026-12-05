@@ -39,6 +39,12 @@ RUN --mount=type=cache,target=/root/.npm \
     cd /tmp/appearance && npm ci --omit=dev --no-audit --no-fund
 COPY appearance/ /tmp/appearance/
 RUN node /tmp/appearance/build.js /app
+# News pages (docs/news.md; code in overlay src/app/iplweb-news):
+# routes, admin menu entry, home page block and the homePage.news.pageSize
+# setting in upstream files, and its translations (news/build.js).
+COPY news/build.js /tmp/news/build.js
+COPY news/i18n/ /tmp/news/i18n/
+RUN node /tmp/news/build.js /app
 # Around 4 GB of memory is needed for the production build.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \

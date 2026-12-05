@@ -1,0 +1,24 @@
+// dspace-iplweb news: administrator page. Colours from Bootstrap / DSpace
+// variables only (appearance themes, light and dark mode).
+.iplweb-news-admin {
+  padding-bottom: 2rem;
+}
+
+.iplweb-news-admin-intro,
+.iplweb-news-admin-muted {
+  color: var(--bs-secondary-color);
+}
+
+.iplweb-news-admin-hidden td:first-child a {
+  color: var(--bs-secondary-color);
+}
+
+.iplweb-news-admin-badge {
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+}
+
+.iplweb-news-admin-badge-muted {
+  color: var(--bs-secondary-text-emphasis);
+  background-color: var(--bs-secondary-bg-subtle);
+}

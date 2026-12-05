@@ -54,6 +54,13 @@
     <dc-type>
         <schema>dspace</schema>
         <element>cms</element>
+        <qualifier>news</qualifier>
+        <scope_note>News items shown on the home page and at /news: one JSON value per item (id, title, date, html, lang, pinned, hidden, slug), without a metadata language; written by Administration > News (dspace-iplweb, docs/news.md)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
         <qualifier>theme-history</qualifier>
         <scope_note>Previously published looks (JSON, newest first), kept on the Administrator group so they are not sent to visitors (dspace-iplweb, docs/appearance.md)</scope_note>
     </dc-type>

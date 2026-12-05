@@ -358,6 +358,8 @@
   "groups.appearance.description": "ロゴ、アイコン、バナー、テキスト（登録許諾、プライバシーポリシー）、CSS、翻訳、ホームページとアイテムページの表示内容。",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "ホームページの新着登録",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "表示するアイテム数（0 でセクションを非表示）。",
+  "featured.frontend.homePage.news.pageSize.label": "ホームページのお知らせ",
+  "featured.frontend.homePage.news.pageSize.help": "ホームページに表示する最新のお知らせの件数。固定したものが先頭です（0 でブロックを非表示）。管理者は「管理 > お知らせ」で作成し、すべて /news で見られます。",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "ホームページのコミュニティ",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "1 ページあたりのトップレベルコミュニティ数。",
   "featured.frontend.homePage.showDiscoverFilters.label": "ホームページの検索フィルター",

@@ -358,6 +358,8 @@
   "groups.appearance.description": "Logo, icons, banner, texts (licence, privacy statement), CSS, translations and what the home and item pages show.",
   "featured.frontend.homePage.recentSubmissions.pageSize.label": "Recent submissions on the home page",
   "featured.frontend.homePage.recentSubmissions.pageSize.help": "How many items to show (0 hides the section).",
+  "featured.frontend.homePage.news.pageSize.label": "News on the home page",
+  "featured.frontend.homePage.news.pageSize.help": "How many of the latest news items the home page shows, pinned ones first (0 hides the block). Administrators write the news in Administration > News; all of them are at /news.",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.label": "Communities on the home page",
   "featured.frontend.homePage.topLevelCommunityList.pageSize.help": "How many top-level communities per page.",
   "featured.frontend.homePage.showDiscoverFilters.label": "Search filters on the home page",

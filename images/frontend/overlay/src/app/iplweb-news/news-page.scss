@@ -1,0 +1,88 @@
+// dspace-iplweb news: /news and /news/<slug>. Colours from Bootstrap / DSpace
+// variables only (appearance themes, light and dark mode).
+:host {
+  display: block;
+}
+
+.iplweb-news-page {
+  padding-bottom: 2rem;
+}
+
+.iplweb-news-page-title {
+  margin-bottom: 1.25rem;
+  color: var(--bs-emphasis-color, var(--bs-body-color));
+}
+
+.iplweb-news-archive {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 50rem;
+  margin-bottom: 1.5rem;
+}
+
+.iplweb-news-empty {
+  color: var(--bs-secondary-color);
+}
+
+.iplweb-news-article {
+  max-width: 50rem;
+}
+
+.iplweb-news-article-meta {
+  margin-bottom: 1.25rem;
+  color: var(--bs-secondary-color);
+}
+
+.iplweb-news-badge {
+  display: inline-block;
+  padding: .1rem .45rem;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-radius: var(--bs-border-radius-pill, 50rem);
+}
+
+.iplweb-news-body {
+  color: var(--bs-body-color);
+  overflow-wrap: anywhere;
+
+  ::ng-deep {
+    img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    blockquote {
+      padding-left: 1rem;
+      color: var(--bs-secondary-color);
+      border-left: .25rem solid var(--bs-border-color);
+    }
+
+    table {
+      width: 100%;
+      margin-bottom: 1rem;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: .35rem .5rem;
+      border: var(--bs-border-width, 1px) solid var(--bs-border-color);
+    }
+
+    pre {
+      padding: .75rem;
+      color: var(--bs-body-color);
+      background-color: var(--bs-tertiary-bg);
+      border-radius: var(--bs-border-radius);
+    }
+  }
+}
+
+.iplweb-news-back {
+  display: inline-block;
+  margin-top: 2rem;
+  color: var(--bs-link-color);
+}

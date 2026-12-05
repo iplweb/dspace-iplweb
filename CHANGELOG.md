@@ -32,6 +32,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   the search pages (upstream fixed at 10).
 - Configurator, *Search* group: results per search page and the RSS icon
   (`websvc.opensearch.enable`, which also switches the OpenSearch/RSS service).
+- News ("Aktualności", [docs/news.md](docs/news.md)): administrators write
+  news items in *Administration → News* (visual editor, date, language or all
+  languages, address, pin, hide, delete); the home page shows the latest ones
+  (pinned first; no block when there are none), `/news` lists all of them and
+  `/news/<address>` shows one, with its own title, description and OpenGraph
+  tags rendered by the server. Stored as JSON values of the new Site field
+  `dspace.cms.news` (backend registry file), the HTML sanitised on every
+  display. New UI setting `homePage.news.pageSize` (default 5, 0 hides the
+  block; `DSPACE_HOMEPAGE_NEWS_PAGESIZE`), in the configurator's *Appearance*
+  group in all its languages.
 
 ### Fixed
 
