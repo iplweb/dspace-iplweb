@@ -109,8 +109,9 @@ The block and the pages use only Bootstrap/DSpace CSS variables
 `--bs-primary-bg-subtle` for the *Pinned* badge, …), so they follow the
 appearance theme in light and dark mode (`data-bs-theme="dark"`).
 The home page block sits after the search box and before the community list;
-with a published appearance theme (which orders the home page sections) it
-keeps its place before the community list.
+with a published appearance theme it is a home page section like the others
+(*News* in the designer's *Home page* step): it can be moved or hidden there.
+Themes saved before it existed show it before the community list.
 
 ## How it works
 

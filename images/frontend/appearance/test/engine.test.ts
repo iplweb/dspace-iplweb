@@ -53,6 +53,7 @@ import {
 import {
   DEFAULT_THEME,
   HEADER_VARIANTS,
+  HOME_SECTIONS,
   Theme,
   ThemeColors,
   ITEM_LAYOUTS,
@@ -111,10 +112,46 @@ describe('theme validation', () => {
     assert.equal(theme.results.layout, 'list');
     assert.equal(theme.typography.body, DEFAULT_THEME.typography.body);
     assert.equal(theme.typography.headings, 'lora');
-    assert.deepEqual(theme.home.order, ['recent', 'banner']);
+    assert.deepEqual(theme.home.order, ['recent', 'banner', 'news']);
     for (const fragment of ['colors.link', 'colors.bogus', 'logoHeight', 'results.layout', 'typography.body', 'evil', 'extra']) {
       assert.ok(errors.some((e) => e.includes(fragment)), `expected an error about ${fragment}: ${errors.join(' | ')}`);
     }
+  });
+  it('shows the news section in themes stored before it existed', () => {
+    // as stored before: no "news" in the order, no home.hidden
+    const old = validateTheme({ home: { order: ['header', 'banner', 'search', 'communities', 'recent'] } });
+    assert.deepEqual(old.errors, []);
+    assert.deepEqual(old.theme.home.order, ['header', 'banner', 'search', 'news', 'communities', 'recent']);
+    assert.deepEqual(old.theme.home.hidden, []);
+    // no community list: after the search box; neither: last
+    assert.deepEqual(validateTheme({ home: { order: ['banner', 'search', 'recent'] } }).theme.home.order,
+      ['banner', 'search', 'news', 'recent']);
+    assert.deepEqual(validateTheme({ home: { order: ['recent', 'banner'] } }).theme.home.order, ['recent', 'banner', 'news']);
+    // old sections keep the old rule: not listed = hidden
+    assert.deepEqual(old.theme.home.hidden, []);
+    const noHeader = validateTheme({ home: { order: ['banner', 'communities'] } }).theme.home;
+    assert.deepEqual(noHeader.order, ['banner', 'news', 'communities']);
+    assert.deepEqual(noHeader.hidden, ['header', 'search', 'recent']);
+    const css = renderTheme(old.theme).css;
+    assert.match(css, /ds-iplweb-news-home \{ order: 4; \}/);
+    assert.match(css, /ds-top-level-community-list \{ order: 5; \}/);
+  });
+  it('keeps the news section hidden when it was hidden on purpose', () => {
+    const hidden = validateTheme({ home: { order: ['header', 'banner', 'search', 'communities', 'recent'], hidden: ['news'] } }).theme;
+    assert.deepEqual(hidden.home.order, ['header', 'banner', 'search', 'communities', 'recent']);
+    assert.deepEqual(hidden.home.hidden, ['news']);
+    assert.match(renderTheme(hidden).css, /ds-iplweb-news-home \{ display: none !important; \}/);
+    // saved and read back (stored JSON, a partial import over a draft)
+    const again = parseThemeJson(JSON.stringify(hidden)).theme;
+    assert.deepEqual(again.home, hidden.home);
+    assert.deepEqual(validateTheme({ name: 'x' }, hidden).theme.home, hidden.home);
+    // an order given without "hidden" (an older file) shows it again
+    assert.ok(validateTheme({ home: { order: ['search'] } }, hidden).theme.home.order.includes('news'));
+    // hidden is always what the order leaves out
+    const moved = validateTheme({ home: { order: ['news', 'search'], hidden: ['news', 'bogus'] } });
+    assert.deepEqual(moved.theme.home.order, ['news', 'search']);
+    assert.deepEqual(moved.theme.home.hidden, ['header', 'banner', 'communities', 'recent']);
+    assert.ok(moved.errors.some((e) => e.includes('bogus')));
   });
   it('treats non-objects and invalid JSON as no theme', () => {
     assert.equal(parseThemeJson('').theme, null);
@@ -452,6 +489,21 @@ describe('two stages: layout schemes, palettes, font sets', () => {
     assert.equal(matchLayout(tweaked), null);
     assert.equal(matchPalette(tweaked), null);
     assert.equal(matchQuickPick(tweaked), null);
+  });
+  it('puts the news section in every layout and recognises themes stored before it', () => {
+    for (const layout of LAYOUTS) {
+      assert.ok(layout.parts.home.order.includes('news'), layout.id);
+      assert.deepEqual(layout.parts.home.hidden, HOME_SECTIONS.filter((s) => !layout.parts.home.order.includes(s)), layout.id);
+    }
+    for (const pick of QUICK_PICKS) {
+      const old = JSON.parse(JSON.stringify(presetById(pick.id).theme));
+      old.home.order = old.home.order.filter((s: string) => s !== 'news');
+      delete old.home.hidden;
+      const theme = validateTheme(old).theme;
+      assert.ok(theme.home.order.includes('news'), pick.id);
+      assert.equal(matchLayout(theme), pick.layout, pick.id);
+      assert.equal(matchQuickPick(theme), pick.id);
+    }
   });
   it('changes one stage and keeps the others', () => {
     const base = { ...presetById('night').theme, customCss: '.x { color: red; }' };

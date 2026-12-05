@@ -60,7 +60,7 @@ validation fills defaults and reports what it dropped. Shape:
 | `shape` | `radius` (px), `buttons` (`rounded`/`pill`/`square`), `shadow` (`none`/`soft`/`strong`), `density` (`compact`/`normal`/`spacious`) | |
 | `layout` | `width`: `narrow` / `standard` / `wide` / `full` | container max-width |
 | `header` | `variant`: `classic` / `centered` / `compact` / `side` / `bottom` / `overlay`; `logoHeight`, `sticky`, `megaMenu`, `accentBar` | see variants |
-| `home` | `banner`: `image` / `tall` / `split` / `plain` / `none`; `order`: list of `header`, `banner`, `search`, `communities`, `recent` (unlisted = hidden); `recent`: `list` / `cards` / `scroller`; `communities`: `list` / `cards`; `search`: `standard` / `large` | |
+| `home` | `banner`: `image` / `tall` / `split` / `plain` / `none`; `order`: list of `header`, `banner`, `search`, `news`, `communities`, `recent` (unlisted = hidden); `hidden`: the sections hidden on purpose (written by the designer; a stored theme that names `news`, a section added later, in neither list shows it before `communities`); `recent`: `list` / `cards` / `scroller`; `communities`: `list` / `cards`; `search`: `standard` / `large` | |
 | `results` | `layout`: `list` / `compact` / `cards` / `gallery`; `columns` 2–5; `filters`: `left` / `right` / `top` / `hidden`; `thumbnails` | search and browse lists |
 | `item` | `layout`: `classic` / `hero` / `wide` / `reading` / `reversed` | item pages |
 | `footer` | `variant`: `default` / `minimal` / `centered` / `dark` / `light` | CSS only |
