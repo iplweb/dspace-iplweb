@@ -360,7 +360,7 @@ html[data-ap-results="gallery"] ds-search-results {{ '{' }} … {{ '}' }}</pre>
         </div>
       </div>
       <div class="ap-frame-wrap" [class.ap-frame-wrap--device]="device !== 'desktop'">
-        <iframe #frame class="ap-frame" [src]="frameSrc" [style.width]="deviceWidth" (load)="frameLoaded()"
+        <iframe #frame class="ap-frame" [src]="frameSrc" [style.width]="deviceWidth"
           [title]="'appearance.preview' | translate"></iframe>
       </div>
     </section>

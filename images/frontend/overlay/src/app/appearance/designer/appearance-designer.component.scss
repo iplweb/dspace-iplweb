@@ -12,6 +12,13 @@
   --apd-top: #111827;
 }
 
+// The designer covers the whole window; the admin sidebar would stay on top
+// of it (the page content is its own stacking context). Angular removes this
+// rule together with the component.
+::ng-deep ds-admin-sidebar {
+  display: none !important;
+}
+
 .ap-designer {
   position: fixed;
   inset: 0;

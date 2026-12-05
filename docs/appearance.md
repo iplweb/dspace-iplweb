@@ -34,9 +34,9 @@ runtime and how), followed by how to use it and what is left to do.
  ┌───────────────────────────┐          ┌──────────────────────────────────────┐
  │ dspace.cms.theme          │  REST    │ AppearanceService (SSR + browser)     │
  │   published theme (JSON)  ├─────────►│   validate → render → <style>, <link>,│
- │ dspace.cms.theme-history  │          │   <html data-ap-*> attributes         │
- │   previous versions,      │          │ engine/ (pure TS: schema, colours,    │
- │   language "zxx" (hidden) │          │   layouts, sanitiser) — unit tested   │
+ │ Administrator group:      │          │   <html data-ap-*> attributes         │
+ │ dspace.cms.theme-history  │          │ engine/ (pure TS: schema, colours,    │
+ │   previous versions       │          │   layouts, sanitiser) — unit tested   │
  └───────────▲───────────────┘          │ /admin/appearance designer (admin)    │
              │ PATCH (admin only)       │   wizard + iframe preview + publish   │
              └──────────────────────────┤ POST /appearance-api/imitate (Node)   │
@@ -66,16 +66,15 @@ validation fills defaults and reports what it dropped. Shape:
 | `customCss`, `customCssExternal` | extra CSS (≤ 100 kB); external `@import`/`url()` only when the flag is set | sanitised |
 | `meta` | `savedAt`, `savedBy`, `note` | written on publish |
 
-Storage, on the DSpace *Site* object (like the other *Site texts*):
+Storage:
 
-- `dspace.cms.theme` — the published theme, one value without language. Absent
-  or empty = no theme: the site is exactly upstream + `site/css/`.
-- `dspace.cms.theme-history` — up to 20 previously published themes, newest
-  first, each value with language `zxx` ("no linguistic content"). The REST API
-  returns Site values in the reader's language, the default language or without
-  language only, so the history is **not** sent with every page; the designer
-  reads it with `projection=allLanguages`. It is public through that
-  projection, like everything on the Site object; a theme contains no secrets.
+- `dspace.cms.theme` on the DSpace *Site* object (like the other *Site
+  texts*) — the published theme, one value without language. Absent or empty =
+  no theme: the site is exactly upstream + `site/css/`.
+- `dspace.cms.theme-history` on the *Administrator* group — up to 20
+  previously published themes, newest first. Not on the Site object: the UI
+  loads the Site with `projection=allLanguages`, so everything stored there is
+  sent with every page; group metadata is readable by administrators only.
 - Fields are registered by the backend image (`iplweb-cms-types.xml`).
 - Seed from git: `site/appearance/theme.json` (validated at container start by
   the frontend) is used while `dspace.cms.theme` is empty, so an installation
@@ -162,9 +161,10 @@ by the backend):
   `<iframe>` (same origin, the admin's session) at desktop / tablet (820 px) /
   mobile (390 px) width, with quick links (home, search, browse, an item);
 - steps: 1 style (preset gallery), 2 colours (with "derive from the main
-  colour" and contrast warnings), 3 fonts, 4 header & menu, 5 home page,
-  6 results pages, 7 item page, 8 footer, 9 custom CSS (CodeMirror 6, lazy
-  loaded from the image, live), 10 imitate a site, 11 history / import / export;
+  colour" and contrast warnings), 3 fonts, 4 shapes (corners, buttons,
+  shadows, spacing, page width), 5 header & menu, 6 home page, 7 results
+  pages, 8 item page, 9 footer, 10 custom CSS (CodeMirror 6, lazy loaded from
+  the image, live), 11 imitate a site, 12 history / import / export;
 - every change is rendered by the same engine and posted to the iframe
   (`postMessage`, same origin only): the frame applies the draft instead of the
   published theme. Nothing reaches visitors until *Publish*;

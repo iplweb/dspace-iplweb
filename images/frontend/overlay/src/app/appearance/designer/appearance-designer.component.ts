@@ -469,11 +469,6 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     }
   }
 
-  frameLoaded(): void {
-    // A full reload of the frame: wait for its "ready" message again.
-    this.frameReady = false;
-  }
-
   navigate(target: 'home' | 'search' | 'item' | 'browse'): void {
     const url = target === 'item' ? this.itemUrl : target === 'browse' ? 'browse/title' : target;
     if (url) {

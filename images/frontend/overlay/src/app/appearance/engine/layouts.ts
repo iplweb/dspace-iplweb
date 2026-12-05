@@ -107,7 +107,7 @@ ${H('compact')} #main-site-header-container { column-gap: .75rem !important; }`)
     height: 100vh; overflow-y: auto; z-index: 5; background: var(--ds-header-bg); border-right: 1px solid var(--ap-nav-border);
     box-shadow: var(--ap-shadow); }
   ${H('side')} #header-navbar-wrapper { border-bottom: 0 !important; height: 100%;
-    border-left: var(--ds-header-navbar-border-bottom-height) solid var(--ds-header-navbar-border-bottom-color); }
+    border-right: var(--ds-header-navbar-border-bottom-height) solid var(--ds-header-navbar-border-bottom-color); }
   ${H('side')} #main-site-header { height: 100% !important; }
   ${H('side')} #main-site-header-container { flex-direction: column !important; align-items: stretch !important;
     justify-content: flex-start !important; height: 100% !important; max-width: none; padding: 1.75rem 1.25rem;
@@ -213,7 +213,9 @@ ${H('bottom')} ds-notifications-board .notifications-wrapper.bottom { bottom: ca
     background: var(--ap-surface); }
   ${banner} > .container { max-width: none; margin: 0; padding: 3rem max(1.5rem, calc((100vw - var(--ap-cw)) / 2)) 3rem 3rem;
     background: transparent !important; text-shadow: none !important; display: flex; align-items: center; }
-  ${banner} > .container::before, ${banner} > .container::after { display: none !important; }
+  ${banner} .container::before, ${banner} .container::after { display: none !important; }
+  ${banner} .container { background: transparent !important; }
+  ${banner} .home-news-content, ${banner} .home-news-content * { text-shadow: none !important; }
   ${banner} .home-news-content { margin: 0 !important; }
   ${banner} .home-news-content, ${banner} .home-news-content * { color: var(--ap-text); }
   ${banner} .home-news-content a { color: var(--ap-link) !important; }
@@ -355,6 +357,7 @@ ${left}, ${right} { flex: 0 0 100%; max-width: 100%; }
   ${left} { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); column-gap: 2rem;
     border-bottom: 1px solid var(--ap-card-border); margin-bottom: 1.5rem; padding-bottom: 1rem; }
   ${left} > :has(ds-thumbnail) { grid-row: span 3; }
+  ${left} > ds-item-page-file-section:not(:has(a)) { display: none; }
 }
 html[data-ap] ds-item-page .item-page { font-size: 1.05rem; line-height: 1.7; }`);
       break;
@@ -367,6 +370,8 @@ ${left} > :has(ds-thumbnail) ds-thumbnail .thumbnail { max-width: none !importan
 ${left} > :has(ds-thumbnail) ds-thumbnail img { width: auto !important; max-width: 100%; max-height: 70vh; margin: 0 auto;
   box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
 ${left} > :has(ds-thumbnail) h2, ${left} > :has(ds-thumbnail) .simple-view-element-header { display: none; }
+${left} > :has(ds-thumbnail .thumbnail-placeholder) { display: none; }
+${left} > ds-item-page-file-section:not(:has(a)) { display: none; }
 @media ${MD} {
   ${left} { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; }
   ${left} > :has(ds-thumbnail) { grid-column: 1 / -1; }
@@ -377,7 +382,9 @@ ${left} > :has(ds-thumbnail) h2, ${left} > :has(ds-thumbnail) .simple-view-eleme
   }
 
   // --------------------------------------------------------------- footer
-  const f = 'html[data-ap] ds-footer footer';
+  // :not(#ap-footer) adds id weight: the footer's own (encapsulated) styles
+  // are more specific than a plain descendant selector.
+  const f = 'html[data-ap] ds-footer footer:not(#ap-footer)';
   parts.push(`
 ${f} .bottom-footer { background-color: var(--ap-footer-bg); color: var(--ap-footer-text); }
 ${f} .bottom-footer :is(a, .btn, .btn-link, .text-white, p) { color: var(--ap-footer-text) !important; }

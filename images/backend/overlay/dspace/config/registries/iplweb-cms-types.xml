@@ -37,4 +37,18 @@
         <scope_note>Texts copied once from site/ into the Site metadata, one value "field:language" each (dspace-iplweb, SeedSiteTexts); not shown anywhere</scope_note>
     </dc-type>
 
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>theme</qualifier>
+        <scope_note>Published look of the site: one JSON value written by the appearance designer at /admin/appearance (dspace-iplweb, docs/appearance.md)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>theme-history</qualifier>
+        <scope_note>Previously published looks (JSON, newest first), kept on the Administrator group so they are not sent to visitors (dspace-iplweb, docs/appearance.md)</scope_note>
+    </dc-type>
+
 </dspace-dc-types>
