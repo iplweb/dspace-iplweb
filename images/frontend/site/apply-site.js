@@ -345,9 +345,14 @@ function applyConfig() {
       }
     }
   }
-  // Let administrators edit the end user agreement (Site dc.rights) in
-  // "Edit CMS metadata", next to the upstream home page and footer texts.
-  config.cms = { metadataList: [...new Set([...DEFAULTS.cmsMetadataList, 'dc.rights'])] };
+  // Let administrators edit the end user agreement (Site dc.rights), the
+  // privacy statement and the default deposit licence (fields added by the
+  // backend image) in "Edit CMS metadata", next to the upstream home page and
+  // footer texts.
+  config.cms = {
+    metadataList: [...new Set([...DEFAULTS.cmsMetadataList,
+      'dc.rights', 'dspace.cms.privacy-statement', 'dspace.cms.deposit-license'])],
+  };
   writeFile('config/config.prod.yml', '# Generated at container start by apply-site.js; do not edit.\n' +
     JSON.stringify(config, null, 2) + '\n');
 }

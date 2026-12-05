@@ -4,7 +4,8 @@
 // The upstream templates hold hard-coded English text. We wrap them so that a
 // translation key, filled at container start from site/texts/<page>.<lang>.html,
 // takes precedence when it is set:
-//   privacy:            site text > upstream text
+//   privacy:            Site "dspace.cms.privacy-statement" (CMS metadata, read by
+//                       the overlay component) > site text > upstream text
 //   end user agreement: Site "dc.rights" (upstream, editable as CMS metadata)
 //                       > site text > upstream text
 // Unset keys translate to themselves, which is how "not set" is detected.
@@ -56,8 +57,10 @@ const PRIVACY = 'src/app/info/privacy/privacy-content/privacy-content.component.
 patch(PRIVACY, (src) => {
   const [heading, rest] = splitHeading(PRIVACY, src);
   const key = 'iplweb.site.privacy';
+  // privacyText$ (Site metadata) comes from the component in images/frontend/overlay.
   return `${heading}\n${MARK}\n${siteBlock(key)}` +
-    `@if (siteText && siteText !== '${key}') {\n  ${siteDiv()}\n} @else {\n${rest}\n}\n`;
+    '@if (privacyText$ | async; as text) {\n  <ds-markdown-viewer [value]="text"></ds-markdown-viewer>\n' +
+    `} @else if (siteText && siteText !== '${key}') {\n  ${siteDiv()}\n} @else {\n${rest}\n}\n`;
 });
 
 const EUA = 'src/app/info/end-user-agreement/end-user-agreement-content/end-user-agreement-content.component.html';
@@ -72,6 +75,15 @@ patch(EUA, (src) => {
   return `${heading}\n${MARK}\n${siteBlock(key)}` + rest.replace(elseLine,
     `} @else if (siteText && siteText !== '${key}') {\n  ${siteDiv()}\n} @else {`);
 });
+
+// The two components come from images/frontend/overlay (Site metadata with the
+// dspace-iplweb language rule); fail if the overlay was not applied.
+for (const file of [PRIVACY, EUA]) {
+  const ts = fs.readFileSync(path.join(root, file.replace(/\.html$/, '.ts')), 'utf8');
+  if (!ts.includes('siteTextFor(')) {
+    throw new Error(`${file.replace(/\.html$/, '.ts')} is not the dspace-iplweb overlay version (no siteTextFor)`);
+  }
+}
 
 // Both components must import TranslateModule for the pipe used above.
 for (const ts of [PRIVACY, EUA].map((p) => p.replace(/\.html$/, '.ts'))) {

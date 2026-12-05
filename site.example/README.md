@@ -16,6 +16,10 @@ Active by default: `license/default.license` (a generic Polish deposit licence)
 and `license/default_en.license` (its English version). Have them reviewed by
 your institution and adapt them before the repository goes live.
 
+The privacy statement, the end user agreement and the deposit licence here are
+only the initial texts: a DSpace administrator can replace them in the UI
+(*Edit CMS metadata*), and what is saved there wins (docs/site.md).
+
 | Path | What it does | Service |
 |---|---|---|
 | `branding/logo.{svg,png,jpg,webp,gif}` | header logo (SVG preferred) | frontend |
