@@ -11,6 +11,7 @@ import {
   HttpErrorResponse,
 } from '@angular/common/http';
 import {
+  ChangeDetectorRef,
   Component,
   DOCUMENT,
   ElementRef,
@@ -226,6 +227,9 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
   private loadedFonts = new Set<string>();
 
   private readonly doc = inject(DOCUMENT);
+  // The app root is OnPush: results of requests and messages only show after
+  // markForCheck() (clicks in the template mark the view themselves).
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly http = inject(HttpClient);
@@ -268,6 +272,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
     }
     this.afterChange(false);
     this.loading = false;
+    this.cdr.markForCheck();
     void this.findItem();
     void this.loadHistory();
   }
@@ -296,6 +301,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
         `${api}/discover/search/objects`, { params: { dsoType: 'ITEM', size: '1' } }));
       const uuid = res._embedded?.searchResult?._embedded?.objects?.[0]?._embedded.indexableObject.uuid;
       this.itemUrl = uuid ? `items/${uuid}` : null;
+      this.cdr.markForCheck();
     } catch (e) {
       if (!(e instanceof HttpErrorResponse)) {
         throw e;
@@ -309,11 +315,12 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       this.history = await this.store.history();
       this.historyError = '';
     } catch (e) {
-      if (e instanceof HttpErrorResponse || e instanceof Error) {
-        this.historyError = e.message;
-        return;
+      if (!(e instanceof HttpErrorResponse || e instanceof Error)) {
+        throw e;
       }
-      throw e;
+      this.historyError = e.message;
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -435,6 +442,8 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       this.doc.defaultView.localStorage.setItem(DRAFT_KEY, JSON.stringify(this.draft));
     }
     this.postPreview();
+    // edits also come from the CSS editor, outside template events
+    this.cdr.markForCheck();
   }
 
   // ----------------------------------------------------------- preview
@@ -448,6 +457,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       this.postPreview(true);
     } else if (event.data?.type === 'ap-frame-url' && typeof event.data.url === 'string') {
       this.frameUrl = event.data.url;
+      this.cdr.markForCheck();
     }
   };
 
@@ -629,6 +639,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       this.imitate = { ok: false, error: e.error?.error ?? `${e.status} ${e.statusText}` };
     } finally {
       this.busy = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -677,6 +688,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       this.reportHttp(e, 'appearance.publish.error');
     } finally {
       this.busy = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -702,6 +714,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       this.reportHttp(e, 'appearance.publish.error');
     } finally {
       this.busy = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -744,6 +757,7 @@ export class AppearanceDesignerComponent implements OnInit, OnDestroy {
       if (theme) {
         this.replaceDraft(theme);
       }
+      this.cdr.markForCheck();
     });
   }
 
