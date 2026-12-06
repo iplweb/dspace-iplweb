@@ -79,7 +79,10 @@ the unmodified upstream release tags, and everything below is added on top.
   normal DSpace. One opt-in exception: with `oai.bitstream.url.type = rest`
   OAI-PMH records link files to the REST API instead of the UI download page,
   which changes the URLs harvesters see. The default (`ui`) keeps them as in
-  standard DSpace.
+  standard DSpace. Another: with `rest.authn.login.allow-auth-cookie = true` a
+  login through the REST API may also return the auth token in a cookie when
+  the client asks for it (`setCookie=true`); without that parameter the login
+  is the standard one.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
   10.1; our extra metadata is simply unused there.
 - **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
@@ -159,6 +162,16 @@ contains its fix.
   [PR 13466](https://github.com/DSpace/DSpace/pull/13466)): looking up the DOIs
   of many items (exports, curation tasks, OAI import with DOIs configured) no
   longer keeps every item in memory until the heap runs out.
+- **Login token in the Authorization cookie** (backend, [DSpace#13469](https://github.com/DSpace/DSpace/issues/13469),
+  [PR 13470](https://github.com/DSpace/DSpace/pull/13470)): new setting
+  `rest.authn.login.allow-auth-cookie` (off by default), in the configurator's
+  *Login and accounts* group. When on, a password or LDAP login with
+  `setCookie=true` also returns the token in the temporary `Authorization-cookie`
+  used after Shibboleth logins, so a login page on another host can hand the
+  session over to the UI.
+
+All differences of the backend image from upstream DSpace, and when each patch
+can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 
 ### For administrators (installation and operations)
 

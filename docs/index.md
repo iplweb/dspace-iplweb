@@ -43,6 +43,7 @@ server for AI clients and Caddy as the HTTPS front, released as a whole.
 - [Handle server](handle-server.md) — hdl.handle.net resolution for a registered prefix (optional)
 - [Operations](operations.md) — backup, import, upgrades, logs
 - [Taking over an existing DSpace 7/8/9](adopt.md) — `make adopt` on a server with a classic installation
+- [Differences from upstream DSpace](upstream-differences.md) — every patch, edit and addition of the backend image, and when each patch can go
 - Reference: [settings reference](reference/index.md) (all DSpace and UI settings,
   generated from the release)
 

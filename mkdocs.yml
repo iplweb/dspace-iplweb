@@ -59,6 +59,7 @@ nav:
       - Configurator: configurator.md
       - Site content: site.md
       - Taking over an existing DSpace: adopt.md
+      - Differences from upstream DSpace: upstream-differences.md
   - Operations:
       - Operations: operations.md
       - Database: database.md
