@@ -84,21 +84,17 @@ demand:
 Only the built-in `GITHUB_TOKEN` is used (`packages: write`, `contents: write`
 for the release); no other secrets.
 
-## First release: make the packages public
+## First release: check that the packages are public
 
-New packages on ghcr.io are **private** by default, even when the repository is
-public and the organization allows public packages. After the first successful
-release, once for each of the five packages:
+Packages pushed by the workflow of a public repository are linked to it and,
+in the `iplweb` organization, came out public (0.1.0). If a new package ever
+shows as **Private** on <https://github.com/orgs/iplweb/packages>, open it →
+*Package settings* → *Danger Zone* → *Change package visibility* → *Public*,
+and check under *Manage Actions access* that `dspace-iplweb` has the *Write*
+role.
 
-1. <https://github.com/orgs/iplweb/packages> → the package (e.g. `dspace-backend`)
-   → *Package settings*;
-2. *Danger Zone* → *Change package visibility* → *Public*;
-3. on the same page, *Manage Actions access*: check that the `dspace-iplweb`
-   repository is listed with the *Write* role (it is added automatically for a
-   package created by its workflow).
-
-Until this is done, `docker pull` without logging in fails with `denied`. Check
-anonymously, e.g. `docker logout ghcr.io; docker pull ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1`.
+Check anonymously, e.g. `docker logout ghcr.io; docker pull ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1`;
+a private package answers `denied`.
 
 ## When a release fails
 

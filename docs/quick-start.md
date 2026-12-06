@@ -37,11 +37,6 @@ The first start creates the database and takes a few minutes. Then open your
 address, log in, and go to *Administration → Appearance* to choose how the
 site looks ([Appearance designer](appearance.md)).
 
-!!! note "Before the first release"
-    Until the release images are published on `ghcr.io/iplweb`, clone the
-    `main` branch instead of a tag and run `make build` before `make up`
-    (it takes a while and several GB of memory).
-
 ## What next
 
 - [Feature tour](features.md): what this distribution adds to standard DSpace.
