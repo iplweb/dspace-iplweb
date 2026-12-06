@@ -4,6 +4,9 @@ oai.bitstream.url.type (DSpace#12987) comes with the backend patch to
 modules/oai.cfg, rateLimitRetry (dspace-angular#6365) with the frontend patch
 to config.example.yml. The catalog is built from the patched files, so the
 configurator lists them, featured, with texts in every language.
+rest.authn.login.allow-auth-cookie (DSpace#13469) comes with the backend patch
+to modules/rest.cfg; it is for installations with a login page on another
+host, so it is listed (off by default) but not featured.
 """
 
 from dspace_configurator import i18n
@@ -16,6 +19,7 @@ from dspace_configurator.core.uiconfig import parse_ui_config
 from .conftest import REPO
 
 BACKEND_PATCH = REPO / "images" / "backend" / "patches" / "12987-oai-bitstream-url-type.patch"
+AUTH_COOKIE_PATCH = REPO / "images" / "backend" / "patches" / "13469-authn-login-auth-cookie.patch"
 FRONTEND_PATCH = REPO / "images" / "frontend" / "patches" / "6365-retry-on-429.patch"
 
 
@@ -39,6 +43,16 @@ def test_oai_bitstream_url_type_from_the_patched_oai_cfg():
     assert s.default == "ui"
     assert "rest" in s.description
     assert classify(s) == "oai"
+
+
+def test_authn_login_auth_cookie_from_the_patched_rest_cfg():
+    text = patched_fragment(AUTH_COOKIE_PATCH, "dspace/config/modules/rest.cfg")
+    s = {x.key: x for x in parse_cfg(text, "modules/rest.cfg")}["rest.authn.login.allow-auth-cookie"]
+    assert s.scope == BACKEND
+    assert s.env == "rest__P__authn__P__login__P__allow__D__auth__D__cookie"
+    assert s.default == "false"
+    assert "setCookie=true" in s.description
+    assert classify(s) == "accounts"
 
 
 def test_rate_limit_retry_from_the_patched_ui_config():
