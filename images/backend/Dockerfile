@@ -42,10 +42,15 @@ COPY patch-error-reporting.sh /tmp/
 RUN bash /tmp/patch-error-reporting.sh /app "${SENTRY_JAVA_VERSION}"
 ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
 # After the build: unit tests of the report scrubbing (test/SentryScrubberTest.java,
-# JDK single-file launcher) and a check that the appender plugin is registered.
+# JDK single-file launcher), a check that the appender plugin is registered, and
+# that the REST API was compiled from the patched login filter
+# (patches/13469-authn-login-auth-cookie.patch).
 COPY test/SentryScrubberTest.java /tmp/test/
 RUN --mount=type=cache,target=/root/.m2 \
     mvn --no-transfer-progress package ${MAVEN_FLAGS} \
+    && javap -constants -cp "dspace-server-webapp/target/dspace-server-webapp-${DSPACE_VERSION}.jar" \
+        org.dspace.app.rest.security.StatelessLoginFilter \
+        | grep -qF '"rest.authn.login.allow-auth-cookie"' \
     && additions="dspace/modules/additions/target/additions-${DSPACE_VERSION}.jar" \
     && sentry="/root/.m2/repository/io/sentry/sentry/${SENTRY_JAVA_VERSION}/sentry-${SENTRY_JAVA_VERSION}.jar" \
     && jar tf "$additions" | grep -qx 'META-INF/org/apache/logging/log4j/core/config/plugins/Log4j2Plugins.dat' \

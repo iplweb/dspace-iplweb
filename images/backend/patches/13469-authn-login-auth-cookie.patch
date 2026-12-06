@@ -1,0 +1,113 @@
+From: Michał Pasternak <m@iplweb.pl>
+Subject: [PATCH] Allow POST /api/authn/login to optionally return the auth token in the Authorization-cookie
+
+Port to dspace-10.1 of DSpace/DSpace commit 8d6d865ca3 (upstream PR
+https://github.com/DSpace/DSpace/pull/13470, issue #13469). The Java change
+applies unchanged; in rest.cfg only the context differs (10.1 has no
+rest.cors.max-age yet), so the new setting follows rest.cors.allow-credentials.
+The integration tests stay upstream.
+
+Add rest.authn.login.allow-auth-cookie to rest.cfg (default false). When it is
+true, "POST /api/authn/login" with the request parameter "setCookie=true"
+also returns the auth token in the temporary Authorization-cookie (HttpOnly,
+Secure, SameSite=None), the one used after Shibboleth/ORCID/OIDC/SAML logins.
+A login page on another host can then hand the session over to the Angular UI,
+which exchanges the cookie for an Authorization header. Without the parameter,
+or with the setting off, the login behaves as in standard DSpace.
+
+---
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
+index 70d731f0b7..8c68376b3b 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
+@@ -14,10 +14,13 @@ import jakarta.servlet.FilterChain;
+ import jakarta.servlet.ServletException;
+ import jakarta.servlet.http.HttpServletRequest;
+ import jakarta.servlet.http.HttpServletResponse;
++import org.apache.commons.lang3.BooleanUtils;
+ import org.apache.logging.log4j.LogManager;
+ import org.apache.logging.log4j.Logger;
+ import org.dspace.app.rest.utils.ContextUtil;
+ import org.dspace.core.Context;
++import org.dspace.services.ConfigurationService;
++import org.dspace.services.factory.DSpaceServicesFactory;
+ import org.springframework.http.HttpMethod;
+ import org.springframework.security.authentication.AuthenticationManager;
+ import org.springframework.security.core.Authentication;
+@@ -37,6 +40,18 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
+ public class StatelessLoginFilter extends AbstractAuthenticationProcessingFilter {
+     private static final Logger log = LogManager.getLogger();
+ 
++    /**
++     * Request parameter which a client may send to /api/authn/login to ask for the auth token to also be sent back
++     * in the temporary authentication cookie (see {@link #isAuthCookieRequested(HttpServletRequest)}).
++     */
++    public static final String SET_COOKIE_PARAMETER = "setCookie";
++
++    /**
++     * Configuration property which allows clients to use the {@value #SET_COOKIE_PARAMETER} parameter.
++     * Disabled by default.
++     */
++    public static final String ALLOW_AUTH_COOKIE_PROPERTY = "rest.authn.login.allow-auth-cookie";
++
+     protected AuthenticationManager authenticationManager;
+ 
+     protected RestAuthenticationService restAuthenticationService;
+@@ -113,7 +128,35 @@ public class StatelessLoginFilter extends AbstractAuthenticationProcessingFilter
+ 
+         DSpaceAuthentication dSpaceAuthentication = (DSpaceAuthentication) auth;
+         log.debug("Authentication successful for EPerson {}", dSpaceAuthentication::getName);
+-        restAuthenticationService.addAuthenticationDataForUser(req, res, dSpaceAuthentication, false);
++        restAuthenticationService.addAuthenticationDataForUser(req, res, dSpaceAuthentication,
++                                                               isAuthCookieRequested(req));
++    }
++
++    /**
++     * Determine whether the auth token (JWT) should also be sent back in the temporary authentication cookie
++     * (in addition to the Authorization header). This only happens when the client explicitly asks for it via
++     * the {@value #SET_COOKIE_PARAMETER} request parameter <em>and</em> the
++     * {@value #ALLOW_AUTH_COOKIE_PROPERTY} configuration is enabled (it is disabled by default).
++     * <P>
++     * This allows a client which performs the login (e.g. a custom login page on another host) to hand the
++     * authenticated session over to another client (e.g. the Angular UI), in the same way as after an external
++     * login (e.g. Shibboleth). The other client then calls /api/authn/login with the cookie, which exchanges the
++     * cookie for an Authorization header and destroys the cookie.
++     *
++     * @param req current request
++     * @return true if the auth token should also be sent in the temporary authentication cookie, false otherwise
++     */
++    protected boolean isAuthCookieRequested(HttpServletRequest req) {
++        if (!BooleanUtils.toBoolean(req.getParameter(SET_COOKIE_PARAMETER))) {
++            return false;
++        }
++        ConfigurationService configurationService = DSpaceServicesFactory.getInstance().getConfigurationService();
++        if (!configurationService.getBooleanProperty(ALLOW_AUTH_COOKIE_PROPERTY, false)) {
++            log.debug("Ignoring '{}' parameter, as '{}' is disabled", SET_COOKIE_PARAMETER,
++                      ALLOW_AUTH_COOKIE_PROPERTY);
++            return false;
++        }
++        return true;
+     }
+ 
+     /**
+diff --git a/dspace/config/modules/rest.cfg b/dspace/config/modules/rest.cfg
+index fe18701490..f9f8290b90 100644
+--- a/dspace/config/modules/rest.cfg
++++ b/dspace/config/modules/rest.cfg
+@@ -18,6 +18,16 @@ rest.cors.allowed-origins = ${dspace.ui.url}
+ # (Requires reboot of servlet container, e.g. Tomcat, to reload)
+ rest.cors.allow-credentials = true
+ 
++# Whether a client may ask a login via "POST /api/authn/login" (e.g. password or LDAP authentication) to also return
++# the auth token (JWT) in the temporary "Authorization-cookie", by sending the request parameter "setCookie=true".
++# This is the same temporary, HttpOnly, Secure, SameSite=None cookie that is sent after an external login
++# (e.g. Shibboleth, ORCID, OIDC or SAML). It is only needed when one client (e.g. a custom login page on another
++# host) performs the login, and a different client (e.g. the Angular UI) must take over the session by calling
++# "POST /api/authn/login" with that cookie, which exchanges the cookie for an Authorization header & destroys it.
++# The token is always returned in the Authorization header as well, so existing clients are not affected.
++# Only enable this if you need it. Defaults to "false" if unspecified (the "setCookie" parameter is then ignored).
++rest.authn.login.allow-auth-cookie = false
++
+ # This property determines the max embeddepth for a FullProjection. This is also used by the SpecificLevelProjection
+ # as a fallback in case the property is defined on the bean
+ rest.projections.full.max = 2

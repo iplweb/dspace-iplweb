@@ -6,6 +6,21 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Upstream feature applied to the DSpace 10.1 sources as a patch file
+  (`images/backend/patches/13469-authn-login-auth-cookie.patch`): a password or
+  LDAP login through `POST /server/api/authn/login` with `setCookie=true` can
+  also return the auth token in the temporary `Authorization-cookie`, so a login
+  page on another host can hand the session over to the UI (DSpace#13469,
+  PR 13470). Off by default: setting `rest.authn.login.allow-auth-cookie`
+  (`rest__P__authn__P__login__P__allow__D__auth__D__cookie`), in the
+  configurator's *Login and accounts* group; without it, or without the
+  parameter, the login is unchanged.
+- [docs/upstream-differences.md](docs/upstream-differences.md): every
+  difference of the backend image from upstream DSpace (patches, build-time
+  edits, overlay files, start-up steps), with when each patch can be removed.
+
 ## [0.1.0] - 2026-12-06
 
 First release: DSpace 10.1 as a versioned Docker Compose stack, with images

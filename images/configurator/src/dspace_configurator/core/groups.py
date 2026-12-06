@@ -378,6 +378,7 @@ _BACKEND_PREFIXES = (
             "authentication-",
             "user.registration",
             "user.forgot-password",
+            "rest.authn.",
         ),
         "accounts",
     ),
