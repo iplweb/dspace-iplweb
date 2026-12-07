@@ -6,19 +6,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
-### Fixed
-
-- `make web-configure` (and the other configurator targets) failed on a fresh
-  clone without `.env` ("docker pull requires 1 argument"): the configurator
-  image name came from `docker compose config`, which refuses to run without
-  the required variables. The name now comes from `VERSION` and
-  `DSPACE_VERSION`, so the quick start works as documented: the configurator
-  creates `.env` on the first run.
-
-### Changed
-
-- `make check-version` also checks that README.md and docs/ name the current
-  release (the tag to clone, the configurator image).
+## [0.1.1] - 2026-12-07
 
 ### Added
 
@@ -34,6 +22,20 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - [docs/upstream-differences.md](docs/upstream-differences.md): every
   difference of the backend image from upstream DSpace (patches, build-time
   edits, overlay files, start-up steps), with when each patch can be removed.
+
+### Changed
+
+- `make check-version` also checks that README.md and docs/ name the current
+  release (the tag to clone, the configurator image).
+
+### Fixed
+
+- `make web-configure` (and the other configurator targets) failed on a fresh
+  clone without `.env` ("docker pull requires 1 argument"): the configurator
+  image name came from `docker compose config`, which refuses to run without
+  the required variables. The name now comes from `VERSION` and
+  `DSPACE_VERSION`, so the quick start works as documented: the configurator
+  creates `.env` on the first run.
 
 ## [0.1.0] - 2026-12-06
 

@@ -30,6 +30,12 @@ version.
     - `docker-compose.yml` — the five image tags (`<version>-dspace<DSpace version>`)
       and the `STACK_VERSION` / `DSPACE_VERSION` build arguments;
       `make check-version` must say `OK`;
+    - README.md and the docs — the tag to clone (`--branch v<version>`,
+      `git checkout v<version>`) and the configurator image in the `docker run`
+      lines (`dspace-configurator:<version>-dspace…`); `make check-version` lists
+      every place that still names the previous release. The documentation
+      site is rebuilt from `main` on push, so it shows the new tag a little
+      before the images are published (about an hour, step 4);
     - `CHANGELOG.md` — move the entries from `[Unreleased]` under
       `## [0.2.0] - YYYY-MM-DD` (today's date). This section becomes the
       release notes; the workflow refuses a missing or undated one.
@@ -93,7 +99,7 @@ shows as **Private** on <https://github.com/orgs/iplweb/packages>, open it →
 and check under *Manage Actions access* that `dspace-iplweb` has the *Write*
 role.
 
-Check anonymously, e.g. `docker logout ghcr.io; docker pull ghcr.io/iplweb/dspace-configurator:0.1.0-dspace10.1`;
+Check anonymously, e.g. `docker logout ghcr.io; docker pull ghcr.io/iplweb/dspace-configurator:0.1.1-dspace10.1`;
 a private package answers `denied`.
 
 ## When a release fails
