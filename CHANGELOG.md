@@ -35,7 +35,9 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   image name came from `docker compose config`, which refuses to run without
   the required variables. The name now comes from `VERSION` and
   `DSPACE_VERSION`, so the quick start works as documented: the configurator
-  creates `.env` on the first run.
+  creates `.env` on the first run. When the image cannot be pulled (a checkout
+  of `main` between releases) and there is no `.env` to build it with, make
+  says what to do instead of printing compose's errors.
 
 ## [0.1.0] - 2026-12-06
 

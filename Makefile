@@ -134,10 +134,16 @@ import:
 CONFIGURATOR_IMAGE = $(or $(IMAGE_REGISTRY),$(call envval,IMAGE_REGISTRY),ghcr.io/iplweb)/dspace-configurator:$(TAG)
 CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/project"
 
+# Not published (yet), e.g. on main between releases: build it. docker compose
+# needs a .env for that (env_file, required variables), so without one say so
+# instead of printing compose's interpolation errors.
 configurator-image:
 	@docker image inspect $(CONFIGURATOR_IMAGE) >/dev/null 2>&1 \
 	 || docker pull $(CONFIGURATOR_IMAGE) \
-	 || $(COMPOSE) --profile tools build configurator
+	 || { test -f .env || { echo "$(CONFIGURATOR_IMAGE) cannot be pulled (not published yet, or no access to Docker)."; \
+	        echo "A release tag has published images (git checkout v<version>); to build it here, run make init first."; exit 1; }; \
+	      echo "$(CONFIGURATOR_IMAGE) is not published: building it (with the backend and frontend images)"; \
+	      $(COMPOSE) --profile tools build configurator; }
 
 # Web version: the same container as without make (port 8765 or the next free
 # one, published on 127.0.0.1, token in the URL), plus the browser opening and,
