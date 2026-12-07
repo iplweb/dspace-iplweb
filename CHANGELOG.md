@@ -6,6 +6,20 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Fixed
+
+- `make web-configure` (and the other configurator targets) failed on a fresh
+  clone without `.env` ("docker pull requires 1 argument"): the configurator
+  image name came from `docker compose config`, which refuses to run without
+  the required variables. The name now comes from `VERSION` and
+  `DSPACE_VERSION`, so the quick start works as documented: the configurator
+  creates `.env` on the first run.
+
+### Changed
+
+- `make check-version` also checks that README.md and docs/ name the current
+  release (the tag to clone, the configurator image).
+
 ### Added
 
 - Upstream feature applied to the DSpace 10.1 sources as a patch file

@@ -41,12 +41,16 @@ init:
 	@if [ ! -e site ]; then cp -r site.example site && echo "Created site/ from site.example/ (logo, texts, licence: see site/README.md)."; fi
 	@echo "Created .env, now set DSPACE_PUBLIC_URL and ADMIN_EMAIL in it."
 
-# The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION.
+# The image tags in docker-compose.yml must match VERSION and DSPACE_VERSION, and
+# the release named in README.md and docs/ (clone tag, configurator image) too.
 check-version:
 	@n=$$(grep -o 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml | sort -u | wc -l); \
 	 test "$$n" -eq 5 || { echo "docker-compose.yml: expected 5 images tagged $(TAG), found $$n"; exit 1; }
 	@grep -q 'STACK_VERSION: "$(VERSION)"' docker-compose.yml || { echo "STACK_VERSION build arg != $(VERSION)"; exit 1; }
 	@grep -q 'DSPACE_VERSION: "$(DSPACE_VERSION)"' docker-compose.yml || { echo "DSPACE_VERSION build arg != $(DSPACE_VERSION)"; exit 1; }
+	@bad=$$(grep -noE '(--branch |checkout )v[0-9][^ `"]*|dspace-configurator:[0-9][^ `"]*' README.md docs/*.md \
+	        | grep -vE ':(--branch |checkout )v$(VERSION)$$|:dspace-configurator:$(TAG)$$'); \
+	 test -z "$$bad" || { echo "README.md / docs name another release than v$(VERSION) ($(TAG)):"; echo "$$bad"; exit 1; }
 	@echo "OK: $(TAG)"
 
 build: check-version
@@ -85,7 +89,7 @@ error-reporting-test:
 	$(COMPOSE) exec frontend node /app/error-reporting/send-test.cjs
 
 # Value of a key in .env (not sourced: values may contain spaces).
-envval = $(shell sed -n 's/^$(1)=//p' .env | tail -1)
+envval = $(shell test -f .env && sed -n 's/^$(1)=//p' .env | tail -1)
 
 create-admin:
 	@test -n "$(call envval,ADMIN_EMAIL)" || { echo "Set ADMIN_EMAIL in .env"; exit 1; }
@@ -124,7 +128,10 @@ import:
 # the backend and frontend images first (they are its build contexts). It also
 # works without make (docs/configurator.md):
 #   docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" $(CONFIGURATOR_IMAGE)
-CONFIGURATOR_IMAGE = $(shell $(COMPOSE) --profile tools config --images configurator)
+# Built from VERSION and DSPACE_VERSION (check-version keeps docker-compose.yml in
+# step), not with "docker compose config": that refuses to run without the
+# required variables in .env, and on the first run there is no .env yet.
+CONFIGURATOR_IMAGE = $(or $(IMAGE_REGISTRY),$(call envval,IMAGE_REGISTRY),ghcr.io/iplweb)/dspace-configurator:$(TAG)
 CONFIGURATOR = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/project"
 
 configurator-image:
