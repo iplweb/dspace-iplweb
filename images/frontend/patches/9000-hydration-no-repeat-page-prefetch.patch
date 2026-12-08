@@ -1,0 +1,1876 @@
+dspace-iplweb (EXPERIMENT, branch "turbo", not for release): dspace-angular
+branch turbo-iplweb = hydratacja-pelna + page-endpoints, on top of the
+dspace-10.1 tag + 6365-retry-on-429.patch (notes: docs/iplweb/hydration-notes.md on that branch).
+- real SSR hydration (provideClientHydration on server and browser) and the
+  template/ThemedComponent fixes it needs;
+- the browser does not repeat REST requests the server already made
+  (ServerResponseReplayService and friends);
+- PagePrefetch interceptor: answers a page's REST requests from the backend's
+  /api/pages endpoint (backend patch 9000-page-endpoints.patch).
+
+---
+diff --git a/src/app/app.config.ts b/src/app/app.config.ts
+index 5dac519fa3..f22af4f2fe 100644
+--- a/src/app/app.config.ts
++++ b/src/app/app.config.ts
+@@ -24,6 +24,7 @@ import { ClientCookieService } from '@dspace/core/cookies/client-cookie.service'
+ import { DspaceRestInterceptor } from '@dspace/core/dspace-rest/dspace-rest.interceptor';
+ import { LocaleInterceptor } from '@dspace/core/locale/locale.interceptor';
+ import { LogInterceptor } from '@dspace/core/log/log.interceptor';
++import { PagePrefetchInterceptor } from '@dspace/core/page-prefetch/page-prefetch.interceptor';
+ import { DSpaceRouterStateSerializer } from '@dspace/core/ngrx/dspace-router-state-serializer';
+ import {
+   models,
+@@ -127,8 +128,15 @@ export const commonAppConfig: ApplicationConfig = {
+       useClass: DSpaceRouterStateSerializer,
+     },
+     ClientCookieService,
+-    // register RateLimitInterceptor as HttpInterceptor. It must come first, so that every retry
+-    // goes through the interceptors below again and gets fresh headers.
++    // Page endpoint prototype: answers a page's REST requests from one response. Registered
++    // first, so that the requests it answers skip the other interceptors and the network.
++    {
++      provide: HTTP_INTERCEPTORS,
++      useClass: PagePrefetchInterceptor,
++      multi: true,
++    },
++    // register RateLimitInterceptor as HttpInterceptor. It must come first (after the page
++    // prefetch), so that every retry goes through the interceptors below again and gets fresh headers.
+     {
+       provide: HTTP_INTERCEPTORS,
+       useClass: RateLimitInterceptor,
+diff --git a/src/app/core/auth/auth.effects.spec.ts b/src/app/core/auth/auth.effects.spec.ts
+index 723fb66034..6e202d1a6a 100644
+--- a/src/app/core/auth/auth.effects.spec.ts
++++ b/src/app/core/auth/auth.effects.spec.ts
+@@ -471,13 +471,25 @@ describe('AuthEffects', () => {
+   });
+ 
+   describe('invalidateAuthorizationsRequestCache$', () => {
+-    it('should call invalidateAuthorizationsRequestCache method in response to a REHYDRATE action', (done) => {
+-      actions = of({ type: StoreActionTypes.REHYDRATE });
++    beforeEach(() => {
++      authorizationService.invalidateAuthorizationsRequestCache.calls.reset();
++    });
++
++    it('should call invalidateAuthorizationsRequestCache method in response to a REHYDRATE action with a state of another session', (done) => {
++      actions = of({ type: StoreActionTypes.REHYDRATE, payload: { core: { auth: { authToken: undefined } } } });
+ 
+       authEffects.invalidateAuthorizationsRequestCache$.subscribe(() => {
+         expect((authEffects as  any).authorizationsService.invalidateAuthorizationsRequestCache).toHaveBeenCalled();
+         done();
+       });
+     });
++
++    it('should not call invalidateAuthorizationsRequestCache method in response to a REHYDRATE action with a state of the same session', fakeAsync(() => {
++      actions = of({ type: StoreActionTypes.REHYDRATE, payload: { core: { auth: { authToken: token } } } });
++
++      authEffects.invalidateAuthorizationsRequestCache$.subscribe();
++      tick(1000);
++      expect((authEffects as  any).authorizationsService.invalidateAuthorizationsRequestCache).not.toHaveBeenCalled();
++    }));
+   });
+ });
+diff --git a/src/app/core/auth/auth.effects.ts b/src/app/core/auth/auth.effects.ts
+index 7c2a494cff..08c9c25973 100644
+--- a/src/app/core/auth/auth.effects.ts
++++ b/src/app/core/auth/auth.effects.ts
+@@ -41,6 +41,7 @@ import {
+ import { CoreState } from '../core-state.model';
+ import { AuthorizationDataService } from '../data/feature-authorization/authorization-data.service';
+ import { RequestActionTypes } from '../data/request.actions';
++import { ServerResponseReplayService } from '../data/server-response-replay.service';
+ import { EPerson } from '../eperson/models/eperson.model';
+ import { StoreActionTypes } from '../ngrx/type';
+ import { NotificationsActionTypes } from '../notification-system/notifications.actions';
+@@ -100,6 +101,7 @@ export function errorToAuthAction$<T extends AuthErrorActionsWithErrorPayload>(a
+ @Injectable()
+ export class AuthEffects {
+   private readonly appConfig: AppConfig = inject(APP_CONFIG);
++  private readonly serverResponseReplay = inject(ServerResponseReplayService);
+   /**
+    * Authenticate user.
+    * @method authenticate
+@@ -199,6 +201,8 @@ export class AuthEffects {
+         map((response: AuthStatus) => {
+           if (response.authenticated) {
+             this.authService.setExternalAuthStatus(true);
++            // the session changes: responses rendered by the server for the anonymous user are void
++            this.serverResponseReplay.stop();
+             this.authorizationsService.invalidateAuthorizationsRequestCache();
+             return new RetrieveTokenAction();
+           } else {
+@@ -254,12 +258,18 @@ export class AuthEffects {
+     })), { dispatch: false });
+ 
+   /**
+-   * When the store is rehydrated in the browser, invalidate all cache hits regarding the
+-   * authorizations endpoint, to be sure to have consistent responses after a login with external idp
++   * When the store is rehydrated in the browser with the state of a different session than the
++   * browser has (e.g. the token in the cookie changed or expired), invalidate all cache hits
++   * regarding the authorizations endpoint: they were computed for the wrong user.
+    *
++   * When the session is the same, the authorizations the server just retrieved are still valid,
++   * so they're not requested again. A login with an external idp is detected later by
++   * {@link checkTokenCookie$}, which invalidates the authorizations itself.
+    */
+   invalidateAuthorizationsRequestCache$ = createEffect(() => this.actions$
+     .pipe(ofType(StoreActionTypes.REHYDRATE),
++      filter((action: Action & { payload?: { core?: CoreState } }) =>
++        !this.authService.hasSameTokenAsServer(action.payload?.core?.auth?.authToken)),
+       tap(() => this.authorizationsService.invalidateAuthorizationsRequestCache()),
+     ), { dispatch: false });
+ 
+diff --git a/src/app/core/auth/auth.service.ts b/src/app/core/auth/auth.service.ts
+index a762c85762..1a5b335669 100644
+--- a/src/app/core/auth/auth.service.ts
++++ b/src/app/core/auth/auth.service.ts
+@@ -419,6 +419,17 @@ export class AuthService {
+     return token;
+   }
+ 
++  /**
++   * Whether the server rendered the page for the session the browser has now: both anonymous,
++   * or both authenticated with the same token (read by the server from the same cookie).
++   *
++   * @param serverToken the authentication token in the state transferred from the server
++   */
++  public hasSameTokenAsServer(serverToken: AuthTokenInfo): boolean {
++    const browserToken: AuthTokenInfo = this.storage.get(TOKENITEM);
++    return (browserToken?.accessToken ?? null) === (serverToken?.accessToken ?? null);
++  }
++
+   /**
+    * Method that checks when the session token from store expires and refreshes it when needed
+    */
+diff --git a/src/app/core/data/request.effects.ts b/src/app/core/data/request.effects.ts
+index 13eddd5245..caae1bc06b 100644
+--- a/src/app/core/data/request.effects.ts
++++ b/src/app/core/data/request.effects.ts
+@@ -1,4 +1,5 @@
+ import {
++  inject,
+   Injectable,
+   Injector,
+ } from '@angular/core';
+@@ -12,6 +13,7 @@ import {
+   createEffect,
+   ofType,
+ } from '@ngrx/effects';
++import { of } from 'rxjs';
+ import {
+   catchError,
+   filter,
+@@ -39,10 +41,13 @@ import { RequestService } from './request.service';
+ import { RequestEntry } from './request-entry.model';
+ import { RequestError } from './request-error.model';
+ import { RestRequestWithResponseParser } from './rest-request-with-response-parser.model';
++import { ServerResponseReplayService } from './server-response-replay.service';
+ 
+ @Injectable()
+ export class RequestEffects {
+ 
++  private readonly serverResponseReplay = inject(ServerResponseReplayService);
++
+   execute = createEffect(() => this.actions$.pipe(
+     ofType(RequestActionTypes.EXECUTE),
+     mergeMap((action: RequestExecuteAction) => {
+@@ -57,6 +62,12 @@ export class RequestEffects {
+     filter(([entry, tokenInitialized]: [RequestEntry, boolean]) => entry.request.method === RestRequestMethod.GET || tokenInitialized === true),
+     map(([entry, tokenInitialized]: [RequestEntry, boolean]) => entry.request),
+     mergeMap((request: RestRequestWithResponseParser) => {
++      // Right after server-side rendering, complete the request with the response the server
++      // already got for it, instead of sending it again
++      const replayed = this.serverResponseReplay.replay(request);
++      if (hasValue(replayed)) {
++        return of(replayed);
++      }
+       let body = request.body;
+       if (isNotEmpty(request.body) && !request.isMultipart) {
+         const serializer = new DSpaceSerializer(getClassForType(request.body.type));
+diff --git a/src/app/core/data/server-response-replay.service.spec.ts b/src/app/core/data/server-response-replay.service.spec.ts
+new file mode 100644
+index 0000000000..bbf2607abc
+--- /dev/null
++++ b/src/app/core/data/server-response-replay.service.spec.ts
+@@ -0,0 +1,102 @@
++import { RestRequestMethod } from '@dspace/config/rest-request-method';
++
++import {
++  RequestActionTypes,
++  RequestErrorAction,
++  RequestSuccessAction,
++} from './request.actions';
++import { GetRequest } from './request.models';
++import { RequestEntryState } from './request-entry-state.model';
++import { ServerResponseReplayService } from './server-response-replay.service';
++
++describe('ServerResponseReplayService', () => {
++  let service: ServerResponseReplayService;
++
++  const itemHref = 'https://rest.api/core/items/1';
++  const statusHref = 'https://rest.api/authn/status';
++  const forbiddenHref = 'https://rest.api/core/items/2';
++
++  const transferred: any = {
++    'server-1': {
++      request: { method: RestRequestMethod.GET, href: itemHref },
++      state: RequestEntryState.Success,
++      response: { timeCompleted: 1, statusCode: 200, payloadLink: { href: itemHref } },
++    },
++    'server-2': {
++      request: { method: RestRequestMethod.GET, href: forbiddenHref },
++      state: RequestEntryState.Error,
++      response: { timeCompleted: 1, statusCode: 401, errorMessage: 'Unauthorized' },
++    },
++    'server-3': {
++      request: { method: RestRequestMethod.GET, href: statusHref },
++      state: RequestEntryState.Success,
++      response: { timeCompleted: 1, statusCode: 200, payloadLink: { href: statusHref } },
++    },
++    'server-4': {
++      request: { method: RestRequestMethod.GET, href: 'https://rest.api/pending' },
++      state: RequestEntryState.ResponsePending,
++      response: null,
++    },
++  };
++
++  beforeEach(() => {
++    service = new ServerResponseReplayService();
++  });
++
++  it('should not replay anything before it is started', () => {
++    expect(service.replay(new GetRequest('browser-1', itemHref))).toBeUndefined();
++  });
++
++  describe('when started', () => {
++    beforeEach(() => {
++      service.start(transferred, false);
++    });
++
++    it('should complete a GET request the server got a successful response for', () => {
++      const action = service.replay(new GetRequest('browser-1', itemHref)) as RequestSuccessAction;
++      expect(action.type).toEqual(RequestActionTypes.SUCCESS);
++      expect(action.payload.uuid).toEqual('browser-1');
++      expect(action.payload.statusCode).toEqual(200);
++      expect(action.payload.link).toEqual({ href: itemHref } as any);
++    });
++
++    it('should complete a GET request the server got an error response for with the same error', () => {
++      const action = service.replay(new GetRequest('browser-2', forbiddenHref)) as RequestErrorAction;
++      expect(action.type).toEqual(RequestActionTypes.ERROR);
++      expect(action.payload.uuid).toEqual('browser-2');
++      expect(action.payload.statusCode).toEqual(401);
++    });
++
++    it('should not replay requests the server did not complete or did not send', () => {
++      expect(service.replay(new GetRequest('browser-3', 'https://rest.api/pending'))).toBeUndefined();
++      expect(service.replay(new GetRequest('browser-4', 'https://rest.api/other'))).toBeUndefined();
++    });
++
++    it('should not replay requests that are not GET requests', () => {
++      const request = new GetRequest('browser-5', itemHref);
++      request.method = RestRequestMethod.POST;
++      expect(service.replay(request)).toBeUndefined();
++    });
++
++    it('should not replay requests sent with credentials', () => {
++      expect(service.replay(new GetRequest('browser-6', statusHref, undefined, { withCredentials: true }))).toBeUndefined();
++    });
++
++    it('should not replay anything once stopped', () => {
++      service.stop();
++      expect(service.isActive).toBeFalse();
++      expect(service.replay(new GetRequest('browser-7', itemHref))).toBeUndefined();
++    });
++  });
++
++  describe('when started with replaying credentialed requests allowed', () => {
++    beforeEach(() => {
++      service.start(transferred, true);
++    });
++
++    it('should replay requests sent with credentials', () => {
++      const action = service.replay(new GetRequest('browser-8', statusHref, undefined, { withCredentials: true }));
++      expect(action.type).toEqual(RequestActionTypes.SUCCESS);
++    });
++  });
++});
+diff --git a/src/app/core/data/server-response-replay.service.ts b/src/app/core/data/server-response-replay.service.ts
+new file mode 100644
+index 0000000000..d3b6fa1cb3
+--- /dev/null
++++ b/src/app/core/data/server-response-replay.service.ts
+@@ -0,0 +1,108 @@
++import { Injectable } from '@angular/core';
++import { RestRequestMethod } from '@dspace/config/rest-request-method';
++import {
++  hasNoValue,
++  hasValue,
++} from '@dspace/shared/utils/empty.util';
++
++import {
++  RequestErrorAction,
++  RequestSuccessAction,
++} from './request.actions';
++import { RequestEntry } from './request-entry.model';
++import {
++  isError,
++  isSuccess,
++} from './request-entry-state.model';
++import { RestRequest } from './rest-request.model';
++
++/**
++ * Replays, in the browser, the responses the server already received while rendering the page.
++ *
++ * After server-side rendering the browser bootstraps the same page again. Most requests are then
++ * answered from the request cache that was transferred with the NgRx state, but every request that
++ * is sent with useCachedVersionIfAvailable = false, or whose cache entry was invalidated during
++ * bootstrap, would be sent to the REST API a second time. While the replay window is open such a
++ * GET request is completed with the response the server got for the same URL, including error
++ * responses (e.g. 401 or 404), instead of going over the network.
++ *
++ * This is the DSpace equivalent of Angular's HTTP transfer cache, which can't be used because
++ * DSpace transfers its own NgRx request cache. The window is opened by the browser init service
++ * after the store has been rehydrated, only when the browser uses the same session as the server,
++ * and closed as soon as the app is stable, the user navigates, or the authentication changes.
++ */
++@Injectable({ providedIn: 'root' })
++export class ServerResponseReplayService {
++
++  private responses: Map<string, RequestEntry> = new Map();
++
++  /**
++   * Whether requests sent with credentials (cookies of the REST API domain) may be replayed.
++   * The server doesn't have those cookies, so it's only safe when no authentication method can
++   * create a session cookie in the browser.
++   */
++  private replayCredentialed = false;
++
++  /**
++   * Open the replay window with the request cache transferred from the server.
++   *
++   * @param transferredRequests   the 'data/request' slice of the transferred core state
++   * @param replayCredentialed    whether requests sent with credentials may be replayed
++   */
++  start(transferredRequests: { [uuid: string]: RequestEntry }, replayCredentialed: boolean): void {
++    this.responses.clear();
++    this.replayCredentialed = replayCredentialed;
++    if (hasNoValue(transferredRequests)) {
++      return;
++    }
++    Object.values(transferredRequests)
++      .filter((entry: RequestEntry) => hasValue(entry?.request) && hasValue(entry.response)
++        && entry.request.method === RestRequestMethod.GET
++        && (isSuccess(entry.state) || isError(entry.state)))
++      .forEach((entry: RequestEntry) => {
++        const known = this.responses.get(entry.request.href);
++        if (hasNoValue(known) || known.response.timeCompleted <= entry.response.timeCompleted) {
++          this.responses.set(entry.request.href, entry);
++        }
++      });
++  }
++
++  /**
++   * Close the replay window: from now on every request goes to the REST API.
++   */
++  stop(): void {
++    this.responses.clear();
++  }
++
++  /**
++   * Whether the replay window is open
++   */
++  get isActive(): boolean {
++    return this.responses.size > 0;
++  }
++
++  /**
++   * Return the action that completes the given request with the response the server received
++   * for the same URL, or undefined if the request has to be sent to the REST API.
++   *
++   * @param request the request about to be sent
++   */
++  replay(request: RestRequest): RequestSuccessAction | RequestErrorAction | undefined {
++    if (!this.isActive || request.method !== RestRequestMethod.GET) {
++      return undefined;
++    }
++    if (request.options?.withCredentials === true && !this.replayCredentialed) {
++      return undefined;
++    }
++    const entry = this.responses.get(request.href);
++    if (hasNoValue(entry)) {
++      return undefined;
++    }
++    const response = entry.response;
++    if (isSuccess(entry.state)) {
++      return new RequestSuccessAction(request.uuid, response.statusCode, response.payloadLink, response.unCacheableObject);
++    } else {
++      return new RequestErrorAction(request.uuid, response.statusCode, response.errorMessage, response.errors);
++    }
++  }
++}
+diff --git a/src/app/core/data/signposting-data.service.ts b/src/app/core/data/signposting-data.service.ts
+index 5a19884f82..1b79c97a0f 100644
+--- a/src/app/core/data/signposting-data.service.ts
++++ b/src/app/core/data/signposting-data.service.ts
+@@ -1,6 +1,15 @@
++import {
++  isPlatformBrowser,
++  isPlatformServer,
++} from '@angular/common';
+ import {
+   Inject,
++  inject,
+   Injectable,
++  makeStateKey,
++  PLATFORM_ID,
++  StateKey,
++  TransferState,
+ } from '@angular/core';
+ import {
+   APP_CONFIG,
+@@ -13,6 +22,7 @@ import {
+ import {
+   catchError,
+   map,
++  tap,
+ } from 'rxjs/operators';
+ 
+ import { DspaceRestService } from '../dspace-rest/dspace-rest.service';
+@@ -27,6 +37,9 @@ import { SignpostingLink } from './signposting-links.model';
+ })
+ export class SignpostingDataService {
+ 
++  private readonly transferState = inject(TransferState);
++  private readonly platformId = inject(PLATFORM_ID);
++
+   constructor(@Inject(APP_CONFIG) protected appConfig: AppConfig, private restService: DspaceRestService) {
+   }
+ 
+@@ -37,12 +50,26 @@ export class SignpostingDataService {
+    */
+   getLinks(uuid: string): Observable<SignpostingLink[]> {
+     const baseUrl = `${this.appConfig.rest.baseUrl}`;
++    const stateKey: StateKey<SignpostingLink[]> = makeStateKey<SignpostingLink[]>(`signposting-links-${uuid}`);
++
++    // The links of a server-side rendered page are passed on to the browser, so that it doesn't
++    // request them again while bootstrapping the same page. Later navigations request them as usual.
++    if (isPlatformBrowser(this.platformId) && this.transferState.hasKey(stateKey)) {
++      const links = this.transferState.get(stateKey, []);
++      this.transferState.remove(stateKey);
++      return of(links);
++    }
+ 
+     return this.restService.get(`${baseUrl}/signposting/links/${uuid}`).pipe(
+       catchError((err: unknown) => {
+         return of([]);
+       }),
+       map((res: RawRestResponse) => res.statusCode === 200 ? res.payload as SignpostingLink[] : []),
++      tap((links: SignpostingLink[]) => {
++        if (isPlatformServer(this.platformId)) {
++          this.transferState.set(stateKey, links);
++        }
++      }),
+     );
+   }
+ 
+diff --git a/src/app/core/page-prefetch/page-prefetch.interceptor.ts b/src/app/core/page-prefetch/page-prefetch.interceptor.ts
+new file mode 100644
+index 0000000000..96888a164a
+--- /dev/null
++++ b/src/app/core/page-prefetch/page-prefetch.interceptor.ts
+@@ -0,0 +1,61 @@
++import {
++  HttpErrorResponse,
++  HttpEvent,
++  HttpHandler,
++  HttpInterceptor,
++  HttpRequest,
++} from '@angular/common/http';
++import { Injectable } from '@angular/core';
++import {
++  asapScheduler,
++  Observable,
++  of,
++  throwError,
++} from 'rxjs';
++import {
++  observeOn,
++  switchMap,
++  take,
++} from 'rxjs/operators';
++
++import {
++  PAGE_PREFETCH_BYPASS,
++  PagePrefetchService,
++} from './page-prefetch.service';
++
++/**
++ * Answers REST GET requests from the responses {@link PagePrefetchService} got from the
++ * page endpoint for the current page. Requests it has no response for go out as before.
++ */
++@Injectable()
++export class PagePrefetchInterceptor implements HttpInterceptor {
++
++  constructor(private prefetch: PagePrefetchService) {
++  }
++
++  intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
++    if (request.method !== 'GET' || request.context.get(PAGE_PREFETCH_BYPASS)
++      || request.responseType !== 'json') {
++      return next.handle(request);
++    }
++    const url = request.urlWithParams;
++    const key = PagePrefetchService.key(url);
++    const responses$ = key === null ? null : this.prefetch.responses();
++    if (responses$ === null) {
++      return next.handle(request);
++    }
++    return responses$.pipe(
++      take(1),
++      switchMap((responses) => {
++        const resource = responses.get(key);
++        if (resource === undefined) {
++          return next.handle(request);
++        }
++        const response = PagePrefetchService.toHttp(resource, url);
++        return response instanceof HttpErrorResponse ? throwError(() => response) : of(response);
++      }),
++      // HttpClient never answers synchronously, and the code using it relies on that
++      observeOn(asapScheduler),
++    );
++  }
++}
+diff --git a/src/app/core/page-prefetch/page-prefetch.service.ts b/src/app/core/page-prefetch/page-prefetch.service.ts
+new file mode 100644
+index 0000000000..cdbb153cb0
+--- /dev/null
++++ b/src/app/core/page-prefetch/page-prefetch.service.ts
+@@ -0,0 +1,188 @@
++import { PlatformLocation } from '@angular/common';
++import {
++  HttpClient,
++  HttpContext,
++  HttpContextToken,
++  HttpErrorResponse,
++  HttpHeaders,
++  HttpResponse,
++} from '@angular/common/http';
++import {
++  Inject,
++  Injectable,
++  Injector,
++} from '@angular/core';
++import {
++  NavigationStart,
++  Router,
++} from '@angular/router';
++import {
++  APP_CONFIG,
++  AppConfig,
++} from '@dspace/config/app-config.interface';
++import {
++  Observable,
++  of,
++} from 'rxjs';
++import {
++  catchError,
++  map,
++  shareReplay,
++  timeout,
++} from 'rxjs/operators';
++
++/**
++ * Marks the request for the page endpoint itself, so that the interceptor lets it through.
++ */
++export const PAGE_PREFETCH_BYPASS = new HttpContextToken<boolean>(() => false);
++
++/** One response from the page endpoint. */
++interface PageResource {
++  href: string;
++  status: number;
++  body?: unknown;
++}
++
++interface PageResponse {
++  path: string;
++  resources: PageResource[];
++}
++
++/** UI paths the page endpoint has a recipe for (kept in step with the backend's PageRecipes). */
++const PAGE_PATHS = [
++  /^\/?$/,
++  /^\/home\/?$/,
++  /^\/(?:items|entities\/[^/]+)\/[0-9a-fA-F-]{36}(?:\/full)?\/?$/,
++];
++
++/** How long the responses of a page may be used. */
++const MAX_AGE_MS = 30 * 1000;
++
++/** How long requests wait for the page endpoint before going out on their own. */
++const WAIT_MS = 5 * 1000;
++
++interface Prefetch {
++  path: string;
++  started: number;
++  responses$: Observable<Map<string, PageResource>>;
++}
++
++/**
++ * Asks the backend's page endpoint (`/api/pages`) for all REST responses a page needs, in one
++ * request, when navigation to the page starts. {@link PagePrefetchInterceptor} then answers
++ * the page's requests from them.
++ *
++ * Prototype for a "page-level endpoint" in DSpace: see the backend's PageRestController.
++ */
++@Injectable({ providedIn: 'root' })
++export class PagePrefetchService {
++
++  private current: Prefetch = null;
++  private appRequested = false;
++  private started = false;
++
++  constructor(
++    private injector: Injector,
++    private platformLocation: PlatformLocation,
++    @Inject(APP_CONFIG) private appConfig: AppConfig,
++  ) {
++  }
++
++  /**
++   * The responses prefetched for the current page, or `null` if there are none.
++   */
++  responses(): Observable<Map<string, PageResource>> | null {
++    this.start();
++    if (this.current === null || Date.now() - this.current.started > MAX_AGE_MS) {
++      return null;
++    }
++    return this.current.responses$;
++  }
++
++  /**
++   * Turns a REST URL into the key the page endpoint's responses are stored under:
++   * the path below `/server`, with the query parameters decoded and sorted.
++   */
++  static key(url: string): string | null {
++    const apiStart = url.indexOf('/api');
++    if (apiStart < 0) {
++      return null;
++    }
++    const rest = url.substring(apiStart);
++    const q = rest.indexOf('?');
++    const path = decodeURIComponent(q < 0 ? rest : rest.substring(0, q));
++    if (q < 0) {
++      return path;
++    }
++    const params = rest.substring(q + 1).split('&')
++      .filter((pair) => pair.length > 0)
++      .map((pair) => decodeURIComponent(pair.replace(/\+/g, ' ')))
++      .sort();
++    return `${path}?${params.join('&')}`;
++  }
++
++  /**
++   * Turns a prefetched response into what HttpClient would have produced.
++   */
++  static toHttp(resource: PageResource, url: string): HttpResponse<unknown> | HttpErrorResponse {
++    const headers = new HttpHeaders({ 'Content-Type': 'application/hal+json;charset=UTF-8' });
++    if (resource.status >= 400) {
++      return new HttpErrorResponse({ error: resource.body ?? null, headers, status: resource.status, url });
++    }
++    return new HttpResponse({ body: resource.body ?? null, headers, status: resource.status, url });
++  }
++
++  private start(): void {
++    if (this.started) {
++      return;
++    }
++    this.started = true;
++    // Prototype switch for comparisons: ?pagePrefetch=off turns the endpoint off until reload
++    if (/[?&]pagePrefetch=off\b/.test(this.platformLocation.search ?? '')) {
++      return;
++    }
++    // The first page: where the application started
++    this.prefetch(this.platformLocation.pathname);
++    // Later pages: on every navigation
++    this.injector.get(Router).events.subscribe((event) => {
++      if (event instanceof NavigationStart) {
++        this.prefetch(event.url);
++      }
++    });
++  }
++
++  private prefetch(url: string): void {
++    const path = (url ?? '').replace(/[?#].*$/, '');
++    if (this.current?.path === path && Date.now() - this.current.started <= MAX_AGE_MS) {
++      return;
++    }
++    if (!PAGE_PATHS.some((pattern) => pattern.test(path))) {
++      this.current = null;
++      return;
++    }
++    const app = !this.appRequested;
++    this.appRequested = true;
++    const endpoint = `${this.appConfig.rest.baseUrl}/api/pages`;
++    const responses$ = this.injector.get(HttpClient).get<PageResponse>(endpoint, {
++      params: { path, app: String(app) },
++      context: new HttpContext().set(PAGE_PREFETCH_BYPASS, true),
++    }).pipe(
++      timeout(WAIT_MS),
++      map((page) => {
++        const byKey = new Map<string, PageResource>();
++        for (const resource of page.resources) {
++          // A failed request in the page (5xx) is sent again by the client itself
++          if (resource.status < 500) {
++            byKey.set(PagePrefetchService.key(resource.href), resource);
++          }
++        }
++        return byKey;
++      }),
++      // Without the page endpoint the page works as before
++      catchError(() => of(new Map<string, PageResource>())),
++      shareReplay({ bufferSize: 1, refCount: false }),
++    );
++    this.current = { path, started: Date.now(), responses$ };
++    responses$.subscribe();
++  }
++}
+diff --git a/src/app/core/testing/auth-service.stub.ts b/src/app/core/testing/auth-service.stub.ts
+index d3c1003ccd..ff6ec83910 100644
+--- a/src/app/core/testing/auth-service.stub.ts
++++ b/src/app/core/testing/auth-service.stub.ts
+@@ -71,6 +71,10 @@ export class AuthServiceStub {
+     return this.token;
+   }
+ 
++  public hasSameTokenAsServer(serverToken: AuthTokenInfo): boolean {
++    return serverToken?.accessToken === this.token?.accessToken;
++  }
++
+   public hasValidAuthenticationToken(): Observable<AuthTokenInfo> {
+     return of(this.token);
+   }
+diff --git a/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html b/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
+index 7381c62da8..21951c120f 100644
+--- a/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
++++ b/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
+@@ -46,7 +46,7 @@
+               class="item-list-job-title">
+               @for (value of allMetadata(['person.jobTitle']); track value; let last = $last) {
+                 <span>
+-                  <span [dsMetadata]="value"><span [dsMetadata]="value"></span></span>
++                  <span [dsMetadata]="value"></span>
+                 </span>
+               }
+             </span>
+diff --git a/src/app/home-page/recent-item-list/recent-item-list.component.html b/src/app/home-page/recent-item-list/recent-item-list.component.html
+index 877fb85b8b..1efcb7fcb0 100644
+--- a/src/app/home-page/recent-item-list/recent-item-list.component.html
++++ b/src/app/home-page/recent-item-list/recent-item-list.component.html
+@@ -1,4 +1,4 @@
+-<ng-container *ngVar="(itemRD$ | async) as itemRD">
++@let itemRD = (itemRD$ | async);
+   @if (itemRD?.hasSucceeded && itemRD?.payload?.page.length > 0) {
+     <div class="mt-4" [ngClass]="placeholderFontClass" @fadeIn>
+       <div class="d-flex flex-row border-bottom mb-4 pb-4"></div>
+@@ -23,4 +23,3 @@
+     <ds-loading message="{{'loading.recent-submissions' | translate}}">
+     </ds-loading>
+   }
+-</ng-container>
+diff --git a/src/app/home-page/recent-item-list/recent-item-list.component.ts b/src/app/home-page/recent-item-list/recent-item-list.component.ts
+index 3696031e5b..06c0829686 100644
+--- a/src/app/home-page/recent-item-list/recent-item-list.component.ts
++++ b/src/app/home-page/recent-item-list/recent-item-list.component.ts
+@@ -4,10 +4,14 @@ import {
+   NgClass,
+ } from '@angular/common';
+ import {
++  afterNextRender,
+   ChangeDetectionStrategy,
++  ChangeDetectorRef,
+   Component,
+   ElementRef,
+   Inject,
++  inject,
++  Injector,
+   OnDestroy,
+   OnInit,
+   PLATFORM_ID,
+@@ -47,7 +51,6 @@ import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.comp
+ import { ListableObjectComponentLoaderComponent } from '../../shared/object-collection/shared/listable-object/listable-object-component-loader.component';
+ import { SearchService } from '../../shared/search/search.service';
+ import { SearchConfigurationService } from '../../shared/search/search-configuration.service';
+-import { VarDirective } from '../../shared/utils/var.directive';
+ 
+ @Component({
+   selector: 'ds-recent-item-list',
+@@ -65,7 +68,6 @@ import { VarDirective } from '../../shared/utils/var.directive';
+     NgClass,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ export class RecentItemListComponent implements OnInit, OnDestroy {
+@@ -81,6 +83,15 @@ export class RecentItemListComponent implements OnInit, OnDestroy {
+ 
+   private _placeholderFontClass: string;
+ 
++  /**
++   * Whether this component has been rendered in the browser
++   */
++  private rendered = false;
++
++  protected cdr = inject(ChangeDetectorRef);
++
++  protected injector = inject(Injector);
++
+   constructor(
+     private searchService: SearchService,
+     private paginationService: PaginationService,
+@@ -99,6 +110,10 @@ export class RecentItemListComponent implements OnInit, OnDestroy {
+     this.sortConfig = new SortOptions(environment.homePage.recentSubmissions.sortField, SortDirection.DESC);
+   }
+   ngOnInit(): void {
++    afterNextRender(() => {
++      this.rendered = true;
++      this.cdr.markForCheck();
++    }, { injector: this.injector });
+     const linksToFollow: FollowLinkConfig<Item>[] = [];
+     if (this.appConfig.browseBy.showThumbnails) {
+       linksToFollow.push(followLink('thumbnail'));
+@@ -135,15 +150,12 @@ export class RecentItemListComponent implements OnInit, OnDestroy {
+   }
+ 
+   get placeholderFontClass(): string {
+-    if (this._placeholderFontClass === undefined) {
+-      if (isPlatformBrowser(this.platformId)) {
+-        const width = this.elementRef.nativeElement.offsetWidth;
+-        this._placeholderFontClass = setPlaceHolderAttributes(width);
+-      } else {
+-        this._placeholderFontClass = 'hide-placeholder-text';
+-      }
++    if (this._placeholderFontClass === undefined && isPlatformBrowser(this.platformId)) {
++      this._placeholderFontClass = setPlaceHolderAttributes(this.elementRef.nativeElement.offsetWidth);
+     }
+-    return this._placeholderFontClass;
++    // Until the first render keep the class rendered on the server, so that a hydrated page starts
++    // from the same DOM (NgClass only removes classes it has added itself).
++    return this.rendered ? this._placeholderFontClass : 'hide-placeholder-text';
+   }
+ 
+ }
+diff --git a/src/app/home-page/top-level-community-list/top-level-community-list.component.html b/src/app/home-page/top-level-community-list/top-level-community-list.component.html
+index 8b0ee4b853..a04c0cd327 100644
+--- a/src/app/home-page/top-level-community-list/top-level-community-list.component.html
++++ b/src/app/home-page/top-level-community-list/top-level-community-list.component.html
+@@ -1,4 +1,4 @@
+-<ng-container *ngVar="(communitiesRD$ | async) as communitiesRD">
++@let communitiesRD = (communitiesRD$ | async);
+   @if (communitiesRD?.hasSucceeded ) {
+     <div>
+       <h2>
+@@ -19,4 +19,4 @@
+   }
+   @if (communitiesRD?.isLoading ) {
+     <ds-loading message="{{'loading.top-level-communities' | translate}}"></ds-loading>
+-  }</ng-container>
++  }
+diff --git a/src/app/home-page/top-level-community-list/top-level-community-list.component.ts b/src/app/home-page/top-level-community-list/top-level-community-list.component.ts
+index 81a81beb72..3c9a126f85 100644
+--- a/src/app/home-page/top-level-community-list/top-level-community-list.component.ts
++++ b/src/app/home-page/top-level-community-list/top-level-community-list.component.ts
+@@ -33,7 +33,6 @@ import { fadeInOut } from '../../shared/animations/fade';
+ import { ErrorComponent } from '../../shared/error/error.component';
+ import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
+ import { ObjectCollectionComponent } from '../../shared/object-collection/object-collection.component';
+-import { VarDirective } from '../../shared/utils/var.directive';
+ 
+ /**
+  * this component renders the Top-Level Community list
+@@ -50,7 +49,6 @@ import { VarDirective } from '../../shared/utils/var.directive';
+     ObjectCollectionComponent,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ 
+diff --git a/src/app/info/feedback/feedback-form/feedback-form.component.html b/src/app/info/feedback/feedback-form/feedback-form.component.html
+index 3a197fa11d..a5ea70d2af 100644
+--- a/src/app/info/feedback/feedback-form/feedback-form.component.html
++++ b/src/app/info/feedback/feedback-form/feedback-form.component.html
+@@ -27,7 +27,7 @@
+       <div class="row mt-3">
+         <div class="control-group col-sm-12">
+             <label class="control-label form-label" for="comments">{{ 'info.feedback.comments' | translate }}:&nbsp;</label>
+-          <textarea autocomplete="off" id="comments" formControlName="message" class="form-control" name="message" cols="20" rows="5"> </textarea>
++          <textarea autocomplete="off" id="comments" formControlName="message" class="form-control" name="message" cols="20" rows="5"></textarea>
+         </div>
+       </div>
+ 
+diff --git a/src/app/item-page/simple/field-components/file-section/file-section.component.html b/src/app/item-page/simple/field-components/file-section/file-section.component.html
+index 8791892943..98bb79fe50 100644
+--- a/src/app/item-page/simple/field-components/file-section/file-section.component.html
++++ b/src/app/item-page/simple/field-components/file-section/file-section.component.html
+@@ -1,4 +1,4 @@
+-<ng-container *ngVar="(bitstreams$ | async) as bitstreams">
++@let bitstreams = (bitstreams$ | async);
+   @if (bitstreams?.length > 0) {
+     <ds-metadata-field-wrapper [label]="label | translate">
+       <div class="file-section">
+@@ -41,4 +41,3 @@
+       </div>
+     </ds-metadata-field-wrapper>
+   }
+-</ng-container>
+diff --git a/src/app/item-page/simple/field-components/file-section/file-section.component.ts b/src/app/item-page/simple/field-components/file-section/file-section.component.ts
+index cbaed60dc4..7af416e57f 100644
+--- a/src/app/item-page/simple/field-components/file-section/file-section.component.ts
++++ b/src/app/item-page/simple/field-components/file-section/file-section.component.ts
+@@ -33,7 +33,6 @@ import { ThemedFileDownloadLinkComponent } from '../../../../shared/file-downloa
+ import { ThemedLoadingComponent } from '../../../../shared/loading/themed-loading.component';
+ import { MetadataFieldWrapperComponent } from '../../../../shared/metadata-field-wrapper/metadata-field-wrapper.component';
+ import { FileSizePipe } from '../../../../shared/utils/file-size-pipe';
+-import { VarDirective } from '../../../../shared/utils/var.directive';
+ 
+ /**
+  * This component renders the file section of the item
+@@ -49,7 +48,6 @@ import { VarDirective } from '../../../../shared/utils/var.directive';
+     ThemedFileDownloadLinkComponent,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ export class FileSectionComponent implements OnInit {
+diff --git a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html
+index ced2851229..72cdbe5c53 100644
+--- a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html
++++ b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html
+@@ -1,6 +1,6 @@
+ <ds-metadata-field-wrapper [label]="label">
+   @for (objectPage of objects; track objectPage; let i = $index; let lastPage = $last) {
+-    <ng-container *ngVar="(objectPage | async) as representations">
++    @let representations = (objectPage | async);
+       @for (rep of representations; track rep; let last = $last) {
+         <div class="d-inline">
+           <ds-metadata-representation-loader [mdRepresentation]="rep"
+@@ -30,6 +30,5 @@
+           </div>
+         </div>
+       }
+-    </ng-container>
+   }
+ </ds-metadata-field-wrapper>
+diff --git a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
+index fc7f119363..91f267d869 100644
+--- a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
++++ b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
+@@ -22,7 +22,6 @@ import { map } from 'rxjs/operators';
+ import { ThemedLoadingComponent } from '../../../shared/loading/themed-loading.component';
+ import { MetadataFieldWrapperComponent } from '../../../shared/metadata-field-wrapper/metadata-field-wrapper.component';
+ import { MetadataRepresentationLoaderComponent } from '../../../shared/metadata-representation/metadata-representation-loader.component';
+-import { VarDirective } from '../../../shared/utils/var.directive';
+ import { AbstractIncrementalListComponent } from '../abstract-incremental-list/abstract-incremental-list.component';
+ 
+ @Component({
+@@ -34,7 +33,6 @@ import { AbstractIncrementalListComponent } from '../abstract-incremental-list/a
+     MetadataRepresentationLoaderComponent,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ /**
+diff --git a/src/app/item-page/simple/related-items/related-items-component.ts b/src/app/item-page/simple/related-items/related-items-component.ts
+index 7fc8b9bc71..be98bdf83d 100644
+--- a/src/app/item-page/simple/related-items/related-items-component.ts
++++ b/src/app/item-page/simple/related-items/related-items-component.ts
+@@ -4,9 +4,13 @@ import {
+   NgClass,
+ } from '@angular/common';
+ import {
++  afterNextRender,
++  ChangeDetectorRef,
+   Component,
+   ElementRef,
+   Inject,
++  inject,
++  Injector,
+   Input,
+   OnInit,
+   PLATFORM_ID,
+@@ -28,7 +32,6 @@ import { Observable } from 'rxjs';
+ import { ThemedLoadingComponent } from '../../../shared/loading/themed-loading.component';
+ import { MetadataFieldWrapperComponent } from '../../../shared/metadata-field-wrapper/metadata-field-wrapper.component';
+ import { ListableObjectComponentLoaderComponent } from '../../../shared/object-collection/shared/listable-object/listable-object-component-loader.component';
+-import { VarDirective } from '../../../shared/utils/var.directive';
+ import { AbstractIncrementalListComponent } from '../abstract-incremental-list/abstract-incremental-list.component';
+ 
+ @Component({
+@@ -42,7 +45,6 @@ import { AbstractIncrementalListComponent } from '../abstract-incremental-list/a
+     NgClass,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ /**
+@@ -91,6 +93,10 @@ export class RelatedItemsComponent extends AbstractIncrementalListComponent<Obse
+    */
+   fetchThumbnail: boolean;
+ 
++  protected cdr = inject(ChangeDetectorRef);
++
++  protected injector = inject(Injector);
++
+   constructor(public relationshipService: RelationshipDataService,
+               protected elementRef: ElementRef,
+               @Inject(APP_CONFIG) protected appConfig: AppConfig,
+@@ -101,11 +107,15 @@ export class RelatedItemsComponent extends AbstractIncrementalListComponent<Obse
+   }
+ 
+   ngOnInit(): void {
++    this.placeholderFontClass = 'hide-placeholder-text';
+     if (isPlatformBrowser(this.platformId)) {
+-      const width = this.elementRef.nativeElement.offsetWidth;
+-      this.placeholderFontClass = setPlaceHolderAttributes(width);
+-    } else {
+-      this.placeholderFontClass = 'hide-placeholder-text';
++      const placeholderFontClass = setPlaceHolderAttributes(this.elementRef.nativeElement.offsetWidth);
++      // Apply it after the first render. Until then keep the class rendered on the server, so that a
++      // hydrated page starts from the same DOM (NgClass only removes classes it has added itself).
++      afterNextRender(() => {
++        this.placeholderFontClass = placeholderFontClass;
++        this.cdr.markForCheck();
++      }, { injector: this.injector });
+     }
+     super.ngOnInit();
+   }
+diff --git a/src/app/item-page/simple/related-items/related-items.component.html b/src/app/item-page/simple/related-items/related-items.component.html
+index 2bfe384bb4..fa17fe78a2 100644
+--- a/src/app/item-page/simple/related-items/related-items.component.html
++++ b/src/app/item-page/simple/related-items/related-items.component.html
+@@ -1,6 +1,6 @@
+ <ds-metadata-field-wrapper [label]="label" [ngClass]="placeholderFontClass">
+   @for (objectPage of objects; track objectPage; let i = $index) {
+-    <ng-container *ngVar="(objectPage | async) as itemsRD">
++    @let itemsRD = (objectPage | async);
+       @for (item of itemsRD?.payload?.page; track item) {
+         <ds-listable-object-component-loader
+           [object]="item" [viewMode]="viewMode">
+@@ -25,6 +25,5 @@
+           }
+         </div>
+       }
+-    </ng-container>
+   }
+ </ds-metadata-field-wrapper>
+diff --git a/src/app/shared/file-download-link/themed-file-download-link.component.ts b/src/app/shared/file-download-link/themed-file-download-link.component.ts
+index 2735134294..f298c1f647 100644
+--- a/src/app/shared/file-download-link/themed-file-download-link.component.ts
++++ b/src/app/shared/file-download-link/themed-file-download-link.component.ts
+@@ -10,6 +10,9 @@ import { FileDownloadLinkComponent } from './file-download-link.component';
+ 
+ @Component({
+   selector: 'ds-file-download-link',
++  // ThemedComponent projects DOM nodes created outside Angular, which hydration
++  // cannot serialize (NG0503); this subtree is rendered on the client instead.
++  host: { ngSkipHydration: 'true' },
+   templateUrl: '../theme-support/themed.component.html',
+ })
+ export class ThemedFileDownloadLinkComponent extends ThemedComponent<FileDownloadLinkComponent> {
+diff --git a/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts b/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
+index 2416f77d09..8c29f6343a 100644
+--- a/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
++++ b/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
+@@ -33,7 +33,7 @@ describe('SubscribeMenuProvider', () => {
+     modalService = jasmine.createSpyObj('modalService', ['open']);
+ 
+     authService = jasmine.createSpyObj('authService', {
+-      getAuthenticatedUserFromStore: of({ id: 'mock-user-id' }),
++      getAuthenticatedUserFromStoreIfAuthenticated: of({ id: 'mock-user-id' }),
+     });
+ 
+     subscriptionsDataService = jasmine.createSpyObj('subscriptionsDataService', {
+@@ -86,5 +86,15 @@ describe('SubscribeMenuProvider', () => {
+           }
+         });
+     });
++
++    it('should not check the authorization for anonymous users', () => {
++      authService.getAuthenticatedUserFromStoreIfAuthenticated.and.returnValue(of(null));
++      let sections;
++
++      provider.getSectionsForContext(dso).subscribe((s) => sections = s);
++
++      expect(sections[0].visible).toBeFalse();
++      expect(authorizationService.isAuthorized).not.toHaveBeenCalled();
++    });
+   });
+ });
+diff --git a/src/app/shared/menu/providers/comcol-subscribe.menu.ts b/src/app/shared/menu/providers/comcol-subscribe.menu.ts
+index d952792eb1..56347708f4 100644
+--- a/src/app/shared/menu/providers/comcol-subscribe.menu.ts
++++ b/src/app/shared/menu/providers/comcol-subscribe.menu.ts
+@@ -15,11 +15,12 @@ import { AuthService } from '@dspace/core/auth/auth.service';
+ import { AuthorizationDataService } from '@dspace/core/data/feature-authorization/authorization-data.service';
+ import { FeatureID } from '@dspace/core/data/feature-authorization/feature-id';
+ import { SubscriptionsDataService } from '@dspace/core/data/subscriptions-data.service';
++import { EPerson } from '@dspace/core/eperson/models/eperson.model';
+ import { DSpaceObject } from '@dspace/core/shared/dspace-object.model';
++import { hasValue } from '@dspace/shared/utils/empty.util';
+ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+ import { TranslateService } from '@ngx-translate/core';
+ import {
+-  combineLatest,
+   Observable,
+   of,
+   Subject,
+@@ -64,11 +65,14 @@ export class SubscribeMenuProvider extends DSpaceObjectPageMenuProvider {
+ 
+     return this.refresh$.pipe(
+       startWith(null),
+-      switchMap(() => combineLatest([
+-        this.authorizationService.isAuthorized(FeatureID.CanSubscribe, dso.self),
+-        this.authService.getAuthenticatedUserFromStore().pipe(first()),
+-      ])),
+-      switchMap(([canSubscribe, user]) => {
++      // Only logged-in users can subscribe: don't ask the REST API about anonymous users
++      switchMap(() => this.authService.getAuthenticatedUserFromStoreIfAuthenticated().pipe(first())),
++      switchMap((user: EPerson) => hasValue(user)
++        ? this.authorizationService.isAuthorized(FeatureID.CanSubscribe, dso.self).pipe(
++          map((canSubscribe: boolean): [boolean, EPerson] => [canSubscribe, user]),
++        )
++        : of([false, null] as [boolean, EPerson])),
++      switchMap(([canSubscribe, user]: [boolean, EPerson]) => {
+         const baseSection = {
+           id: sectionId,
+           visible: false,
+diff --git a/src/app/shared/object-collection/object-collection.component.spec.ts b/src/app/shared/object-collection/object-collection.component.spec.ts
+index e7028232d2..3ebd888f72 100644
+--- a/src/app/shared/object-collection/object-collection.component.spec.ts
++++ b/src/app/shared/object-collection/object-collection.component.spec.ts
+@@ -78,6 +78,9 @@ describe('ObjectCollectionComponent', () => {
+   it('should set fallback placeholder font size during test', async () => {
+     objectCollectionComponent.currentMode$ = of(ViewMode.ListElement);
+     fixture.detectChanges();
++    // the font size class is set after the first render
++    await fixture.whenStable();
++    fixture.detectChanges();
+ 
+     const comp = fixture.debugElement.query(By.css('ds-object-list'));
+     expect(comp).not.toBeNull();
+diff --git a/src/app/shared/object-collection/object-collection.component.ts b/src/app/shared/object-collection/object-collection.component.ts
+index 0cda6af369..15c318b23c 100644
+--- a/src/app/shared/object-collection/object-collection.component.ts
++++ b/src/app/shared/object-collection/object-collection.component.ts
+@@ -4,11 +4,14 @@ import {
+   NgClass,
+ } from '@angular/common';
+ import {
++  afterNextRender,
+   ChangeDetectorRef,
+   Component,
+   ElementRef,
+   EventEmitter,
+   Inject,
++  inject,
++  Injector,
+   Input,
+   OnInit,
+   Output,
+@@ -205,6 +208,8 @@ export class ObjectCollectionComponent implements OnInit {
+    */
+   placeholderFontClass: string;
+ 
++  protected injector = inject(Injector);
++
+ 
+ 
+ 
+@@ -233,11 +238,15 @@ export class ObjectCollectionComponent implements OnInit {
+         map((params) => isEmpty(params?.view) ? ViewMode.ListElement : params.view),
+         distinctUntilChanged(),
+       );
++    this.placeholderFontClass = 'hide-placeholder-text';
+     if (isPlatformBrowser(this.platformId)) {
+-      const width = this.elementRef.nativeElement.offsetWidth;
+-      this.placeholderFontClass = setPlaceHolderAttributes(width);
+-    } else {
+-      this.placeholderFontClass = 'hide-placeholder-text';
++      const placeholderFontClass = setPlaceHolderAttributes(this.elementRef.nativeElement.offsetWidth);
++      // Apply it after the first render. Until then keep the class rendered on the server, so that a
++      // hydrated page starts from the same DOM (NgClass only removes classes it has added itself).
++      afterNextRender(() => {
++        this.placeholderFontClass = placeholderFontClass;
++        this.cdRef.markForCheck();
++      }, { injector: this.injector });
+     }
+   }
+ 
+diff --git a/src/app/shared/theme-support/themed.component.html b/src/app/shared/theme-support/themed.component.html
+index a39b288f0e..c3527abf25 100644
+--- a/src/app/shared/theme-support/themed.component.html
++++ b/src/app/shared/theme-support/themed.component.html
+@@ -1,5 +1,7 @@
+ <ng-template #vcr>
+ </ng-template>
+-<div #content>
+-  <ng-content></ng-content>
+-</div>
++@if (!contentProjected) {
++  <div #content>
++    <ng-content></ng-content>
++  </div>
++}
+diff --git a/src/app/shared/theme-support/themed.component.ts b/src/app/shared/theme-support/themed.component.ts
+index b965118056..6f6405e8e5 100644
+--- a/src/app/shared/theme-support/themed.component.ts
++++ b/src/app/shared/theme-support/themed.component.ts
+@@ -5,8 +5,10 @@ import {
+   ComponentRef,
+   ElementRef,
+   HostBinding,
++  inject,
+   OnChanges,
+   OnDestroy,
++  PendingTasks,
+   SimpleChanges,
+   ViewChild,
+   ViewContainerRef,
+@@ -28,6 +30,7 @@ import {
+ } from 'rxjs';
+ import {
+   catchError,
++  finalize,
+   map,
+   switchMap,
+   tap,
+@@ -45,6 +48,21 @@ export abstract class ThemedComponent<T extends object> implements AfterViewInit
+   @ViewChild('content') themedElementContent: ElementRef;
+   compRef: ComponentRef<T>;
+ 
++  /**
++   * Whether the content of this component has been handed over to the themed component. Once it
++   * has, the wrapper element for that content is removed from the template.
++   *
++   * The wrapper is removed through the template rather than by detaching the DOM node directly, so
++   * the server-rendered DOM keeps matching the template and Angular can hydrate it on the client.
++   */
++  contentProjected = false;
++
++  /**
++   * The element whose child nodes are projected into the themed component.
++   * Kept, because it leaves the template after the first render.
++   */
++  protected contentElement: ElementRef;
++
+   /**
+    * A reference to the themed component. Will start as undefined and emit every time the themed
+    * component is rendered
+@@ -57,6 +75,13 @@ export abstract class ThemedComponent<T extends object> implements AfterViewInit
+ 
+   protected inAndOutputNames: (keyof T & keyof this)[] = [];
+ 
++  /**
++   * Keeps the application from becoming stable while the themed component is being loaded.
++   * On the client, Angular removes the server-rendered DOM that was not hydrated once the application
++   * is stable, so the themed component has to be created before that to reuse its server-rendered DOM.
++   */
++  protected pendingTasks = inject(PendingTasks);
++
+   /**
+    * A data attribute on the ThemedComponent to indicate which theme the rendered component came from.
+    */
+@@ -134,10 +159,14 @@ export abstract class ThemedComponent<T extends object> implements AfterViewInit
+       ]);
+     }
+ 
+-    this.lazyLoadSub = this.lazyLoadObs.subscribe(([simpleChanges, constructor]: [SimpleChanges, GenericConstructor<T>]) => {
++    const removePendingTask = this.pendingTasks.add();
++    this.lazyLoadSub = this.lazyLoadObs.pipe(
++      finalize(removePendingTask),
++    ).subscribe(([simpleChanges, constructor]: [SimpleChanges, GenericConstructor<T>]) => {
+       this.destroyComponentInstance();
++      this.contentElement ??= this.themedElementContent;
+       this.compRef = this.vcr.createComponent(constructor, {
+-        projectableNodes: [this.themedElementContent.nativeElement.childNodes],
++        projectableNodes: [this.contentElement?.nativeElement.childNodes ?? []],
+       });
+       if (hasValue(simpleChanges)) {
+         this.ngOnChanges(simpleChanges);
+@@ -145,8 +174,8 @@ export abstract class ThemedComponent<T extends object> implements AfterViewInit
+         this.connectInputsAndOutputs();
+       }
+       this.compRef$.next(this.compRef);
++      this.contentProjected = true;
+       this.cdr.markForCheck();
+-      this.themedElementContent.nativeElement.remove();
+     });
+   }
+ 
+diff --git a/src/app/statistics/statistics.service.spec.ts b/src/app/statistics/statistics.service.spec.ts
+index 3d3b879a8a..2d3dc94739 100644
+--- a/src/app/statistics/statistics.service.spec.ts
++++ b/src/app/statistics/statistics.service.spec.ts
+@@ -5,6 +5,10 @@ import { SearchOptions } from '@dspace/core/shared/search/models/search-options.
+ import { HALEndpointServiceStub } from '@dspace/core/testing/hal-endpoint-service.stub';
+ import { getMockRequestService } from '@dspace/core/testing/request.service.mock';
+ import isEqual from 'lodash/isEqual';
++import {
++  BehaviorSubject,
++  of,
++} from 'rxjs';
+ 
+ import { StatisticsService } from './statistics.service';
+ 
+@@ -18,6 +22,9 @@ describe('StatisticsService', () => {
+     return new StatisticsService(
+       requestService,
+       halService,
++      { isStable: of(true) } as any,
++      { tokenInitialized$: new BehaviorSubject(true) } as any,
++      { runOutsideAngular: (fn: () => any) => fn() } as any,
+     );
+   }
+ 
+diff --git a/src/app/statistics/statistics.service.ts b/src/app/statistics/statistics.service.ts
+index de765672fd..6d835fa54b 100644
+--- a/src/app/statistics/statistics.service.ts
++++ b/src/app/statistics/statistics.service.ts
+@@ -1,20 +1,37 @@
+-import { Injectable } from '@angular/core';
++import {
++  ApplicationRef,
++  Injectable,
++  NgZone,
++} from '@angular/core';
+ import { RequestService } from '@dspace/core/data/request.service';
+ import { RestRequest } from '@dspace/core/data/rest-request.model';
+ import { DSpaceObject } from '@dspace/core/shared/dspace-object.model';
+ import { HALEndpointService } from '@dspace/core/shared/hal-endpoint.service';
+ import { SearchOptions } from '@dspace/core/shared/search/models/search-options.model';
++import { XSRFService } from '@dspace/core/xsrf/xsrf.service';
+ import {
+   hasValue,
+   isNotEmpty,
+ } from '@dspace/shared/utils/empty.util';
+ import {
++  combineLatest,
++  Observable,
++  race,
++} from 'rxjs';
++import {
++  first,
+   map,
++  switchMap,
+   take,
+ } from 'rxjs/operators';
+ 
+ import { TrackRequest } from './track-request.model';
+ 
++/**
++ * How long a statistics event waits at most for the app to become stable or the browser to be idle
++ */
++const MAX_DELAY_MS = 5000;
++
+ /**
+  * The statistics service
+  */
+@@ -24,15 +41,61 @@ export class StatisticsService {
+   constructor(
+     protected requestService: RequestService,
+     protected halService: HALEndpointService,
++    protected appRef: ApplicationRef,
++    protected xsrfService: XSRFService,
++    protected zone: NgZone,
+   ) {
+   }
+ 
++  /**
++   * Send the event once the page has been rendered, so that statistics never compete with the
++   * requests the page needs. The event is sent outside of Angular's zone, so it doesn't keep the app
++   * from becoming stable either. It also waits for the XSRF token, without which the POST request
++   * would not be sent at all.
++   */
+   private sendEvent(linkPath: string, body: any) {
+     const requestId = this.requestService.generateRequestId();
+-    this.halService.getEndpoint(linkPath).pipe(
+-      map((endpoint: string) => new TrackRequest(requestId, endpoint, JSON.stringify(body))),
+-      take(1), // otherwise the previous events will fire again
+-    ).subscribe((request: RestRequest) => this.requestService.send(request));
++    this.zone.runOutsideAngular(() => {
++      this.pageRendered$().pipe(
++        switchMap(() => this.halService.getEndpoint(linkPath)),
++        map((endpoint: string) => new TrackRequest(requestId, endpoint, JSON.stringify(body))),
++        take(1), // otherwise the previous events will fire again
++      ).subscribe((request: RestRequest) => this.zone.runOutsideAngular(() => this.requestService.send(request)));
++    });
++  }
++
++  /**
++   * Emits once the XSRF token has been initialized and either the app is stable or the browser
++   * has been idle (at the latest after {@link MAX_DELAY_MS}). The app doesn't always become stable
++   * (e.g. when some component polls), hence the idle callback.
++   */
++  private pageRendered$(): Observable<unknown> {
++    return combineLatest([
++      race(
++        this.appRef.isStable.pipe(first((stable: boolean) => stable)),
++        this.browserIdle$(),
++      ),
++      this.xsrfService.tokenInitialized$.pipe(first((initialized: boolean) => initialized)),
++    ]).pipe(take(1));
++  }
++
++  /**
++   * Emits once, when the browser is idle, or after {@link MAX_DELAY_MS} where idle callbacks are
++   * not supported
++   */
++  private browserIdle$(): Observable<void> {
++    return new Observable<void>((subscriber) => {
++      const done = () => {
++        subscriber.next();
++        subscriber.complete();
++      };
++      if (typeof requestIdleCallback === 'function') {
++        const handle = requestIdleCallback(done, { timeout: MAX_DELAY_MS });
++        return () => cancelIdleCallback(handle);
++      }
++      const handle = setTimeout(done, MAX_DELAY_MS);
++      return () => clearTimeout(handle);
++    });
+   }
+ 
+   /**
+diff --git a/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts b/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts
+index 2ead50be7e..c3d4e65d0c 100644
+--- a/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts
++++ b/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts
+@@ -5,6 +5,7 @@ import {
+ import {
+   Component,
+   Inject,
++  NgZone,
+   OnDestroy,
+   OnInit,
+   PLATFORM_ID,
+@@ -24,6 +25,7 @@ import {
+   BehaviorSubject,
+   EMPTY,
+   interval,
++  Observable,
+   Subscription,
+ } from 'rxjs';
+ import {
+@@ -75,6 +77,7 @@ export class SystemWideAlertBannerComponent implements OnInit, OnDestroy {
+     @Inject(PLATFORM_ID) protected platformId: any,
+     protected systemWideAlertDataService: SystemWideAlertDataService,
+     protected notificationsService: NotificationsService,
++    protected ngZone: NgZone,
+   ) {
+   }
+ 
+@@ -96,7 +99,11 @@ export class SystemWideAlertBannerComponent implements OnInit, OnDestroy {
+           if (timeDifference > 0) {
+             this.allocateTimeUnits(timeDifference);
+             if (isPlatformBrowser(this.platformId)) {
+-              return interval(1000);
++              // Tick outside Angular: a pending interval keeps the application from becoming
++              // stable, and Angular only finishes hydration once it is stable.
++              return new Observable<number>((subscriber) => this.ngZone.runOutsideAngular(
++                () => interval(1000).subscribe(subscriber),
++              ));
+             } else {
+               return EMPTY;
+             }
+@@ -110,7 +117,7 @@ export class SystemWideAlertBannerComponent implements OnInit, OnDestroy {
+         return EMPTY;
+       }),
+     ).subscribe(() => {
+-      this.setTimeDifference(this.systemWideAlert$.getValue().countdownTo);
++      this.ngZone.run(() => this.setTimeDifference(this.systemWideAlert$.getValue().countdownTo));
+     }));
+   }
+ 
+diff --git a/src/modules/app/browser-app.config.ts b/src/modules/app/browser-app.config.ts
+index 03620d0425..850df6db47 100644
+--- a/src/modules/app/browser-app.config.ts
++++ b/src/modules/app/browser-app.config.ts
+@@ -15,7 +15,10 @@ import {
+   provideAppInitializer,
+   TransferState,
+ } from '@angular/core';
+-import { provideClientHydration } from '@angular/platform-browser';
++import {
++  provideClientHydration,
++  withNoHttpTransferCache,
++} from '@angular/platform-browser';
+ import { provideAnimations } from '@angular/platform-browser/animations';
+ import { AuthService } from '@dspace/core/auth/auth.service';
+ import { AuthRequestService } from '@dspace/core/auth/auth-request.service';
+@@ -87,7 +90,7 @@ export const browserAppConfig: ApplicationConfig = mergeApplicationConfig({
+   providers: [
+     provideHttpClient(withInterceptorsFromDi()),
+     provideAnimations(),
+-    provideClientHydration(),
++    provideClientHydration(withNoHttpTransferCache()),
+     importProvidersFrom(
+       // forRoot ensures the providers are only created once
+       Angulartics2RouterlessModule.forRoot(),
+diff --git a/src/modules/app/browser-init.service.ts b/src/modules/app/browser-init.service.ts
+index 524229d8bb..c2bccf70f8 100644
+--- a/src/modules/app/browser-init.service.ts
++++ b/src/modules/app/browser-init.service.ts
+@@ -6,8 +6,11 @@
+  * http://www.dspace.org/license/
+  */
+ import {
++  ApplicationRef,
+   Inject,
++  inject,
+   Injectable,
++  NgZone,
+   TransferState,
+ } from '@angular/core';
+ import {
+@@ -22,27 +25,43 @@ import {
+ import { BuildConfig } from '@dspace/config/build-config.interface';
+ import { extendEnvironmentWithAppConfig } from '@dspace/config/config.util';
+ import { DefaultAppConfig } from '@dspace/config/default-app-config';
++import { AuthActionTypes } from '@dspace/core/auth/auth.actions';
+ import { AuthService } from '@dspace/core/auth/auth.service';
++import { AuthMethod } from '@dspace/core/auth/models/auth.method';
++import { AuthMethodType } from '@dspace/core/auth/models/auth.method-type';
+ import { OrejimeService } from '@dspace/core/cookies/orejime.service';
+ import { coreSelector } from '@dspace/core/core.selectors';
+ import { CorrelationIdService } from '@dspace/core/correlation-id/correlation-id.service';
+ import { RequestService } from '@dspace/core/data/request.service';
+ import { RootDataService } from '@dspace/core/data/root-data.service';
++import { ServerResponseReplayService } from '@dspace/core/data/server-response-replay.service';
+ import { LocaleService } from '@dspace/core/locale/locale.service';
+ import { HeadTagService } from '@dspace/core/metadata/head-tag.service';
+ import { StoreActionTypes } from '@dspace/core/ngrx/type';
+ import { HALEndpointService } from '@dspace/core/shared/hal-endpoint.service';
+-import { isNotEmpty } from '@dspace/shared/utils/empty.util';
++import { LeaveZoneScheduler } from '@dspace/core/utilities/leave-zone.scheduler';
++import {
++  hasValue,
++  isNotEmpty,
++} from '@dspace/shared/utils/empty.util';
++import {
++  Actions,
++  ofType,
++} from '@ngrx/effects';
+ import { Store } from '@ngrx/store';
+ import { TranslateService } from '@ngx-translate/core';
+ import {
++  asyncScheduler,
+   firstValueFrom,
+   lastValueFrom,
++  merge,
+   Subscription,
++  timer,
+ } from 'rxjs';
+ import {
+   filter,
+   find,
++  first,
+   map,
+ } from 'rxjs/operators';
+ 
+@@ -59,6 +78,22 @@ import { MatomoService } from '../../app/statistics/matomo.service';
+ import { StoreAction } from '../../app/store.actions';
+ import { environment } from '../../environments/environment';
+ 
++/**
++ * Authentication methods that can't leave a session cookie of the REST API in the browser.
++ * When only these are enabled, the browser's authentication status check (sent with credentials)
++ * gets the same answer the server got.
++ */
++const METHODS_WITHOUT_SESSION_COOKIE: AuthMethodType[] = [
++  AuthMethodType.Password,
++  AuthMethodType.Ldap,
++  AuthMethodType.Ip,
++];
++
++/**
++ * Upper limit for replaying server responses, in case the app doesn't become stable
++ */
++const SERVER_RESPONSE_REPLAY_MAX_MS = 10000;
++
+ /**
+  * Performs client-side initialization.
+  */
+@@ -67,6 +102,16 @@ export class BrowserInitService extends InitService {
+ 
+   sub: Subscription;
+ 
++  /**
++   * Whether the store was rehydrated with the state transferred from the server
++   */
++  private rehydrated = false;
++
++  private readonly serverResponseReplay = inject(ServerResponseReplayService);
++  private readonly appRef = inject(ApplicationRef);
++  private readonly actions$ = inject(Actions);
++  private readonly zone = inject(NgZone);
++
+   constructor(
+     protected store: Store<AppState>,
+     protected correlationIdService: CorrelationIdService,
+@@ -153,6 +198,7 @@ export class BrowserInitService extends InitService {
+     if (this.appConfig.ssr.transferState) {
+       const state = this.transferState.get<any>(InitService.NGRX_STATE, null);
+       this.transferState.remove(InitService.NGRX_STATE);
++      this.startServerResponseReplay(state);
+       this.store.dispatch(new StoreAction(StoreActionTypes.REHYDRATE, state));
+       return lastValueFrom(
+         this.store.select(coreSelector).pipe(
+@@ -165,6 +211,40 @@ export class BrowserInitService extends InitService {
+     }
+   }
+ 
++  /**
++   * Let the requests the app sends while it bootstraps on top of the server-rendered page be
++   * answered with the responses the server got for them, see {@link ServerResponseReplayService}.
++   * Only done when the browser has the same session as the server. The replay stops when the app
++   * becomes stable, when the user navigates, or when the authentication changes.
++   *
++   * @param state the state transferred from the server
++   */
++  private startServerResponseReplay(state: any): void {
++    const core = state?.core;
++    if (!hasValue(core) || !this.authService.hasSameTokenAsServer(core.auth?.authToken)) {
++      return;
++    }
++    this.rehydrated = true;
++    const authMethods: AuthMethod[] = core.auth?.authMethods ?? [];
++    const replayCredentialed = isNotEmpty(authMethods) && authMethods.every(
++      (method: AuthMethod) => METHODS_WITHOUT_SESSION_COOKIE.includes(method.authMethodType));
++    this.serverResponseReplay.start(core['data/request'], replayCredentialed);
++
++    merge(
++      this.appRef.isStable.pipe(filter((stable: boolean) => stable)),
++      this.router.events.pipe(filter((event) => event instanceof NavigationStart && (event as NavigationStart).id > 1)),
++      this.actions$.pipe(ofType(
++        AuthActionTypes.AUTHENTICATE,
++        AuthActionTypes.AUTHENTICATED_ERROR,
++        AuthActionTypes.RETRIEVE_TOKEN,
++        AuthActionTypes.REFRESH_TOKEN,
++        AuthActionTypes.LOG_OUT,
++      )),
++      // outside of Angular's zone, otherwise the timer itself would keep the app from becoming stable
++      timer(SERVER_RESPONSE_REPLAY_MAX_MS, new LeaveZoneScheduler(this.zone, asyncScheduler)),
++    ).pipe(first()).subscribe(() => this.serverResponseReplay.stop());
++  }
++
+   private trackAuthTokenExpiration(): void {
+     this.authService.trackTokenExpiration();
+   }
+@@ -233,8 +313,11 @@ export class BrowserInitService extends InitService {
+    */
+   protected listenForRouteChanges(): void {
+     // we'll always be too late for the first NavigationStart event with the router subscribe below,
+-    // so this statement is for the very first route operation.
+-    this.rootDataService.invalidateRootCache();
++    // so this statement is for the very first route operation. When the store was rehydrated, the
++    // server has just retrieved the root endpoint for this route, so there's no need to check again.
++    if (!this.rehydrated) {
++      this.rootDataService.invalidateRootCache();
++    }
+ 
+     this.router.events.pipe(
+       filter(event => event instanceof NavigationStart),
+diff --git a/src/modules/app/server-app.config.ts b/src/modules/app/server-app.config.ts
+index 6847c27cc9..0aaff98642 100644
+--- a/src/modules/app/server-app.config.ts
++++ b/src/modules/app/server-app.config.ts
+@@ -11,6 +11,10 @@ import {
+   mergeApplicationConfig,
+   TransferState,
+ } from '@angular/core';
++import {
++  provideClientHydration,
++  withNoHttpTransferCache,
++} from '@angular/platform-browser';
+ import { provideAnimations } from '@angular/platform-browser/animations';
+ import { provideServerRendering } from '@angular/ssr';
+ import { AuthService } from '@dspace/core/auth/auth.service';
+@@ -73,6 +77,9 @@ export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
+     provideHttpClient(withInterceptorsFromDi()),
+     provideAnimations(),
+     provideServerRendering(),
++    // The server must annotate the HTML (ngh attributes, __nghData__),
++    // otherwise the browser cannot hydrate it and renders the page again.
++    provideClientHydration(withNoHttpTransferCache()),
+     importProvidersFrom(
+       StoreModule.forFeature('core', coreReducers, storeModuleConfig as StoreConfig<CoreState, Action>),
+       EffectsModule.forFeature(coreEffects),
+diff --git a/src/modules/app/server-init.service.ts b/src/modules/app/server-init.service.ts
+index f203389f0f..15993ebd91 100644
+--- a/src/modules/app/server-init.service.ts
++++ b/src/modules/app/server-init.service.ts
+@@ -7,6 +7,7 @@
+  */
+ import {
+   Inject,
++  inject,
+   Injectable,
+   TransferState,
+ } from '@angular/core';
+@@ -18,8 +19,16 @@ import {
+ } from '@dspace/config/app-config.interface';
+ import { BuildConfig } from '@dspace/config/build-config.interface';
+ import { CorrelationIdService } from '@dspace/core/correlation-id/correlation-id.service';
++import { ConfigurationDataService } from '@dspace/core/data/configuration-data.service';
+ import { LocaleService } from '@dspace/core/locale/locale.service';
+ import { HeadTagService } from '@dspace/core/metadata/head-tag.service';
++import { HALEndpointService } from '@dspace/core/shared/hal-endpoint.service';
++import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
++import {
++  MATOMO_ENABLED,
++  MATOMO_SITE_ID,
++  MATOMO_TRACKER_URL,
++} from '@dspace/core/statistics/models/matomo-type';
+ import { isEmpty } from '@dspace/shared/utils/empty.util';
+ import { Store } from '@ngrx/store';
+ import { TranslateService } from '@ngx-translate/core';
+@@ -35,11 +44,27 @@ import { ThemeService } from '../../app/shared/theme-support/theme.service';
+ import { Angulartics2DSpace } from '../../app/statistics/angulartics/dspace-provider';
+ import { environment } from '../../environments/environment';
+ 
++/**
++ * Configuration properties the browser always requests while it bootstraps (Google Analytics,
++ * Matomo and the cookie consent / registration verification settings). The server retrieves them
++ * while rendering, so they are transferred to the browser with the rest of the request cache.
++ */
++const CONFIG_PROPERTIES_FOR_BROWSER: string[] = [
++  'google.analytics.key',
++  MATOMO_ENABLED,
++  MATOMO_SITE_ID,
++  MATOMO_TRACKER_URL,
++  'registration.verification.enabled',
++];
++
+ /**
+  * Performs server-side initialization.
+  */
+ @Injectable()
+ export class ServerInitService extends InitService {
++
++  private readonly configurationDataService = inject(ConfigurationDataService);
++  private readonly halService = inject(HALEndpointService);
+   constructor(
+     protected store: Store<AppState>,
+     protected correlationIdService: CorrelationIdService,
+@@ -74,6 +99,7 @@ export class ServerInitService extends InitService {
+       this.checkAuthenticationToken();
+       this.saveAppConfigForCSR();
+       this.saveAppState();
++      this.prefetchForBrowser();
+       this.initCorrelationId();
+ 
+       this.checkEnvironment();
+@@ -102,7 +128,7 @@ export class ServerInitService extends InitService {
+    * @private
+    */
+   private saveAppState() {
+-    if (this.appConfig.ssr.transferState && (isEmpty(this.appConfig.rest.ssrBaseUrl) || this.appConfig.ssr.replaceRestUrl)) {
++    if (this.isAppStateTransferred()) {
+       this.transferState.onSerialize(InitService.NGRX_STATE, () => {
+         let state;
+         this.store.pipe(take(1)).subscribe((saveState: any) => {
+@@ -114,6 +140,28 @@ export class ServerInitService extends InitService {
+     }
+   }
+ 
++  /**
++   * Retrieve what the browser needs right after bootstrapping, but the server-side rendering itself
++   * doesn't: the configuration properties in {@link CONFIG_PROPERTIES_FOR_BROWSER} and the endpoint
++   * view events are sent to. They end up in the transferred request cache, so the browser doesn't
++   * have to request them. Only useful when the state is transferred.
++   * @private
++   */
++  private prefetchForBrowser(): void {
++    if (!this.isAppStateTransferred()) {
++      return;
++    }
++    CONFIG_PROPERTIES_FOR_BROWSER.forEach((property: string) =>
++      this.configurationDataService.findByPropertyName(property).pipe(
++        getFirstCompletedRemoteData(),
++      ).subscribe());
++    this.halService.getEndpoint('/statistics/viewevents').pipe(take(1)).subscribe();
++  }
++
++  private isAppStateTransferred(): boolean {
++    return this.appConfig.ssr.transferState && (isEmpty(this.appConfig.rest.ssrBaseUrl) || this.appConfig.ssr.replaceRestUrl);
++  }
++
+   private saveAppConfigForCSR(): void {
+     this.transferState.set<AppConfig>(
+       APP_CONFIG_STATE,
+diff --git a/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts b/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
+index 552c121b6a..20c38d5536 100644
+--- a/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
++++ b/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
+@@ -6,7 +6,6 @@ import { TopLevelCommunityListComponent as BaseComponent } from '../../../../../
+ import { ErrorComponent } from '../../../../../app/shared/error/error.component';
+ import { ThemedLoadingComponent } from '../../../../../app/shared/loading/themed-loading.component';
+ import { ObjectCollectionComponent } from '../../../../../app/shared/object-collection/object-collection.component';
+-import { VarDirective } from '../../../../../app/shared/utils/var.directive';
+ 
+ @Component({
+   selector: 'ds-themed-top-level-community-list',
+@@ -20,7 +19,6 @@ import { VarDirective } from '../../../../../app/shared/utils/var.directive';
+     ObjectCollectionComponent,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ export class TopLevelCommunityListComponent extends BaseComponent {
+diff --git a/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts b/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts
+index 1fd701b9e0..674c373c0e 100644
+--- a/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts
++++ b/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts
+@@ -8,7 +8,6 @@ import { ThemedFileDownloadLinkComponent } from '../../../../../../../app/shared
+ import { ThemedLoadingComponent } from '../../../../../../../app/shared/loading/themed-loading.component';
+ import { MetadataFieldWrapperComponent } from '../../../../../../../app/shared/metadata-field-wrapper/metadata-field-wrapper.component';
+ import { FileSizePipe } from '../../../../../../../app/shared/utils/file-size-pipe';
+-import { VarDirective } from '../../../../../../../app/shared/utils/var.directive';
+ 
+ 
+ @Component({
+@@ -23,7 +22,6 @@ import { VarDirective } from '../../../../../../../app/shared/utils/var.directiv
+     ThemedFileDownloadLinkComponent,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ export class FileSectionComponent extends BaseComponent {
+diff --git a/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts b/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
+index 75b80357a6..22c123e91f 100644
+--- a/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
++++ b/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
+@@ -6,7 +6,6 @@ import { MetadataRepresentationListComponent as BaseComponent } from '../../../.
+ import { ThemedLoadingComponent } from '../../../../../../app/shared/loading/themed-loading.component';
+ import { MetadataFieldWrapperComponent } from '../../../../../../app/shared/metadata-field-wrapper/metadata-field-wrapper.component';
+ import { MetadataRepresentationLoaderComponent } from '../../../../../../app/shared/metadata-representation/metadata-representation-loader.component';
+-import { VarDirective } from '../../../../../../app/shared/utils/var.directive';
+ 
+ @Component({
+   selector: 'ds-themed-metadata-representation-list',
+@@ -18,7 +17,6 @@ import { VarDirective } from '../../../../../../app/shared/utils/var.directive';
+     MetadataRepresentationLoaderComponent,
+     ThemedLoadingComponent,
+     TranslateModule,
+-    VarDirective,
+   ],
+ })
+ export class MetadataRepresentationListComponent extends BaseComponent {

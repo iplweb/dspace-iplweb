@@ -1,0 +1,755 @@
+dspace-iplweb (EXPERIMENT, branch "turbo", not for release): DSpace branch
+page-endpoints (prototype): /api/pages/... returns, in one response, all REST
+responses a UI page needs. Pairs with the frontend PagePrefetch patch.
+
+---
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/PageRestController.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/PageRestController.java
+new file mode 100644
+index 0000000000..74dc639db9
+--- /dev/null
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/PageRestController.java
+@@ -0,0 +1,122 @@
++/**
++ * The contents of this file are subject to the license and copyright
++ * detailed in the LICENSE and NOTICE files at the root of the source
++ * tree and available online at
++ *
++ * http://www.dspace.org/license/
++ */
++package org.dspace.app.rest;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.sql.SQLException;
++import java.util.List;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.ArrayNode;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import jakarta.servlet.ServletException;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
++import org.apache.logging.log4j.LogManager;
++import org.apache.logging.log4j.Logger;
++import org.dspace.app.rest.pages.CapturedResponse;
++import org.dspace.app.rest.pages.InternalRequest;
++import org.dspace.app.rest.pages.PageRecipes;
++import org.dspace.app.rest.utils.ContextUtil;
++import org.dspace.core.Context;
++import org.dspace.services.RequestService;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.MediaType;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++import org.springframework.web.servlet.DispatcherServlet;
++
++/**
++ * Page endpoint (prototype): answers, in one response, the REST requests a page of the user
++ * interface would otherwise send one by one.
++ *
++ * <p>{@code GET /api/pages?path=/items/<uuid>&app=true} runs every request of the page's
++ * recipe ({@link PageRecipes}) inside this request, through the same controllers, converters
++ * and authorization checks as a normal REST call, with one DSpace Context, and returns
++ * their responses:</p>
++ *
++ * <pre>
++ * {"path": "/items/…", "resources": [
++ *   {"href": "/api/core/items/…?embed=…", "status": 200, "body": {…HAL…}},
++ *   {"href": "/api/ldn/notifyrequests/…", "status": 401, "body": {…}}]}
++ * </pre>
++ *
++ * <p>The client uses the responses instead of sending the same requests. Each one is what
++ * the visitor would get by sending it: they are made with the visitor's authentication.</p>
++ */
++@RestController
++@RequestMapping("/api/pages")
++public class PageRestController {
++
++    private static final Logger log = LogManager.getLogger();
++
++    @Autowired
++    private PageRecipes recipes;
++
++    @Autowired
++    private DispatcherServlet dispatcherServlet;
++
++    @Autowired
++    private RequestService requestService;
++
++    private final ObjectMapper mapper = new ObjectMapper();
++
++    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
++    public JsonNode page(@RequestParam("path") String path,
++                         @RequestParam(name = "app", defaultValue = "false") boolean app,
++                         HttpServletRequest request, HttpServletResponse response) throws SQLException {
++        Context context = ContextUtil.obtainContext(request);
++        List<String> requests = recipes.requestsFor(context, path, app);
++
++        ObjectNode result = mapper.createObjectNode();
++        result.put("path", path);
++        ArrayNode resources = result.putArray("resources");
++        try {
++            for (String href : requests) {
++                resources.add(run(request, response, href));
++            }
++        } finally {
++            // Inner requests replaced the request DSpace code sees as the current one
++            requestService.startRequest(request, response);
++        }
++        return result;
++    }
++
++    private ObjectNode run(HttpServletRequest outer, HttpServletResponse outerResponse, String href) {
++        InternalRequest inner = new InternalRequest(outer, href, List.of(ContextUtil.DSPACE_CONTEXT));
++        CapturedResponse captured = new CapturedResponse(outerResponse);
++        ObjectNode resource = mapper.createObjectNode();
++        resource.put("href", href);
++        try {
++            // Code that reads the current request (projections, embeds) must see the inner one
++            requestService.startRequest(inner, captured);
++            dispatcherServlet.service(inner, captured);
++            resource.put("status", captured.getStatus());
++            byte[] body = captured.getBody();
++            if (body.length > 0) {
++                resource.set("body", mapper.readTree(new String(body, StandardCharsets.UTF_8)));
++            } else if (captured.getStatus() >= 400) {
++                // sendError() leaves the body to the servlet container's error page; give the
++                // client the same fields that page has
++                ObjectNode error = resource.putObject("body");
++                error.put("status", captured.getStatus());
++                error.put("message", captured.getErrorMessage());
++                error.put("path", inner.getRequestURI());
++            }
++        } catch (ServletException | IOException | RuntimeException e) {
++            // One failing request must not fail the page: the client sends it again itself
++            log.error("Page request {} failed", href, e);
++            resource.put("status", HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
++        }
++        return resource;
++    }
++}
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/CapturedResponse.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/CapturedResponse.java
+new file mode 100644
+index 0000000000..f441895a60
+--- /dev/null
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/CapturedResponse.java
+@@ -0,0 +1,215 @@
++/**
++ * The contents of this file are subject to the license and copyright
++ * detailed in the LICENSE and NOTICE files at the root of the source
++ * tree and available online at
++ *
++ * http://www.dspace.org/license/
++ */
++package org.dspace.app.rest.pages;
++
++import java.io.ByteArrayOutputStream;
++import java.io.OutputStreamWriter;
++import java.io.PrintWriter;
++import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.Collection;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++
++import jakarta.servlet.ServletOutputStream;
++import jakarta.servlet.WriteListener;
++import jakarta.servlet.http.HttpServletResponse;
++import jakarta.servlet.http.HttpServletResponseWrapper;
++
++/**
++ * Collects the status, headers and body an endpoint writes, instead of sending them.
++ * Nothing reaches the outer response.
++ */
++public class CapturedResponse extends HttpServletResponseWrapper {
++
++    private final ByteArrayOutputStream body = new ByteArrayOutputStream();
++    private final Map<String, List<String>> headers = new LinkedHashMap<>();
++    private int status = SC_OK;
++    private String errorMessage;
++    private String contentType;
++    private ServletOutputStream outputStream;
++    private PrintWriter writer;
++
++    public CapturedResponse(HttpServletResponse outer) {
++        super(outer);
++    }
++
++    public int getStatus() {
++        return status;
++    }
++
++    public String getErrorMessage() {
++        return errorMessage;
++    }
++
++    @Override
++    public String getContentType() {
++        return contentType;
++    }
++
++    public byte[] getBody() {
++        if (writer != null) {
++            writer.flush();
++        }
++        return body.toByteArray();
++    }
++
++    @Override
++    public void setStatus(int sc) {
++        this.status = sc;
++    }
++
++    @Override
++    public void sendError(int sc) {
++        this.status = sc;
++    }
++
++    @Override
++    public void sendError(int sc, String msg) {
++        this.status = sc;
++        this.errorMessage = msg;
++    }
++
++    @Override
++    public void sendRedirect(String location) {
++        this.status = SC_FOUND;
++        setHeader("Location", location);
++    }
++
++    @Override
++    public void setContentType(String type) {
++        this.contentType = type;
++    }
++
++    @Override
++    public void setContentLength(int len) {
++        // The length of the captured body is known from the body itself
++    }
++
++    @Override
++    public void setContentLengthLong(long len) {
++        // The length of the captured body is known from the body itself
++    }
++
++    @Override
++    public void setHeader(String name, String value) {
++        List<String> values = new ArrayList<>();
++        values.add(value);
++        headers.put(name.toLowerCase(Locale.ROOT), values);
++    }
++
++    @Override
++    public void addHeader(String name, String value) {
++        headers.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(value);
++    }
++
++    @Override
++    public void setIntHeader(String name, int value) {
++        setHeader(name, Integer.toString(value));
++    }
++
++    @Override
++    public void addIntHeader(String name, int value) {
++        addHeader(name, Integer.toString(value));
++    }
++
++    @Override
++    public void setDateHeader(String name, long date) {
++        setHeader(name, Long.toString(date));
++    }
++
++    @Override
++    public void addDateHeader(String name, long date) {
++        addHeader(name, Long.toString(date));
++    }
++
++    @Override
++    public boolean containsHeader(String name) {
++        return headers.containsKey(name.toLowerCase(Locale.ROOT));
++    }
++
++    @Override
++    public String getHeader(String name) {
++        List<String> values = headers.get(name.toLowerCase(Locale.ROOT));
++        return values == null || values.isEmpty() ? null : values.get(0);
++    }
++
++    @Override
++    public Collection<String> getHeaders(String name) {
++        List<String> values = headers.get(name.toLowerCase(Locale.ROOT));
++        return values == null ? List.of() : values;
++    }
++
++    @Override
++    public Collection<String> getHeaderNames() {
++        return headers.keySet();
++    }
++
++    @Override
++    public ServletOutputStream getOutputStream() {
++        if (outputStream == null) {
++            outputStream = new ServletOutputStream() {
++                @Override
++                public boolean isReady() {
++                    return true;
++                }
++
++                @Override
++                public void setWriteListener(WriteListener writeListener) {
++                    throw new UnsupportedOperationException("Captured responses are written synchronously");
++                }
++
++                @Override
++                public void write(int b) {
++                    body.write(b);
++                }
++
++                @Override
++                public void write(byte[] b, int off, int len) {
++                    body.write(b, off, len);
++                }
++            };
++        }
++        return outputStream;
++    }
++
++    @Override
++    public PrintWriter getWriter() {
++        if (writer == null) {
++            writer = new PrintWriter(new OutputStreamWriter(body, StandardCharsets.UTF_8));
++        }
++        return writer;
++    }
++
++    @Override
++    public boolean isCommitted() {
++        return false;
++    }
++
++    @Override
++    public void flushBuffer() {
++        if (writer != null) {
++            writer.flush();
++        }
++    }
++
++    @Override
++    public void reset() {
++        resetBuffer();
++        headers.clear();
++        status = SC_OK;
++        errorMessage = null;
++    }
++
++    @Override
++    public void resetBuffer() {
++        body.reset();
++    }
++}
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/InternalRequest.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/InternalRequest.java
+new file mode 100644
+index 0000000000..0ad4d23e09
+--- /dev/null
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/InternalRequest.java
+@@ -0,0 +1,205 @@
++/**
++ * The contents of this file are subject to the license and copyright
++ * detailed in the LICENSE and NOTICE files at the root of the source
++ * tree and available online at
++ *
++ * http://www.dspace.org/license/
++ */
++package org.dspace.app.rest.pages;
++
++import java.io.ByteArrayInputStream;
++import java.net.URLDecoder;
++import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.Enumeration;
++import java.util.HashMap;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++
++import jakarta.servlet.DispatcherType;
++import jakarta.servlet.ReadListener;
++import jakarta.servlet.ServletInputStream;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletRequestWrapper;
++
++/**
++ * A GET request to another REST endpoint, made inside the current request. It keeps the
++ * headers of the outer request (so authentication and locale stay the same), but has its
++ * own path, query string, parameters and attributes. Only the attributes named in
++ * {@code sharedAttributes} (the DSpace Context) are taken from the outer request.
++ */
++public class InternalRequest extends HttpServletRequestWrapper {
++
++    private final String path;
++    private final String queryString;
++    private final Map<String, String[]> parameters;
++    private final Map<String, Object> attributes = new HashMap<>();
++
++    /**
++     * @param outer            the request being handled
++     * @param pathAndQuery     path below the context path, e.g. {@code /api/core/items/x?embed=y}
++     * @param sharedAttributes attributes of the outer request the inner request sees
++     */
++    public InternalRequest(HttpServletRequest outer, String pathAndQuery, List<String> sharedAttributes) {
++        super(outer);
++        int q = pathAndQuery.indexOf('?');
++        this.path = q < 0 ? pathAndQuery : pathAndQuery.substring(0, q);
++        this.queryString = q < 0 ? null : pathAndQuery.substring(q + 1);
++        this.parameters = parseQuery(queryString);
++        for (String name : sharedAttributes) {
++            Object value = outer.getAttribute(name);
++            if (value != null) {
++                attributes.put(name, value);
++            }
++        }
++    }
++
++    private static Map<String, String[]> parseQuery(String query) {
++        Map<String, List<String>> values = new LinkedHashMap<>();
++        if (query != null && !query.isEmpty()) {
++            for (String pair : query.split("&")) {
++                if (pair.isEmpty()) {
++                    continue;
++                }
++                int eq = pair.indexOf('=');
++                String name = URLDecoder.decode(eq < 0 ? pair : pair.substring(0, eq), StandardCharsets.UTF_8);
++                String value = eq < 0 ? "" : URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
++                values.computeIfAbsent(name, k -> new ArrayList<>()).add(value);
++            }
++        }
++        Map<String, String[]> result = new LinkedHashMap<>();
++        values.forEach((k, v) -> result.put(k, v.toArray(new String[0])));
++        return Collections.unmodifiableMap(result);
++    }
++
++    @Override
++    public String getMethod() {
++        return "GET";
++    }
++
++    @Override
++    public DispatcherType getDispatcherType() {
++        return DispatcherType.REQUEST;
++    }
++
++    @Override
++    public String getRequestURI() {
++        return getContextPath() + path;
++    }
++
++    @Override
++    public StringBuffer getRequestURL() {
++        HttpServletRequest outer = (HttpServletRequest) getRequest();
++        StringBuffer url = new StringBuffer();
++        url.append(outer.getScheme()).append("://").append(outer.getServerName());
++        int port = outer.getServerPort();
++        if (port > 0 && !(port == 80 && "http".equals(outer.getScheme()))
++            && !(port == 443 && "https".equals(outer.getScheme()))) {
++            url.append(':').append(port);
++        }
++        return url.append(getRequestURI());
++    }
++
++    @Override
++    public String getServletPath() {
++        return path;
++    }
++
++    @Override
++    public String getPathInfo() {
++        return null;
++    }
++
++    @Override
++    public String getQueryString() {
++        return queryString;
++    }
++
++    @Override
++    public String getParameter(String name) {
++        String[] values = parameters.get(name);
++        return values == null || values.length == 0 ? null : values[0];
++    }
++
++    @Override
++    public Map<String, String[]> getParameterMap() {
++        return parameters;
++    }
++
++    @Override
++    public Enumeration<String> getParameterNames() {
++        return Collections.enumeration(parameters.keySet());
++    }
++
++    @Override
++    public String[] getParameterValues(String name) {
++        return parameters.get(name);
++    }
++
++    @Override
++    public Object getAttribute(String name) {
++        return attributes.get(name);
++    }
++
++    @Override
++    public Enumeration<String> getAttributeNames() {
++        return Collections.enumeration(new ArrayList<>(attributes.keySet()));
++    }
++
++    @Override
++    public void setAttribute(String name, Object value) {
++        if (value == null) {
++            attributes.remove(name);
++        } else {
++            attributes.put(name, value);
++        }
++    }
++
++    @Override
++    public void removeAttribute(String name) {
++        attributes.remove(name);
++    }
++
++    @Override
++    public String getContentType() {
++        return null;
++    }
++
++    @Override
++    public int getContentLength() {
++        return 0;
++    }
++
++    @Override
++    public long getContentLengthLong() {
++        return 0;
++    }
++
++    @Override
++    public ServletInputStream getInputStream() {
++        ByteArrayInputStream empty = new ByteArrayInputStream(new byte[0]);
++        return new ServletInputStream() {
++            @Override
++            public boolean isFinished() {
++                return true;
++            }
++
++            @Override
++            public boolean isReady() {
++                return true;
++            }
++
++            @Override
++            public void setReadListener(ReadListener readListener) {
++                throw new UnsupportedOperationException("Internal requests have no body");
++            }
++
++            @Override
++            public int read() {
++                return empty.read();
++            }
++        };
++    }
++}
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/PageRecipes.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/PageRecipes.java
+new file mode 100644
+index 0000000000..47428152b6
+--- /dev/null
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/PageRecipes.java
+@@ -0,0 +1,184 @@
++/**
++ * The contents of this file are subject to the license and copyright
++ * detailed in the LICENSE and NOTICE files at the root of the source
++ * tree and available online at
++ *
++ * http://www.dspace.org/license/
++ */
++package org.dspace.app.rest.pages;
++
++import java.net.URLEncoder;
++import java.nio.charset.StandardCharsets;
++import java.sql.SQLException;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++import org.dspace.authorize.service.AuthorizeService;
++import org.dspace.content.Bitstream;
++import org.dspace.content.Bundle;
++import org.dspace.content.Item;
++import org.dspace.content.Site;
++import org.dspace.content.service.ItemService;
++import org.dspace.content.service.SiteService;
++import org.dspace.core.Constants;
++import org.dspace.core.Context;
++import org.dspace.services.ConfigurationService;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.stereotype.Component;
++
++/**
++ * Lists the REST requests a page of the user interface makes, so that the page endpoint can
++ * answer them in one response. The URLs have to be the ones dspace-angular builds (same
++ * parameters and embeds), otherwise the client cannot match them. A request the recipe
++ * misses is not an error: the client then sends it as before.
++ *
++ * <p>Prototype: the lists are written down from what dspace-angular 10.1 requests for an
++ * anonymous visitor.</p>
++ */
++@Component
++public class PageRecipes {
++
++    private static final Pattern ITEM_PATH = Pattern.compile(
++        "^/(?:items|entities/[^/]+)/([0-9a-fA-F-]{36})(?:/full)?/?$");
++
++    /** Features dspace-angular checks on the Site object to build its menus. */
++    private static final List<String> SITE_FEATURES = List.of(
++        "isCommunityAdmin", "administratorOf", "canSubmit", "coarNotifyEnabled", "isCollectionAdmin",
++        "canEditItem", "canSeeQA", "canManageGroups", "canViewUsageStatistics", "canSendFeedback",
++        "epersonRegistration", "epersonForgotPassword");
++
++    /** Configuration properties dspace-angular reads when it starts. */
++    private static final List<String> APP_PROPERTIES = List.of(
++        "google.analytics.key", "matomo.enabled", "matomo.request.siteid", "matomo.tracker.url",
++        "registration.verification.enabled");
++
++    /** Relations shown on the item page, per entity type. */
++    private static final Map<String, List<String>> RELATION_LABELS = Map.of(
++        "Publication", List.of("isProjectOfPublication", "isOrgUnitOfPublication",
++            "isJournalIssueOfPublication"));
++
++    private static final String RELATION_EMBEDS =
++        "&embed=leftItem%2Fthumbnail&embed=rightItem%2Fthumbnail&embed=relationshipType";
++
++    /** How many files of the ORIGINAL bundle the item page shows. */
++    private static final int SHOWN_FILES = 5;
++
++    @Autowired
++    private ItemService itemService;
++
++    @Autowired
++    private SiteService siteService;
++
++    @Autowired
++    private AuthorizeService authorizeService;
++
++    @Autowired
++    private ConfigurationService configurationService;
++
++    /**
++     * @param uiPath path of the UI page, e.g. {@code /items/<uuid>} or {@code /home}
++     * @param app    also include the requests dspace-angular makes once, when it starts
++     * @return paths (below the server context path, with query) of the REST requests, or an
++     * empty list for a page without a recipe
++     */
++    public List<String> requestsFor(Context context, String uiPath, boolean app) throws SQLException {
++        List<String> requests = new ArrayList<>();
++        if (app) {
++            addAppRequests(context, requests);
++        }
++        String path = uiPath == null ? "" : uiPath.replaceAll("[?#].*$", "");
++        if (path.isEmpty() || "/".equals(path) || "/home".equals(path)) {
++            addHomeRequests(requests);
++        } else {
++            Matcher m = ITEM_PATH.matcher(path);
++            if (m.matches()) {
++                addItemRequests(context, UUID.fromString(m.group(1)), requests);
++            }
++        }
++        return requests;
++    }
++
++    private String apiUrl() {
++        return configurationService.getProperty("dspace.server.url") + "/api";
++    }
++
++    private static String enc(String value) {
++        return URLEncoder.encode(value, StandardCharsets.UTF_8);
++    }
++
++    private static String authorization(String objectUrl, String feature) {
++        return "/api/authz/authorizations/search/object?uri=" + enc(objectUrl) + "&feature=" + feature
++            + "&embed=feature";
++    }
++
++    private void addAppRequests(Context context, List<String> requests) throws SQLException {
++        requests.add("/api");
++        for (String property : APP_PROPERTIES) {
++            requests.add("/api/config/properties/" + property);
++        }
++        Site site = siteService.findSite(context);
++        if (site != null) {
++            String siteUrl = apiUrl() + "/core/sites/" + site.getID();
++            for (String feature : SITE_FEATURES) {
++                requests.add(authorization(siteUrl, feature));
++            }
++        }
++        requests.add("/api/statistics");
++    }
++
++    private void addHomeRequests(List<String> requests) {
++        requests.add("/api/discover/search/objects?sort=dc.date.accessioned,DESC&page=0&size=5&dsoType=ITEM"
++            + "&embed=thumbnail");
++        requests.add("/api/core/communities/search/top?page=0&size=5&sort=dc.title,ASC");
++    }
++
++    private void addItemRequests(Context context, UUID uuid, List<String> requests) throws SQLException {
++        String id = uuid.toString();
++        String itemUrl = apiUrl() + "/core/items/" + id;
++        requests.add("/api/core/items/search/findByCustomURL?q=" + id
++            + "&embed=owningCollection%2FparentCommunity%2FparentCommunity&embed=relationships"
++            + "&embed=version%2Fversionhistory&embed=thumbnail");
++        for (String feature : List.of("canViewUsageStatistics", "canEditMetadata", "canCreateVersion")) {
++            requests.add(authorization(itemUrl, feature));
++        }
++        requests.add("/api/core/edititems/search/findModesById?uuid=" + id);
++        requests.add("/api/config/correctiontypes/search/findByItem?uuid=" + id);
++        requests.add("/api/core/items/" + id + "/version?embed=versionhistory");
++        requests.add("/api/core/items/" + id
++            + "/bundles?embed=primaryBitstream&embed.size=bitstreams=5&embed=bitstreams%2Fformat");
++        requests.add("/api/config/properties/versioning.item.history.include.submitter");
++        requests.add("/api/integration/qualityassurancesources/search/byTarget?target=" + id);
++        requests.add("/api/ldn/notifyrequests/" + id);
++        requests.add("/api/core/items/" + id + "/mappedCollections?page=0&size=5");
++        requests.add("/api/config/properties/cc.license.name");
++        requests.add("/api/config/properties/cc.license.uri");
++        requests.add("/api/core/items/" + id + "/bundles?size=9999&embed=primaryBitstream");
++        requests.add("/api/core/items/" + id + "/bundles?size=9999");
++
++        // The rest depends on the item. Read it only if the visitor may see it; otherwise the
++        // requests above already carry the answer (401/403/404) the page needs.
++        Item item = itemService.find(context, uuid);
++        if (item == null || !authorizeService.authorizeActionBoolean(context, item, Constants.READ)) {
++            return;
++        }
++        String entityType = itemService.getEntityTypeLabel(item);
++        List<String> labels = entityType == null ? List.of() : RELATION_LABELS.getOrDefault(entityType, List.of());
++        for (String label : labels) {
++            requests.add("/api/core/relationships/search/byLabel?page=0&size=5&label=" + label + "&dso=" + id
++                + RELATION_EMBEDS);
++        }
++        for (Bundle bundle : item.getBundles()) {
++            requests.add("/api/core/bundles/" + bundle.getID() + "/primaryBitstream");
++            if (Constants.CONTENT_BUNDLE_NAME.equals(bundle.getName())) {
++                List<Bitstream> files = bundle.getBitstreams();
++                for (Bitstream file : files.subList(0, Math.min(SHOWN_FILES, files.size()))) {
++                    requests.add(authorization(apiUrl() + "/core/bitstreams/" + file.getID(), "canDownload"));
++                }
++            }
++        }
++    }
++}
