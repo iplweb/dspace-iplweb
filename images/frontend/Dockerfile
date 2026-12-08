@@ -20,6 +20,13 @@ RUN for p in /tmp/patches/*.patch; do \
         git apply --check "$p" && git apply --verbose "$p" || exit 1; \
     done
 COPY overlay/ /app/
+# dspace-iplweb turbo (experiment): community and collection pages render their
+# item list and facets on the server (ssr.enableSearchComponent, upstream
+# default false), so the browser takes them over instead of requesting them.
+# A build-time setting (src/environments/environment.production.ts), not a
+# runtime one: DSPACE_SSR_* environment variables do not change it.
+RUN grep -q '^    enableSearchComponent: false,$' src/environments/environment.production.ts \
+    && sed -i 's/^    enableSearchComponent: false,$/    enableSearchComponent: true,/' src/environments/environment.production.ts
 RUN --mount=type=cache,target=/root/.npm npm ci
 # Packages the overlay adds, in ONE install (a later "npm install --no-save"
 # would prune the packages an earlier one added):
