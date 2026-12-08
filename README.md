@@ -173,6 +173,19 @@ contains its fix.
 All differences of the backend image from upstream DSpace, and when each patch
 can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 
+### In development (branch `experiment-frontend-speedups`)
+
+- **Faster pages.** The UI gets real SSR hydration (no flash of re-rendered
+  content), the browser no longer repeats REST requests made by the server,
+  search pages take facets from the search response, anonymous visitors skip
+  authorization checks they can never pass, and collection/community pages render
+  their default listing on the server (views with filters or paging render in
+  the browser). The backend gets `/server/api/pages`, which answers a page's
+  requests in one call. `UI_SEMI_SPACE_MB` (default 64) gives each UI process
+  cheaper garbage collection (−9 to −17% CPU per server-side render, about
+  +100 MB per process). REST API, data and harvesting are unchanged; the new
+  endpoint is an addition.
+
 ### For administrators (installation and operations)
 
 - **Configurator** in the browser or terminal, in 9 languages. It groups the

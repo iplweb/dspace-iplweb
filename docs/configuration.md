@@ -153,6 +153,7 @@ location / {
     BACKEND_JAVA_OPTS=-Xmx2g     # REST API heap
     CLI_JAVA_OPTS=-Xmx1g         # heap of each scheduled DSpace CLI task
     UI_INSTANCES=2               # UI server processes (each ~300–500 MB)
+    UI_SEMI_SPACE_MB=64          # young generation per UI process: −9..−17% SSR CPU, ~+100 MB each; 0 = Node default
     DB_MEM_LIMIT=4g              # PostgreSQL container, see Database
     DB_CPU_LIMIT=2
 

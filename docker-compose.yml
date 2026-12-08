@@ -162,6 +162,7 @@ services:
       # Server-side rendering talks to the API inside the network.
       DSPACE_REST_SSRBASEURL: http://backend:8080/server
       UI_INSTANCES: ${UI_INSTANCES:-2}
+      UI_SEMI_SPACE_MB: ${UI_SEMI_SPACE_MB:-64}
     # Per-installation content (logo, texts, CSS, ...), applied at every start.
     volumes:
       - ${SITE_DIR:-./site}:/site:ro

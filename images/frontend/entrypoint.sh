@@ -36,9 +36,14 @@ fi
 # Upstream uses "instances": "max" (one process per CPU); make it configurable.
 # The error reporting instrumentation (docs/error-reporting.md) is preloaded in
 # every server process; it does nothing without SENTRY_DSN_FRONTEND/SENTRY_DSN.
+# A larger young generation (UI_SEMI_SPACE_MB, default 64) makes SSR garbage
+# collection cheaper: measured -9..-17% CPU per render, +17% pages/s, for about
+# +100-150 MB of memory per process. Set it to 0 to keep Node's default.
+semi="${UI_SEMI_SPACE_MB:-64}"
+if [ "$semi" -gt 0 ]; then semi_arg=", \"--max-semi-space-size=$semi\""; else semi_arg=""; fi
 cat > /tmp/dspace-ui.json <<EOF
 {"apps": [{"name": "dspace-ui", "cwd": "/app", "script": "dist/server/main.js",
-           "node_args": ["--require", "/app/error-reporting/instrument.cjs"],
+           "node_args": ["--require", "/app/error-reporting/instrument.cjs"$semi_arg],
            "instances": ${UI_INSTANCES:-2}, "exec_mode": "cluster"}]}
 EOF
 exec pm2-runtime start /tmp/dspace-ui.json --json
