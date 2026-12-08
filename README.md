@@ -72,8 +72,10 @@ the unmodified upstream release tags, and everything below is added on top.
   apply before they are released (see [below](#fixes-from-upstream-not-yet-released)).
 - **Same data.** The database schema is the upstream one, migrated by DSpace
   itself. Our settings and texts are ordinary DSpace metadata on the Site object
-  (`dspace.cms.*` fields from an extra registry file). The assetstore is
-  untouched.
+  (`dspace.cms.*` fields from an extra registry file). One extra item field,
+  `dc.identifier.bpp` (link to the work in the BPP bibliography), comes from
+  another registry file; harvesters see it like any other `dc.identifier`.
+  The assetstore is untouched.
 - **Same interfaces.** The REST API, OAI-PMH, handles, statistics and Discovery
   behave as in standard DSpace, so harvesters, OpenAIRE and other clients see a
   normal DSpace. One opt-in exception: with `oai.bitstream.url.type = rest`
@@ -130,6 +132,13 @@ the unmodified upstream release tags, and everything below is added on top.
   DSpace subscriptions, and the RSS feed address to copy. Upstream's RSS icon is
   hidden by default while the feeds and their autodiscovery tags stay, also in
   the server-rendered HTML (see [docs/follow.md](docs/follow.md)).
+- **Submission form for published works:** the stock form also takes the
+  DOI and a link to the work's record in BPP (two more types in the
+  *Identifiers* list: `dc.identifier.doi`, `dc.identifier.bpp`) and the
+  journal (`dc.relation.ispartof`, *Czasopismo* in Polish). They show in
+  OAI-PMH `oai_dc` as `dc:identifier` / `dc:relation` without configuration.
+  Installations with their own form add them with a few lines of XML (see
+  [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp)).
 - **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
   with hover, focus and the current page marked. Header menus (language,
   login) open where there is room in every layout, browse lists by subject or

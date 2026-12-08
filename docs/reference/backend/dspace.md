@@ -2032,7 +2032,7 @@ XSL file configured by: crosswalk.dissemination.DataCite.stylesheet file.)
 
 ### `registry.metadata.load`
 
-`registry__P__metadata__P__load` · default: `dublin-core-types.xml, dcterms-types.xml, local-types.xml, eperson-types.xml, sword-metadata.xml, relationship-formats.xml, schema-person-types.xml, schema-project-types.xml, schema-organization-types.xml, schema-periodical-types.xml, schema-publicationIssue-types.xml, schema-publicationVolume-types.xml, crisfund-types.xml, crisou-types.xml, crispj-types.xml, crisrp-types.xml, openaire4-types.xml, openaire-cerif-types.xml, orgunit-types.xml, workflow-types.xml, dspace-types.xml, iiif-types.xml, datacite-types.xml, coar-types.xml, journal-types.xml, iplweb-cms-types.xml`
+`registry__P__metadata__P__load` · default: `dublin-core-types.xml, dcterms-types.xml, local-types.xml, eperson-types.xml, sword-metadata.xml, relationship-formats.xml, schema-person-types.xml, schema-project-types.xml, schema-organization-types.xml, schema-periodical-types.xml, schema-publicationIssue-types.xml, schema-publicationVolume-types.xml, crisfund-types.xml, crisou-types.xml, crispj-types.xml, crisrp-types.xml, openaire4-types.xml, openaire-cerif-types.xml, orgunit-types.xml, workflow-types.xml, dspace-types.xml, iiif-types.xml, datacite-types.xml, coar-types.xml, journal-types.xml, iplweb-cms-types.xml, iplweb-types.xml`
 
 Metadata namespaces.  These files are loaded from  
 ${dspace.dir}/config/registries/ into the database during installation  

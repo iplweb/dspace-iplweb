@@ -6,6 +6,18 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- The stock submission form (`traditionalpageone`) takes the DOI and the
+  address of the work's record in BPP, as two more types of its *Identifiers*
+  list (`dc.identifier.doi`, `dc.identifier.bpp`), and the journal
+  (`dc.relation.ispartof`, *Journal* / *Czasopismo*), edited into the upstream
+  `submission-forms.xml` at build time (`images/backend/patch-submission-forms.sh`).
+  New metadata field `dc.identifier.bpp` (registry file `iplweb-types.xml`,
+  loaded at every start). Installations with their own
+  `site/dspace-config/submission-forms.xml` keep it unchanged; the XML to add
+  is in [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp).
+
 ## [0.1.1] - 2026-12-07
 
 ### Added

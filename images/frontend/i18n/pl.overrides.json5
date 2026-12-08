@@ -2,6 +2,11 @@
 // Source: corrections made in an earlier DSpace 9 deployment,
 // without institution-specific strings. Merged at build time by merge-i18n.js.
 {
+  // The stock submission form's "Journal" field (dc.relation.ispartof), added
+  // by images/backend/patch-submission-forms.sh. The UI passes form labels and
+  // hints through the translations, so the English text is the key.
+  "Journal": "Czasopismo",
+  "The journal or other publication this work appeared in.": "Czasopismo lub inna publikacja, w której ukazała się ta praca.",
   "NOTIFY.incoming.involvedItems.search.results.head": "Pozycje zaangażowane w przychodzące LDN",
   "NOTIFY.outgoing.involvedItems.search.results.head": "Pozycje zaangażowane w wychodzące LDN",
   "a-common-or_statement.label": "Typ pozycji to artykuł czasopisma lub zbiór danych",

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  dspace-iplweb: extra fields of items, in the Dublin Core schema (dc), next to
+  the upstream dublin-core-types.xml. Loaded at every start
+  (registry.metadata.load, added to dspace.cfg at build time, and the
+  entrypoint). The stock submission form offers them in its "Identifiers"
+  list (patch-submission-forms.sh).
+-->
+<dspace-dc-types>
+
+    <dspace-header>
+        <title>dspace-iplweb Item Types Registry</title>
+    </dspace-header>
+
+    <dc-type>
+        <schema>dc</schema>
+        <element>identifier</element>
+        <qualifier>bpp</qualifier>
+        <scope_note>URL of this work's record in the BPP bibliography system (Bibliografia Publikacji Pracowników), e.g. https://bpp.example.edu.pl/bpp/rekord/... (dspace-iplweb)</scope_note>
+    </dc-type>
+
+</dspace-dc-types>

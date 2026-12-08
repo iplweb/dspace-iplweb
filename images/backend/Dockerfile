@@ -25,15 +25,26 @@ RUN for p in /tmp/patches/*.patch; do \
 COPY overlay/ /app/
 # dspace-iplweb: default deposit licence editable in the UI (Site metadata
 # dspace.cms.deposit-license, see overlay/dspace/modules/additions) and the
-# registry file defining that field and dspace.cms.privacy-statement (loaded
-# with the upstream registries after migrations, and by our entrypoint).
+# registry files defining that field and dspace.cms.privacy-statement
+# (iplweb-cms-types.xml) and the item field dc.identifier.bpp
+# (iplweb-types.xml), loaded with the upstream registries after migrations,
+# and by our entrypoint.
 RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' dspace/config/spring/api/core-services.xml \
     && sed -i 's|<bean class="org.dspace.core.LicenseServiceImpl"/>|<bean class="pl.iplweb.dspace.license.SiteLicenseServiceImpl"/>|' \
         dspace/config/spring/api/core-services.xml \
     && grep -q '^registry.metadata.load = journal-types.xml$' dspace/config/dspace.cfg \
-    && sed -i 's|^registry.metadata.load = journal-types.xml$|&\nregistry.metadata.load = iplweb-cms-types.xml|' \
+    && sed -i 's|^registry.metadata.load = journal-types.xml$|&\nregistry.metadata.load = iplweb-cms-types.xml\nregistry.metadata.load = iplweb-types.xml|' \
         dspace/config/dspace.cfg \
-    && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace/config/dspace.cfg
+    && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace/config/dspace.cfg \
+    && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace/config/dspace.cfg
+# dspace-iplweb: DOI and BPP identifiers and a Journal field in the stock
+# submission form (docs/site.md#submission-forms-doi-journal-bpp); xmllint
+# checks that the edits add no error against submission-forms.dtd.
+COPY patch-submission-forms.sh /tmp/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libxml2-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && bash /tmp/patch-submission-forms.sh /app
 # dspace-iplweb: optional error reporting to Sentry/GlitchTip (docs/error-reporting.md):
 # the Sentry SDK and our log4j2 appender (overlay .../pl/iplweb/dspace/sentry),
 # wired into the additions pom and the container/CLI logging configuration.

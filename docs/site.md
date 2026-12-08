@@ -306,6 +306,93 @@ Copy the upstream file out of the image first and edit it, e.g.
 Restart `backend` and `cron` after a change; wrong XML stops the backend from
 starting (check `docker compose logs backend`).
 
+### Submission forms: DOI, journal, BPP
+
+The stock submission form of the backend image (form `traditionalpageone`,
+used by every collection without a form of its own) has three fields that the
+upstream DSpace 10.1 form lacks (the metadata fields are standard Dublin Core,
+except the BPP one):
+
+| In the form | Stored as | What |
+|---|---|---|
+| *Identifiers* → **DOI** | `dc.identifier.doi` | the DOI of the work, e.g. `10.1234/abcd.5678` |
+| *Identifiers* → **BPP** | `dc.identifier.bpp` | the address of the work's record in BPP (Bibliografia Publikacji Pracowników), a full URL, e.g. `https://bpp.example.edu.pl/bpp/rekord/…` |
+| **Journal** (*Czasopismo* in Polish), right before *Series/Report No.* | `dc.relation.ispartof` | the journal, book or proceedings the work appeared in |
+
+DOI and BPP are two more types in the drop-down of the *Identifiers* field
+(after ISBN), so a submitter can add several identifiers of different types.
+A submission form cannot check the value per type (a `<regex>` applies to the
+whole field, all types), so nothing enforces that the BPP value is a URL or the
+DOI a DOI. `dc.identifier.bpp` is defined by the backend image (registry file
+`iplweb-types.xml`, loaded at every start), so it exists in every installation,
+whatever its forms.
+
+**An installation with its own `site/dspace-config/submission-forms.xml`** keeps
+its form as it is: the image edits only the upstream file. (A file copied out
+of the image as shown above already has the fields.) To offer the same fields,
+add the two pairs at the end of the `common_identifiers` list:
+
+```xml
+        <value-pairs value-pairs-name="common_identifiers" dc-term="identifier">
+            ...
+            <pair>
+                <displayed-value>DOI</displayed-value>
+                <stored-value>doi</stored-value>
+            </pair>
+            <pair>
+                <displayed-value>BPP</displayed-value>
+                <stored-value>bpp</stored-value>
+            </pair>
+        </value-pairs>
+```
+
+and the journal as a row of the form, e.g. before the `dc.relation.ispartofseries`
+row of `traditionalpageone` (a form with `type-bind` may bind it to article
+types):
+
+```xml
+            <row>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>ispartof</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Journal</label>
+                    <input-type>onebox</input-type>
+                    <hint>The journal or other publication this work appeared in.</hint>
+                    <required></required>
+                </field>
+            </row>
+```
+
+The BPP address can also be a field of its own instead of a drop-down type
+(`<dc-element>identifier</dc-element>`, `<dc-qualifier>bpp</dc-qualifier>`,
+input type `onebox`); only then can it have a `<regex>`, e.g. `^https?://.+`.
+Restart `backend` and `cron` after the change.
+
+**Labels in Polish.** The REST API sends the labels and hints as they are
+written in `submission-forms.xml`, and the UI passes them through its
+translations, with the text itself as the key. The UI image translates
+`Journal` and the hint above (`images/frontend/i18n/pl.overrides.json5`), so
+keep that exact English text to get *Czasopismo*. Other labels can be
+translated the same way in `i18n/pl.json` (e.g. `"Identifiers":
+"Identyfikatory"`); *DOI* and *BPP* need no translation. The rest of the stock
+form stays in English in every language, as in upstream DSpace. A fully Polish
+form is a `submission-forms_pl.xml` next to `submission-forms.xml`: DSpace
+serves it to the UI in Polish (`pl` in `UI_LANGUAGES`), so it must have the same
+forms and fields.
+
+**Harvesters and search.** In OAI-PMH, the `oai_dc` format gives every
+`dc.identifier.*` as `dc:identifier` and every `dc.relation.*` as
+`dc:relation`, so the DOI, the BPP address and the journal appear there (and
+in `dim`) without any configuration, once the item is in the OAI index
+(the usual `oai import`). The *Full item record* page shows them, and citation
+export reads the DOI and the journal ([Citation](citation.md)). Discovery needs
+no change; no search filter is added. If the repository mints DOIs itself
+(DSpace's DOI identifier provider, off by default), it writes them to
+`dc.identifier.doi` too, and recognises its own by the configured prefix, so a
+publisher's DOI entered in the form is not taken for one.
+
 ## Caching
 
 Translations, logo, favicons and banner keep their file names when replaced. The

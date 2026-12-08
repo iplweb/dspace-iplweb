@@ -12,9 +12,11 @@ dspace-apply-site
 /dspace/bin/dspace database migrate
 
 # Metadata fields of dspace-iplweb (dspace.cms.privacy-statement,
-# dspace.cms.deposit-license). DSpace loads the registry files only when a
-# migration ran, so load ours at every start (idempotent, a few seconds).
+# dspace.cms.deposit-license, ...; the item field dc.identifier.bpp). DSpace
+# loads the registry files only when a migration ran, so load ours at every
+# start (idempotent, a few seconds).
 /dspace/bin/dspace registry-loader -metadata /dspace/config/registries/iplweb-cms-types.xml
+/dspace/bin/dspace registry-loader -metadata /dspace/config/registries/iplweb-types.xml
 
 # Copy the privacy statement, end user agreement and deposit licence from
 # site/ into the Site metadata, once per field and UI language, so that
