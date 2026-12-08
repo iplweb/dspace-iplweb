@@ -7,13 +7,15 @@ dspace-10.1 tag + 6365-retry-on-429.patch (notes: docs/iplweb/hydration-notes.md
   (ServerResponseReplayService and friends);
 - PagePrefetch interceptor: answers a page's REST requests from the backend's
   /api/pages endpoint (backend patch 9000-page-endpoints.patch).
+- fewer REST requests: facets from the search response, no administrator
+  checks for anonymous visitors (SearchFacetsInterceptor, AuthorizationDataService).
 
 ---
 diff --git a/src/app/app.config.ts b/src/app/app.config.ts
-index 5dac519fa3..f22af4f2fe 100644
+index 5dac519fa3..9e84e19c8c 100644
 --- a/src/app/app.config.ts
 +++ b/src/app/app.config.ts
-@@ -24,6 +24,7 @@ import { ClientCookieService } from '@dspace/core/cookies/client-cookie.service'
+@@ -24,12 +24,14 @@ import { ClientCookieService } from '@dspace/core/cookies/client-cookie.service'
  import { DspaceRestInterceptor } from '@dspace/core/dspace-rest/dspace-rest.interceptor';
  import { LocaleInterceptor } from '@dspace/core/locale/locale.interceptor';
  import { LogInterceptor } from '@dspace/core/log/log.interceptor';
@@ -21,7 +23,14 @@ index 5dac519fa3..f22af4f2fe 100644
  import { DSpaceRouterStateSerializer } from '@dspace/core/ngrx/dspace-router-state-serializer';
  import {
    models,
-@@ -127,8 +128,15 @@ export const commonAppConfig: ApplicationConfig = {
+   provideCore,
+ } from '@dspace/core/provide-core';
+ import { RateLimitInterceptor } from '@dspace/core/rate-limit/rate-limit.interceptor';
++import { SearchFacetsInterceptor } from '@dspace/core/search-facets/search-facets.interceptor';
+ import { XsrfInterceptor } from '@dspace/core/xsrf/xsrf.interceptor';
+ import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
+ import { DYNAMIC_MATCHER_PROVIDERS } from '@ng-dynamic-forms/core';
+@@ -127,8 +129,21 @@ export const commonAppConfig: ApplicationConfig = {
        useClass: DSpaceRouterStateSerializer,
      },
      ClientCookieService,
@@ -32,6 +41,12 @@ index 5dac519fa3..f22af4f2fe 100644
 +    {
 +      provide: HTTP_INTERCEPTORS,
 +      useClass: PagePrefetchInterceptor,
++      multi: true,
++    },
++    // Answers the search sidebar's facet requests from the facets of the search response.
++    {
++      provide: HTTP_INTERCEPTORS,
++      useClass: SearchFacetsInterceptor,
 +      multi: true,
 +    },
 +    // register RateLimitInterceptor as HttpInterceptor. It must come first (after the page
@@ -143,6 +158,102 @@ index a762c85762..1a5b335669 100644
    /**
     * Method that checks when the session token from store expires and refreshes it when needed
     */
+diff --git a/src/app/core/data/feature-authorization/authorization-data.service.ts b/src/app/core/data/feature-authorization/authorization-data.service.ts
+index f546c44777..8eaa0dcdc4 100644
+--- a/src/app/core/data/feature-authorization/authorization-data.service.ts
++++ b/src/app/core/data/feature-authorization/authorization-data.service.ts
+@@ -1,19 +1,30 @@
+-import { Injectable } from '@angular/core';
++import {
++  Injectable,
++  Optional,
++} from '@angular/core';
+ import {
+   hasNoValue,
+   hasValue,
+   isNotEmpty,
+ } from '@dspace/shared/utils/empty.util';
++import { Store } from '@ngrx/store';
+ import {
+   Observable,
+   of,
+ } from 'rxjs';
+ import {
+   catchError,
++  distinctUntilChanged,
++  filter,
+   map,
+   switchMap,
++  take,
+ } from 'rxjs/operators';
+ 
++import {
++  isAuthenticated,
++  isAuthenticatedLoaded,
++} from '../../auth/selectors';
+ import { RemoteDataBuildService } from '../../cache/builders/remote-data-build.service';
+ import { RequestParam } from '../../cache/models/request-param.model';
+ import { ObjectCacheService } from '../../cache/object-cache.service';
+@@ -38,6 +49,29 @@ import { AuthorizationSearchParams } from './authorization-search-params';
+ import { oneAuthorizationMatchesFeature } from './authorization-utils';
+ import { FeatureID } from './feature-id';
+ 
++/**
++ * Features the backend never grants to anonymous visitors: administration, submitting and
++ * editing (both need an account), subscriptions, ORCID, account settings. For these,
++ * {@link AuthorizationDataService#isAuthorized} answers "no" for an anonymous visitor without
++ * asking the REST API. Features that depend on the configuration or on anonymous policies
++ * (canSeeQA, coarNotifyEnabled, canDownload, canViewUsageStatistics, registration, …) are not
++ * listed.
++ */
++export const LOGGED_IN_ONLY_FEATURES: FeatureID[] = [
++  FeatureID.AdministratorOf,
++  FeatureID.IsCommunityAdmin,
++  FeatureID.IsCollectionAdmin,
++  FeatureID.CanManageGroups,
++  FeatureID.CanManageGroup,
++  FeatureID.CanSubmit,
++  FeatureID.CanEditItem,
++  FeatureID.CanSubscribe,
++  FeatureID.CanSynchronizeWithORCID,
++  FeatureID.CanClaimItem,
++  FeatureID.CanChangePassword,
++  FeatureID.LoginOnBehalfOf,
++];
++
+ /**
+  * A service to retrieve {@link Authorization}s from the REST API
+  */
+@@ -54,6 +88,7 @@ export class AuthorizationDataService extends BaseDataService<Authorization> imp
+     protected objectCache: ObjectCacheService,
+     protected halService: HALEndpointService,
+     protected siteService: SiteDataService,
++    @Optional() protected store?: Store,
+   ) {
+     super('authorizations', requestService, rdbService, objectCache, halService);
+ 
+@@ -80,6 +115,21 @@ export class AuthorizationDataService extends BaseDataService<Authorization> imp
+    *                                    requested after the response becomes stale
+    */
+   isAuthorized(featureId?: FeatureID, objectUrl?: string, ePersonUuid?: string, useCachedVersionIfAvailable = true, reRequestOnStale = true): Observable<boolean> {
++    if (hasValue(this.store) && hasNoValue(ePersonUuid) && LOGGED_IN_ONLY_FEATURES.includes(featureId)) {
++      return this.store.select(isAuthenticatedLoaded).pipe(
++        filter((loaded: boolean) => loaded),
++        take(1),
++        switchMap(() => this.store.select(isAuthenticated)),
++        distinctUntilChanged(),
++        switchMap((authenticated: boolean) => authenticated
++          ? this.requestIsAuthorized(featureId, objectUrl, ePersonUuid, useCachedVersionIfAvailable, reRequestOnStale)
++          : of(false)),
++      );
++    }
++    return this.requestIsAuthorized(featureId, objectUrl, ePersonUuid, useCachedVersionIfAvailable, reRequestOnStale);
++  }
++
++  private requestIsAuthorized(featureId: FeatureID, objectUrl: string, ePersonUuid: string, useCachedVersionIfAvailable: boolean, reRequestOnStale: boolean): Observable<boolean> {
+     return this.searchByObject(featureId, objectUrl, ePersonUuid, {}, useCachedVersionIfAvailable, reRequestOnStale, followLink('feature')).pipe(
+       getFirstCompletedRemoteData(),
+       map((authorizationRD) => {
 diff --git a/src/app/core/data/request.effects.ts b/src/app/core/data/request.effects.ts
 index 13eddd5245..caae1bc06b 100644
 --- a/src/app/core/data/request.effects.ts
@@ -736,6 +847,191 @@ index 0000000000..cdbb153cb0
 +    responses$.subscribe();
 +  }
 +}
+diff --git a/src/app/core/search-facets/search-facets.interceptor.ts b/src/app/core/search-facets/search-facets.interceptor.ts
+new file mode 100644
+index 0000000000..f27c727b52
+--- /dev/null
++++ b/src/app/core/search-facets/search-facets.interceptor.ts
+@@ -0,0 +1,179 @@
++import {
++  HttpEvent,
++  HttpHandler,
++  HttpHeaders,
++  HttpInterceptor,
++  HttpRequest,
++  HttpResponse,
++} from '@angular/common/http';
++import { Injectable } from '@angular/core';
++import {
++  asapScheduler,
++  Observable,
++  of,
++  ReplaySubject,
++} from 'rxjs';
++import {
++  catchError,
++  observeOn,
++  switchMap,
++  take,
++  tap,
++  timeout,
++} from 'rxjs/operators';
++
++/** Parameters of a search that do not change its facets. */
++const SEARCH_ONLY_PARAMS = ['page', 'size', 'sort', 'embed'];
++
++/** How long the facets of a search response may be used. */
++const MAX_AGE_MS = 30 * 1000;
++
++/** How long a facet request waits for a search response still on its way. */
++const WAIT_MS = 5 * 1000;
++
++/** Most searches remembered at once. */
++const MAX_ENTRIES = 20;
++
++interface SearchFacets {
++  started: number;
++  /** Facet name → body of the `/discover/facets/<name>` response; null when the search failed. */
++  facets$: ReplaySubject<Map<string, unknown> | null>;
++}
++
++/**
++ * The REST response of a search (`/discover/search/objects`) already holds the first page of
++ * every facet for that search. The search sidebar nevertheless asks for each facet separately
++ * (`/discover/facets/<name>?page=0&size=<facetLimit>`), with the same search parameters.
++ *
++ * This interceptor remembers the facets of each search response and answers those requests
++ * from them. Requests it cannot answer exactly (another page or size, a prefix, an unknown
++ * search, a failed search) go out as before.
++ */
++@Injectable()
++export class SearchFacetsInterceptor implements HttpInterceptor {
++
++  private searches = new Map<string, SearchFacets>();
++
++  intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
++    if (request.method !== 'GET' || request.responseType !== 'json') {
++      return next.handle(request);
++    }
++    const url = request.urlWithParams;
++    const parsed = SearchFacetsInterceptor.parse(url);
++    if (parsed === null) {
++      return next.handle(request);
++    }
++    if (parsed.facet === null) {
++      return this.search(parsed.key, request, next);
++    }
++    return this.facet(parsed.key, parsed.facet, parsed.params, url, request, next);
++  }
++
++  private search(key: string, request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
++    const entry: SearchFacets = { started: Date.now(), facets$: new ReplaySubject(1) };
++    this.remember(key, entry);
++    let done = false;
++    const finish = (facets: Map<string, unknown> | null) => {
++      if (!done) {
++        done = true;
++        entry.facets$.next(facets);
++        entry.facets$.complete();
++      }
++    };
++    return next.handle(request).pipe(
++      tap({
++        next: (event) => {
++          if (event instanceof HttpResponse) {
++            finish(event.ok ? SearchFacetsInterceptor.facetsOf(event.body) : null);
++          }
++        },
++        error: () => finish(null),
++        finalize: () => finish(null),
++      }),
++    );
++  }
++
++  private facet(key: string, name: string, params: URLSearchParams, url: string,
++                request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
++    const entry = this.searches.get(key);
++    const page = params.get('page');
++    if (entry === undefined || Date.now() - entry.started > MAX_AGE_MS
++      || params.has('prefix') || (page !== null && page !== '0')) {
++      return next.handle(request);
++    }
++    return entry.facets$.pipe(
++      take(1),
++      timeout(WAIT_MS),
++      catchError(() => of(null)),
++      switchMap((facets) => {
++        const body = facets?.get(name) as { facetLimit?: number } | undefined;
++        const size = params.get('size');
++        if (body === undefined || (size !== null && Number(size) !== body.facetLimit)) {
++          return next.handle(request);
++        }
++        return of(new HttpResponse({
++          body,
++          headers: new HttpHeaders({ 'Content-Type': 'application/hal+json;charset=UTF-8' }),
++          status: 200,
++          url,
++        })).pipe(
++          // HttpClient never answers synchronously, and the code using it relies on that
++          observeOn(asapScheduler),
++        );
++      }),
++    );
++  }
++
++  private remember(key: string, entry: SearchFacets): void {
++    this.searches.delete(key);
++    this.searches.set(key, entry);
++    while (this.searches.size > MAX_ENTRIES) {
++      this.searches.delete(this.searches.keys().next().value);
++    }
++  }
++
++  /**
++   * Splits a REST URL into the search it belongs to: `facet` is null for a search request, the
++   * facet name for a facet request, and `key` (the search parameters that decide the facets,
++   * sorted) is the same for a search and the facet requests of that search.
++   */
++  static parse(url: string): { key: string, facet: string | null, params: URLSearchParams } | null {
++    const match = /\/api\/discover\/(search\/objects|facets\/([^/?#]+))(?:\?([^#]*))?$/.exec(url);
++    if (match === null) {
++      return null;
++    }
++    const params = new URLSearchParams(match[3] ?? '');
++    const keyParams = [...params.entries()]
++      .filter(([name]) => !SEARCH_ONLY_PARAMS.includes(name) && name !== 'prefix')
++      .map(([name, value]) => `${name}=${value}`)
++      .sort();
++    const facet = match[2] === undefined ? null : decodeURIComponent(match[2]);
++    return { key: keyParams.join('&'), facet, params };
++  }
++
++  /**
++   * Turns the facets embedded in a search response into the bodies the facet endpoint would
++   * return for them: the facet itself plus the search fields of the response.
++   */
++  static facetsOf(body: unknown): Map<string, unknown> {
++    const facets = new Map<string, unknown>();
++    const search = body as {
++      id?: unknown, scope?: unknown, query?: unknown, appliedFilters?: unknown,
++      configuration?: unknown, type?: unknown, _embedded?: { facets?: { name: string }[] },
++    };
++    for (const facet of search?._embedded?.facets ?? []) {
++      facets.set(facet.name, {
++        id: search.id ?? null,
++        scope: search.scope ?? null,
++        query: search.query ?? null,
++        appliedFilters: search.appliedFilters ?? null,
++        sort: null,
++        configuration: search.configuration ?? null,
++        prefix: null,
++        type: search.type ?? 'discover',
++        ...facet,
++      });
++    }
++    return facets;
++  }
++}
 diff --git a/src/app/core/testing/auth-service.stub.ts b/src/app/core/testing/auth-service.stub.ts
 index d3c1003ccd..ff6ec83910 100644
 --- a/src/app/core/testing/auth-service.stub.ts
@@ -1083,6 +1379,69 @@ index 2735134294..f298c1f647 100644
    templateUrl: '../theme-support/themed.component.html',
  })
  export class ThemedFileDownloadLinkComponent extends ThemedComponent<FileDownloadLinkComponent> {
+diff --git a/src/app/shared/menu/providers/audit-item.menu.ts b/src/app/shared/menu/providers/audit-item.menu.ts
+index 3e014e7ef9..206c72766f 100644
+--- a/src/app/shared/menu/providers/audit-item.menu.ts
++++ b/src/app/shared/menu/providers/audit-item.menu.ts
+@@ -41,9 +41,14 @@ export class AuditLogsMenuProvider extends DSpaceObjectPageMenuProvider {
+   }
+ 
+   public getSectionsForContext(dso: DSpaceObject): Observable<PartialMenuSection[]> {
+-    return this.configurationDataService.findByPropertyName('audit.enabled').pipe(
+-      getFirstCompletedRemoteData(),
+-      map((response: RemoteData<ConfigurationProperty>) =>  this.isPropertyEnabled(response)),
++    // The configuration is read only for administrators: nobody else sees this entry
++    return this.authorizationDataService.isAuthorized(FeatureID.AdministratorOf).pipe(
++      switchMap((isAdmin: boolean) => isAdmin
++        ? this.configurationDataService.findByPropertyName('audit.enabled').pipe(
++          getFirstCompletedRemoteData(),
++          map((response: RemoteData<ConfigurationProperty>) => this.isPropertyEnabled(response)),
++        )
++        : of(false)),
+       switchMap((isAuditEnabled: boolean) => {
+         if (isAuditEnabled) {
+           return combineLatest([
+diff --git a/src/app/shared/menu/providers/audit-overview.menu.ts b/src/app/shared/menu/providers/audit-overview.menu.ts
+index 59db0297e1..8d6819fcd6 100644
+--- a/src/app/shared/menu/providers/audit-overview.menu.ts
++++ b/src/app/shared/menu/providers/audit-overview.menu.ts
+@@ -21,9 +21,10 @@ import { RemoteData } from '@dspace/core/data/remote-data';
+ import { ConfigurationProperty } from '@dspace/core/shared/configuration-property.model';
+ import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
+ import {
+-  combineLatest,
+   map,
+   Observable,
++  of,
++  switchMap,
+ } from 'rxjs';
+ 
+ import { MenuItemType } from '../menu-item-type.model';
+@@ -46,15 +47,15 @@ export class AuditOverviewMenuProvider extends AbstractMenuProvider {
+   }
+ 
+   public getSections(): Observable<PartialMenuSection[]> {
+-    return combineLatest([
+-      this.authorizationService.isAuthorized(FeatureID.AdministratorOf),
+-      this.configurationDataService.findByPropertyName('audit.enabled').pipe(
+-        getFirstCompletedRemoteData(),
+-        map((response: RemoteData<ConfigurationProperty>) => {
+-          return response.hasSucceeded ? (response.payload.values.length > 0 && response.payload.values[0] === 'true') : false;
+-        }),
+-      ),
+-    ]).pipe(
++    // The configuration is read only for administrators: nobody else sees this entry
++    return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
++      switchMap((isSiteAdmin: boolean) => isSiteAdmin
++        ? this.configurationDataService.findByPropertyName('audit.enabled').pipe(
++          getFirstCompletedRemoteData(),
++          map((response: RemoteData<ConfigurationProperty>): [boolean, boolean] =>
++            [true, response.hasSucceeded ? (response.payload.values.length > 0 && response.payload.values[0] === 'true') : false]),
++        )
++        : of<[boolean, boolean]>([false, false])),
+       map(([isSiteAdmin, isAuditEnabled]) => {
+         return [
+           {
 diff --git a/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts b/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
 index 2416f77d09..8c29f6343a 100644
 --- a/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
@@ -1150,6 +1509,141 @@ index d952792eb1..56347708f4 100644
          const baseSection = {
            id: sectionId,
            visible: false,
+diff --git a/src/app/shared/menu/providers/create-report.menu.ts b/src/app/shared/menu/providers/create-report.menu.ts
+index 43f29b6ff8..bdcefb24f0 100644
+--- a/src/app/shared/menu/providers/create-report.menu.ts
++++ b/src/app/shared/menu/providers/create-report.menu.ts
+@@ -14,10 +14,13 @@ import { RemoteData } from '@dspace/core/data/remote-data';
+ import { ConfigurationProperty } from '@dspace/core/shared/configuration-property.model';
+ import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
+ import {
+-  combineLatest as observableCombineLatest,
+   Observable,
++  of,
+ } from 'rxjs';
+-import { map } from 'rxjs/operators';
++import {
++  map,
++  switchMap,
++} from 'rxjs/operators';
+ 
+ import { LinkMenuItemModel } from '../menu-item/models/link.model';
+ import { TextMenuItemModel } from '../menu-item/models/text.model';
+@@ -38,13 +41,7 @@ export class CreateReportMenuProvider extends AbstractExpandableMenuProvider {
+   }
+ 
+   getSubSections(): Observable<PartialMenuSection[]> {
+-    return observableCombineLatest([
+-      this.configurationDataService.findByPropertyName('contentreport.enable').pipe(
+-        getFirstCompletedRemoteData(),
+-        map((res: RemoteData<ConfigurationProperty>) => res.hasSucceeded && res.payload && res.payload.values[0] === 'true'),
+-      ),
+-      this.authorizationService.isAuthorized(FeatureID.AdministratorOf),
+-    ]).pipe(
++    return this.reportEnabledForAdmin().pipe(
+       map(([reportEnabled, isSiteAdmin]: [boolean, boolean]) => {
+         return [
+           /* Collections Report */
+@@ -71,14 +68,24 @@ export class CreateReportMenuProvider extends AbstractExpandableMenuProvider {
+       }));
+   }
+ 
++  /**
++   * [report enabled, site administrator]; the configuration is read only for administrators,
++   * nobody else sees these entries.
++   */
++  private reportEnabledForAdmin(): Observable<[boolean, boolean]> {
++    return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
++      switchMap((isSiteAdmin: boolean) => isSiteAdmin
++        ? this.configurationDataService.findByPropertyName('contentreport.enable').pipe(
++          getFirstCompletedRemoteData(),
++          map((res: RemoteData<ConfigurationProperty>): [boolean, boolean] =>
++            [res.hasSucceeded && res.payload && res.payload.values[0] === 'true', true]),
++        )
++        : of<[boolean, boolean]>([false, false])),
++    );
++  }
++
+   getTopSection(): Observable<PartialMenuSection> {
+-    return observableCombineLatest([
+-      this.configurationDataService.findByPropertyName('contentreport.enable').pipe(
+-        getFirstCompletedRemoteData(),
+-        map((res: RemoteData<ConfigurationProperty>) => res.hasSucceeded && res.payload && res.payload.values[0] === 'true'),
+-      ),
+-      this.authorizationService.isAuthorized(FeatureID.AdministratorOf),
+-    ]).pipe(
++    return this.reportEnabledForAdmin().pipe(
+       map(([reportEnabled, isSiteAdmin]: [boolean, boolean]) => {
+         return {
+           visible: isSiteAdmin && reportEnabled,
+diff --git a/src/app/shared/menu/providers/export.menu.ts b/src/app/shared/menu/providers/export.menu.ts
+index 296e547eb6..10bde0cc2d 100644
+--- a/src/app/shared/menu/providers/export.menu.ts
++++ b/src/app/shared/menu/providers/export.menu.ts
+@@ -15,10 +15,10 @@ import {
+ } from '@dspace/core/data/processes/script-data.service';
+ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+ import {
+-  combineLatest as observableCombineLatest,
+   map,
+   Observable,
+   of,
++  switchMap,
+ } from 'rxjs';
+ 
+ import { ExportBatchSelectorComponent } from '../../dso-selector/modal-wrappers/export-batch-selector/export-batch-selector.component';
+@@ -55,10 +55,13 @@ export class ExportMenuProvider extends AbstractExpandableMenuProvider {
+   }
+ 
+   public getSubSections(): Observable<PartialMenuSection[]> {
+-    return observableCombineLatest([
+-      this.authorizationService.isAuthorized(FeatureID.AdministratorOf),
+-      this.scriptDataService.scriptWithNameExistsAndCanExecute(METADATA_EXPORT_SCRIPT_NAME),
+-    ]).pipe(
++    // The script is looked up only for administrators: nobody else sees these entries
++    return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
++      switchMap((authorized: boolean) => authorized
++        ? this.scriptDataService.scriptWithNameExistsAndCanExecute(METADATA_EXPORT_SCRIPT_NAME).pipe(
++          map((exists: boolean): [boolean, boolean] => [true, exists]),
++        )
++        : of<[boolean, boolean]>([false, false])),
+       map(([authorized, metadataExportScriptExists]: [boolean, boolean]) => {
+         return [
+           {
+diff --git a/src/app/shared/menu/providers/import.menu.ts b/src/app/shared/menu/providers/import.menu.ts
+index 76614aa6c8..1a4475261a 100644
+--- a/src/app/shared/menu/providers/import.menu.ts
++++ b/src/app/shared/menu/providers/import.menu.ts
+@@ -15,10 +15,10 @@ import {
+ } from '@dspace/core/data/processes/script-data.service';
+ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+ import {
+-  combineLatest as observableCombineLatest,
+   map,
+   Observable,
+   of,
++  switchMap,
+ } from 'rxjs';
+ 
+ import { MenuItemType } from '../menu-item-type.model';
+@@ -52,10 +52,13 @@ export class ImportMenuProvider extends AbstractExpandableMenuProvider {
+   }
+ 
+   public getSubSections(): Observable<PartialMenuSection[]> {
+-    return observableCombineLatest([
+-      this.authorizationService.isAuthorized(FeatureID.AdministratorOf),
+-      this.scriptDataService.scriptWithNameExistsAndCanExecute(METADATA_IMPORT_SCRIPT_NAME),
+-    ]).pipe(
++    // The script is looked up only for administrators: nobody else sees these entries
++    return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
++      switchMap((authorized: boolean) => authorized
++        ? this.scriptDataService.scriptWithNameExistsAndCanExecute(METADATA_IMPORT_SCRIPT_NAME).pipe(
++          map((exists: boolean): [boolean, boolean] => [true, exists]),
++        )
++        : of<[boolean, boolean]>([false, false])),
+       map(([authorized, metadataImportScriptExists]) => {
+         return [
+           {
 diff --git a/src/app/shared/object-collection/object-collection.component.spec.ts b/src/app/shared/object-collection/object-collection.component.spec.ts
 index e7028232d2..3ebd888f72 100644
 --- a/src/app/shared/object-collection/object-collection.component.spec.ts
