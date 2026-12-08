@@ -25,8 +25,9 @@ assetstore of this stack can be run by a standard DSpace 10.1.
 ## 1. Patches of upstream code
 
 `images/backend/patches/*.patch`, applied in name order. Each one is a fix or
-feature we sent upstream and that the DSpace release in use does not contain
-yet. The header of each file says where it comes from. **Remove a patch when
+feature that the DSpace release in use does not contain yet: sent upstream as a
+pull request, or written to be proposed there (said in the table). The header
+of each file says where it comes from. **Remove a patch when
 the stack moves to a DSpace release that contains its pull request** (the build
 then fails anyway, because `git apply` refuses a patch that is already applied).
 
@@ -35,9 +36,12 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `12987-oai-bitstream-url-type.patch` | OAI-PMH file links can point to the REST API (`/server/api/core/bitstreams/<uuid>/content`) instead of the UI download page | issue [#12987](https://github.com/DSpace/DSpace/issues/12987), [PR 13468](https://github.com/DSpace/DSpace/pull/13468) | `oai.bitstream.url.type` (`ui`, as upstream) |
 | `13130-doi-lookup-memory-leak.patch` | DOI lookups no longer keep every looked-up item in memory | issue [#13130](https://github.com/DSpace/DSpace/issues/13130), [PR 13466](https://github.com/DSpace/DSpace/pull/13466) (backport to `dspace-10_x`) | none |
 | `13469-authn-login-auth-cookie.patch` | `POST /api/authn/login` can also return the auth token in the `Authorization-cookie` ([below](#login-token-in-the-authorization-cookie)) | issue [#13469](https://github.com/DSpace/DSpace/issues/13469), [PR 13470](https://github.com/DSpace/DSpace/pull/13470) | `rest.authn.login.allow-auth-cookie` (`false`) |
+| `11521-fold-diacritics-facet-prefix.patch` | facet search and browse "starts with" ignore diacritics, including letters such as `ł`, `ø`, `đ`, `ß`: *lodz* finds *Łódź* ([below](#diacritics-folded-in-facet-search-and-browse)) | issue [#11521](https://github.com/DSpace/DSpace/issues/11521); not yet proposed upstream (no PR) | `discovery.fold-diacritics` (`true`; **differs from upstream**, needs a reindex) |
 
-The integration tests of these pull requests stay upstream; the patches carry
-only the main code and configuration.
+The integration tests of the pull requests stay upstream; the patches carry
+only the main code and configuration. The exception is
+`11521-fold-diacritics-facet-prefix.patch`, which is not upstream yet and
+carries its unit and integration tests, so it can be proposed as it is.
 
 ### Login token in the Authorization cookie
 
@@ -84,6 +88,75 @@ in `images/configurator/tests/test_upstream_fix_settings.py`; the setting
 keeps its name, so `.env` files need no change. If upstream merges it under a
 different name, rename the setting in the configurator test and in the
 changelog of the release.
+
+### Diacritics folded in facet search and browse
+
+**What.** Typing *lodz* finds *Łódź*, *lukasz* finds *Łukasz*, *zolc* finds
+*Żółć* (and *Łódź* typed with its diacritics still does), in:
+
+- the facet value search: `GET /server/api/discover/facets/<facet>?prefix=<text>`
+  (the search box of a facet in the UI's search sidebar, the author and subject
+  groups of [quick search](quick-search.md));
+- the "starts with" of a browse by author, subject or another value list:
+  `GET /server/api/discover/browses/<index>/entries?startsWith=<text>`, and the
+  "starts with" of the browse by title.
+
+Only the matching and sorting keys change. Names and subjects are shown,
+linked and filtered exactly as they are stored: `f.author=Łódź,equals` still
+matches *Łódź* only, and *Lodz* does not match it.
+
+**Why.** Standard DSpace lower-cases the facet prefix but keeps diacritics, so
+*lodz* did not find *Łódź* (DSpace issue
+[#11521](https://github.com/DSpace/DSpace/issues/11521), reported for Turkish).
+Browse already strips accents (*Ogren* finds *Ögren*), with Unicode
+decomposition (NFD), but letters such as `ł`, `ø`, `đ`, `ħ`, `ı`, and `ß`,
+`æ`, `œ`, `þ` have no decomposition, so *Łukasz* was not found with *L* and was
+sorted after *Z*.
+
+**How.** The patch extends `StripDiacritics`, used by the browse sort keys
+(`OrderFormat`), with a fixed table of those letters (`ł` → `l`, `ø` → `o`,
+`đ`/`ð` → `d`, `ħ` → `h`, `ı` → `i`, `ŀ` → `l`, `ŧ` → `t`, `ß` → `ss`,
+`æ` → `ae`, `œ` → `oe`, `þ` → `th`, with their capitals). The facet prefix and
+the part of the indexed `<facet>_prefix` values it is matched against are
+normalised the same way (decomposed, accents stripped, letters folded,
+lower-cased). The display part of those values, and the `<facet>_filter`,
+`_keyword` and `_authority` fields used by filters, are not changed. Other
+scripts (Cyrillic, Greek, CJK) are left as they are.
+
+**Visible differences from standard DSpace.** The REST API answers
+differently for `prefix` and `startsWith`: more values match (the folded
+ones). Facet values listed with a prefix and browse lists are sorted by the
+folded key, so *Łukasz* sorts among the *L*s, not after *Z* (the browse by
+title too). Nothing else changes in the responses, the database or the Solr
+schema.
+
+**Reindex after upgrading.** The folded keys are written when an item is
+indexed. After upgrading to a stack version with this patch, rebuild the
+search index once (see [Operations](operations.md#upgrading-between-stack-versions)):
+
+```sh
+make dspace ARGS='index-discovery -b'
+```
+
+Until then, items indexed before the upgrade keep their old keys: *lodz* does
+not find them, a prefix typed with diacritics (*Łódź*) does not find them
+either, and browse lists may sort them out of order. The same reindex is needed
+after changing the setting.
+
+**Switching it off**, in `.env` (dots become `__P__`, dashes `__D__`):
+
+```sh
+discovery__P__fold__D__diacritics=false
+```
+
+or `discovery.fold-diacritics = false` in `site/dspace-config/local.cfg`; then
+`docker compose up -d` and the reindex above. Facet prefixes are then only
+lower-cased and browse keeps `ł` and the like, as in standard DSpace.
+
+**When to remove it:** once a DSpace release fixes
+[#11521](https://github.com/DSpace/DSpace/issues/11521) in the same way. If
+upstream takes it under another setting name or default, update `.env`
+documentation and the changelog of that release.
 
 ## 2. Edits made during the build
 
@@ -136,7 +209,10 @@ network), `db.url`, `db.username`,
 `db.password`, `solr.server`, `proxies.trusted.ipranges` (the stack's network,
 so the proxy's `X-Forwarded-For` is trusted) and the logging configuration
 `log4j2-container.xml`. No upstream default in the configuration files is
-changed: the settings added by the patches default to the upstream behaviour.
+changed. The settings added by the patches default to the upstream behaviour,
+except `discovery.fold-diacritics` (`true`, see
+[above](#diacritics-folded-in-facet-search-and-browse)), which only changes how
+facet prefixes and browse "starts with" match and sort.
 
 ## User interface
 

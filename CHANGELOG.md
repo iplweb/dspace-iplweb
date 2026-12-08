@@ -17,6 +17,23 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   loaded at every start). Installations with their own
   `site/dspace-config/submission-forms.xml` keep it unchanged; the XML to add
   is in [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp).
+- Facet value search and browse "starts with" ignore diacritics, including
+  letters that Unicode does not decompose (`ł`, `ø`, `đ`, `ß`...): *lodz* finds
+  *Łódź* in `GET /server/api/discover/facets/<facet>?prefix=` (a facet's search
+  box, quick search's authors and subjects) and in
+  `GET /server/api/discover/browses/<index>/entries?startsWith=`, and *Ł* sorts
+  among the *L*s in browse lists. Displayed values and filters are unchanged.
+  Backend patch `images/backend/patches/11521-fold-diacritics-facet-prefix.patch`
+  (DSpace#11521, not yet proposed upstream), with the setting
+  `discovery.fold-diacritics` (`discovery__P__fold__D__diacritics`, on by
+  default; `false` restores the standard DSpace behaviour).
+
+### Upgrade notes
+
+- Rebuild the search index once after upgrading, so that items indexed
+  before get the folded keys: `make dspace ARGS='index-discovery -b'`. Until
+  then *lodz* does not find their *Łódź*, and browse lists may sort them out
+  of order. See [docs/operations.md](docs/operations.md#upgrading-between-stack-versions).
 
 ## [0.1.1] - 2026-12-07
 

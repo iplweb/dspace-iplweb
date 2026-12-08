@@ -84,7 +84,13 @@ the unmodified upstream release tags, and everything below is added on top.
   standard DSpace. Another: with `rest.authn.login.allow-auth-cookie = true` a
   login through the REST API may also return the auth token in a cookie when
   the client asks for it (`setCookie=true`); without that parameter the login
-  is the standard one.
+  is the standard one. And one change on by default: facet value search
+  (`/api/discover/facets/<facet>?prefix=`) and browse "starts with"
+  (`/api/discover/browses/<index>/entries?startsWith=`) ignore diacritics, so
+  they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
+  *Ł* among the *L*s; the values themselves and filters on them are unchanged
+  (`discovery.fold-diacritics = false` restores the standard behaviour, after a
+  reindex).
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
   10.1; our extra metadata is simply unused there.
 - **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
@@ -119,6 +125,12 @@ the unmodified upstream release tags, and everything below is added on top.
   communities and collections, and subjects. It works from the keyboard and on
   phones, and replaces the upstream search field that slid off screen in some
   layouts (see [docs/quick-search.md](docs/quick-search.md)).
+- **Search ignores Polish letters and other diacritics** where upstream does
+  not: typing *lodz* in a facet's search box (or in quick search's authors and
+  subjects) finds *Łódź*, *lukasz* finds *Łukasz*, and browse by author or
+  subject "starts with" *L* lists *Łukasz* among the *L*s. Names are still
+  shown as written. Needs a search reindex after upgrading (see
+  [docs/upstream-differences.md](docs/upstream-differences.md#diacritics-folded-in-facet-search-and-browse)).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 

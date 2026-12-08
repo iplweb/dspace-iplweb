@@ -1,0 +1,602 @@
+dspace-iplweb: facet value search (prefix) and browse "starts with" ignore
+diacritics, including letters without a Unicode decomposition (ł, ø, đ, ß...):
+"lodz" finds "Łódź". Addresses upstream issue
+https://github.com/DSpace/DSpace/issues/11521 (open, no pull request yet);
+not yet proposed upstream. Written against the dspace-10.1 tag, with its unit
+and integration tests (StripDiacriticsTest, DiscoveryRestControllerIT,
+BrowsesResourceControllerIT), so it can be sent as a pull request as it is.
+Setting discovery.fold-diacritics (default true; false = upstream behaviour).
+Needs a full reindex (index-discovery -b) to take effect on existing content.
+See docs/upstream-differences.md.
+
+From cbbc2acab0e07cd766d7bb1397896a2b07d20f29 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
+Date: Tue, 8 Dec 2026 17:36:32 +0100
+Subject: [PATCH] Fold diacritics in facet prefix search and browse "starts
+ with" (#11521)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Typing "lodz" in a facet's search box (GET /api/discover/facets/<facet>
+?prefix=) did not find "Łódź": the prefix and the match part of the
+<facet>_prefix values were only lower-cased. Browse "starts with"
+(GET /api/discover/browses/<index>/entries?startsWith=) already strips
+accents through OrderFormat (DecomposeDiactritics + StripDiacritics),
+but letters without a Unicode decomposition (ł, ø, đ, ħ, ı, ŀ, ŧ, and
+ß, æ, œ, þ) were kept, so "lukasz" did not find "Łukasz" and "Ł" sorted
+after "z".
+
+- StripDiacritics also folds those letters to their base letters
+  (fixed table, both cases). This changes the browse sort keys
+  (bi_*_sort, the sort part of bi_*_dis_filter) and the normalised
+  startsWith / jump-to value the same way, so they stay consistent.
+- SearchUtils.normalizeFacetPrefix() (decompose, strip combining
+  marks, fold letters, lower-case) is used for the match part of the
+  <facet>_prefix values (ItemIndexFactoryImpl, and
+  SolrServiceValuePairsIndexPlugin for multi-language facets) and for
+  the facet.prefix sent to a *_prefix field in SolrServiceImpl.
+  Prefixes on other fields (_ac, _filter...) are not touched.
+
+Only the matching/sorting keys change: the displayed part of the values
+and the _filter, _keyword and _authority fields used by filter queries
+are unchanged, so f.<facet>=Łódź,equals matches exactly as before.
+Facet values listed with a prefix and browse lists are sorted by the
+folded key ("Łukasz" among the "L"s).
+
+New setting discovery.fold-diacritics (default true); false keeps the
+previous behaviour. Existing indexes need a full reindex
+(index-discovery -b) to get the folded keys.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../org/dspace/discovery/SearchUtils.java     |  23 ++++
+ .../org/dspace/discovery/SolrServiceImpl.java |   7 +-
+ .../SolrServiceValuePairsIndexPlugin.java     |   4 +-
+ .../indexobject/ItemIndexFactoryImpl.java     |   8 +-
+ .../dspace/text/filter/StripDiacritics.java   | 107 +++++++++++++++++-
+ .../text/filter/StripDiacriticsTest.java      |  88 ++++++++++++++
+ .../app/rest/BrowsesResourceControllerIT.java |  60 ++++++++++
+ .../app/rest/DiscoveryRestControllerIT.java   | 107 ++++++++++++++++++
+ dspace/config/modules/discovery.cfg           |   9 ++
+ 9 files changed, 405 insertions(+), 8 deletions(-)
+ create mode 100644 dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java
+
+diff --git a/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java b/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java
+index e94b1f2fb7..3e20c3f963 100644
+--- a/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java
++++ b/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java
+@@ -26,6 +26,8 @@ import org.dspace.discovery.configuration.DiscoveryConfigurationService;
+ import org.dspace.discovery.utils.DiscoverQueryBuilder;
+ import org.dspace.kernel.ServiceManager;
+ import org.dspace.services.factory.DSpaceServicesFactory;
++import org.dspace.text.filter.DecomposeDiactritics;
++import org.dspace.text.filter.StripDiacritics;
+ import org.dspace.workflow.WorkflowItem;
+ 
+ /**
+@@ -55,6 +57,27 @@ public class SearchUtils {
+      */
+     private SearchUtils() { }
+ 
++    /**
++     * Normalises a value for the match part (before the separator) of a facet prefix field
++     * ({@code <field>}{@link SolrServiceImpl#SOLR_FIELD_SUFFIX_FACET_PREFIXES}), and the prefix searched in it, so
++     * that both are normalised the same way. The value is lower-cased and, unless
++     * {@link StripDiacritics#FOLD_DIACRITICS_PROPERTY} is false, diacritics are removed and letters such as "ł" are
++     * folded to their base letters, so that the prefix "lodz" finds "Łódź". The displayed part of the facet value
++     * (after the separator) is never normalised.
++     *
++     * @param value a value part or a facet prefix
++     * @return the normalised value, or null if value is null
++     */
++    public static String normalizeFacetPrefix(String value) {
++        if (value == null) {
++            return null;
++        }
++        if (!StripDiacritics.isFoldDiacritics()) {
++            return value.toLowerCase();
++        }
++        return new StripDiacritics().filter(new DecomposeDiactritics().filter(value)).toLowerCase();
++    }
++
+     /**
+      * Return an instance of the {@link SearchService}.
+      */
+diff --git a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java
+index b8b19f0f7c..4ffb8caa01 100644
+--- a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java
++++ b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java
+@@ -939,7 +939,12 @@ public class SolrServiceImpl implements SearchService, IndexingService {
+                                        String.valueOf(facetFieldConfig.getOffset()));
+                 }
+                 if (facetFieldConfig.getPrefix() != null) {
+-                    solrQuery.setFacetPrefix(field, facetFieldConfig.getPrefix());
++                    String prefix = facetFieldConfig.getPrefix();
++                    if (field.endsWith(SOLR_FIELD_SUFFIX_FACET_PREFIXES)) {
++                        // normalised like the match part of the indexed prefix values (folded diacritics)
++                        prefix = SearchUtils.normalizeFacetPrefix(prefix);
++                    }
++                    solrQuery.setFacetPrefix(field, prefix);
+                 }
+             }
+         }
+diff --git a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java
+index 5e9d60f7da..fe0b35f0d0 100644
+--- a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java
++++ b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java
+@@ -202,7 +202,9 @@ public class SolrServiceValuePairsIndexPlugin implements SolrServiceIndexPlugin
+         String keywordField = appendAuthorityIfNotBlank(value, authority);
+         String acidField = appendAuthorityIfNotBlank(valueLowerCase + separator + value, authority);
+         String filterField = appendAuthorityIfNotBlank(valueLowerCase + separator + value, authority);
+-        String prefixField = appendAuthorityIfNotBlank(valueLowerCase + separator + value, authority);
++        // the match part of the prefix field is normalised like the facet prefix searched in it
++        String prefixField = appendAuthorityIfNotBlank(SearchUtils.normalizeFacetPrefix(value) + separator + value,
++                                                       authority);
+ 
+         document.addField(fieldNameWithLanguage + "_keyword", keywordField);
+         document.addField(fieldNameWithLanguage + "_acid", acidField);
+diff --git a/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java b/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
+index e5003be1e7..4dc0089ad5 100644
+--- a/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
++++ b/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
+@@ -801,7 +801,9 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
+     }
+ 
+     /**
+-     * Stores every "value part" in lowercase, together with the original value in regular case,
++     * Stores every "value part" in lowercase (normalised with {@link SearchUtils#normalizeFacetPrefix(String)}, which
++     * also folds diacritics unless discovery.fold-diacritics is false), together with the original value in regular
++     * case,
+      * separated by the separator, in the {fieldName}{@link SolrServiceImpl.SOLR_FIELD_SUFFIX_FACET_PREFIXES} field.
+      * <br>
+      * E.g. Author "With Multiple Words" gets stored as:
+@@ -828,11 +830,11 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
+             if (authority != null) {
+                 String facetValue = preferedLabel != null ? preferedLabel : currentPart;
+                 doc.addField(searchFilter.getIndexFieldName() + SOLR_FIELD_SUFFIX_FACET_PREFIXES,
+-                             facetValue.toLowerCase() + separator + value
++                             SearchUtils.normalizeFacetPrefix(facetValue) + separator + value
+                                  + SearchUtils.AUTHORITY_SEPARATOR + authority);
+             } else {
+                 doc.addField(searchFilter.getIndexFieldName() + SOLR_FIELD_SUFFIX_FACET_PREFIXES,
+-                             currentPart.toLowerCase() + separator + value);
++                             SearchUtils.normalizeFacetPrefix(currentPart) + separator + value);
+             }
+         }
+     }
+diff --git a/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java b/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java
+index 380ca7fd41..f547b8a724 100644
+--- a/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java
++++ b/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java
+@@ -7,20 +7,121 @@
+  */
+ package org.dspace.text.filter;
+ 
++import org.dspace.services.factory.DSpaceServicesFactory;
++
+ /**
+- * Strips decomposed diacritic characters from the supplied string
++ * Strips decomposed diacritic characters from the supplied string.
++ * <p>
++ * Some letters with a diacritic have no Unicode decomposition (for example the Polish "ł", the Danish "ø" or the
++ * Croatian "đ"), so {@link DecomposeDiactritics} leaves them as they are and there is no combining mark to strip.
++ * Unless {@link #FOLD_DIACRITICS_PROPERTY} is set to false, this filter also replaces them, and ligatures such as
++ * "æ" or "ß", by their base letters (see {@link #foldLetters(String)}), so that "lodz" sorts and matches like "Łódź".
+  *
+  * @author Graham Triggs
+  */
+ public class StripDiacritics implements TextFilter {
++
++    /**
++     * Configuration property: when true (the default), letters without a Unicode decomposition are folded too,
++     * see {@link #foldLetters(String)}. Changing it requires a full Discovery reindex.
++     */
++    public static final String FOLD_DIACRITICS_PROPERTY = "discovery.fold-diacritics";
++
+     @Override
+     public String filter(String str) {
+-        return str.replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
++        String stripped = str.replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
++        return isFoldDiacritics() ? foldLetters(stripped) : stripped;
+     }
+ 
+     @Override
+     public String filter(String str, String lang) {
+-        return str.replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
++        return filter(str);
++    }
++
++    /**
++     * @return the value of {@link #FOLD_DIACRITICS_PROPERTY} (default true)
++     */
++    public static boolean isFoldDiacritics() {
++        return DSpaceServicesFactory.getInstance().getConfigurationService()
++                                    .getBooleanProperty(FOLD_DIACRITICS_PROPERTY, true);
++    }
++
++    /**
++     * Replaces Latin letters that have no Unicode decomposition by their base letters: ł → l, ø → o, đ and ð → d,
++     * ħ → h, ı → i, ŀ → l, ŧ → t, and the ligatures and digraphs æ → ae, œ → oe, ß → ss, þ → th (with their
++     * upper case forms). Other characters are kept. Letters with a decomposition (ó, ż, ü...) are not handled here:
++     * decompose them first ({@link DecomposeDiactritics}) and strip the combining marks.
++     *
++     * @param str the string to fold
++     * @return the folded string, or the same string if there is nothing to fold
++     */
++    public static String foldLetters(String str) {
++        if (str == null) {
++            return null;
++        }
++        StringBuilder folded = null;
++        for (int i = 0; i < str.length(); i++) {
++            String replacement = foldLetter(str.charAt(i));
++            if (replacement != null && folded == null) {
++                folded = new StringBuilder(str.length() + 4).append(str, 0, i);
++            }
++            if (folded != null) {
++                if (replacement != null) {
++                    folded.append(replacement);
++                } else {
++                    folded.append(str.charAt(i));
++                }
++            }
++        }
++        return folded == null ? str : folded.toString();
+     }
+ 
++    private static String foldLetter(char c) {
++        switch (c) {
++            case 'Ł': // Ł
++            case 'Ŀ': // Ŀ
++                return "L";
++            case 'ł': // ł
++            case 'ŀ': // ŀ
++                return "l";
++            case 'Ø': // Ø
++                return "O";
++            case 'ø': // ø
++                return "o";
++            case 'Đ': // Đ
++            case 'Ð': // Ð
++                return "D";
++            case 'đ': // đ
++            case 'ð': // ð
++                return "d";
++            case 'Ħ': // Ħ
++                return "H";
++            case 'ħ': // ħ
++                return "h";
++            case 'ı': // ı
++                return "i";
++            case 'Ŧ': // Ŧ
++                return "T";
++            case 'ŧ': // ŧ
++                return "t";
++            case 'Æ': // Æ
++                return "AE";
++            case 'æ': // æ
++                return "ae";
++            case 'Œ': // Œ
++                return "OE";
++            case 'œ': // œ
++                return "oe";
++            case 'ẞ': // ẞ
++                return "SS";
++            case 'ß': // ß
++                return "ss";
++            case 'Þ': // Þ
++                return "TH";
++            case 'þ': // þ
++                return "th";
++            default:
++                return null;
++        }
++    }
+ }
+diff --git a/dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java b/dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java
+new file mode 100644
+index 0000000000..7092faa889
+--- /dev/null
++++ b/dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java
+@@ -0,0 +1,88 @@
++/**
++ * The contents of this file are subject to the license and copyright
++ * detailed in the LICENSE and NOTICE files at the root of the source
++ * tree and available online at
++ *
++ * http://www.dspace.org/license/
++ */
++package org.dspace.text.filter;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertNull;
++import static org.junit.Assert.assertSame;
++
++import org.dspace.AbstractDSpaceTest;
++import org.dspace.discovery.SearchUtils;
++import org.dspace.services.ConfigurationService;
++import org.dspace.services.factory.DSpaceServicesFactory;
++import org.dspace.sort.OrderFormat;
++import org.junit.After;
++import org.junit.Test;
++
++/**
++ * Tests of the diacritics folding used by browse sort keys ({@link OrderFormat}) and by the facet prefix search
++ * ({@link SearchUtils#normalizeFacetPrefix(String)}).
++ */
++public class StripDiacriticsTest extends AbstractDSpaceTest {
++
++    private final ConfigurationService configurationService =
++        DSpaceServicesFactory.getInstance().getConfigurationService();
++
++    @After
++    public void resetConfiguration() {
++        configurationService.setProperty(StripDiacritics.FOLD_DIACRITICS_PROPERTY, null);
++    }
++
++    @Test
++    public void testFoldLetters() {
++        assertEquals("Lodz", StripDiacritics.foldLetters("Łodz"));
++        assertEquals("lukasz", StripDiacritics.foldLetters("łukasz"));
++        assertEquals("Ole Romer", StripDiacritics.foldLetters("Ole Rømer"));
++        assertEquals("Doković", StripDiacritics.foldLetters("Đoković"));
++        assertEquals("Strasse", StripDiacritics.foldLetters("Straße"));
++        assertEquals("AEsir oeuvre", StripDiacritics.foldLetters("Æsir œuvre"));
++        assertEquals("THorr", StripDiacritics.foldLetters("Þorr"));
++        // letters with a decomposition are left to DecomposeDiactritics + StripDiacritics
++        assertEquals("Żólć", StripDiacritics.foldLetters("Żółć"));
++        assertEquals("Zolc", StripDiacritics.foldLetters(
++            new StripDiacritics().filter(new DecomposeDiactritics().filter("Żółć"))));
++        // non-Latin text is kept
++        String cyrillic = "Москва";
++        assertSame(cyrillic, StripDiacritics.foldLetters(cyrillic));
++        assertNull(StripDiacritics.foldLetters(null));
++    }
++
++    @Test
++    public void testOrderFormatFoldsLettersWithoutDecomposition() {
++        assertEquals("lodz", OrderFormat.makeSortString("Łódź", null, OrderFormat.TEXT));
++        assertEquals("lukasz, jan", OrderFormat.makeSortString("Łukasz, Jan", null, OrderFormat.AUTHOR));
++        assertEquals("zolc", OrderFormat.makeSortString("Żółć", "pl", OrderFormat.TEXT));
++        // the incoming "starts with" is normalised the same way
++        assertEquals("lodz", OrderFormat.makeSortString("lodz", null, OrderFormat.TEXT));
++    }
++
++    @Test
++    public void testOrderFormatWithFoldingDisabled() {
++        configurationService.setProperty(StripDiacritics.FOLD_DIACRITICS_PROPERTY, false);
++        // as before: combining diacritics are stripped, letters without a decomposition are kept
++        assertEquals("łodz", OrderFormat.makeSortString("Łódź", null, OrderFormat.TEXT));
++    }
++
++    @Test
++    public void testNormalizeFacetPrefix() {
++        assertEquals("lodz", SearchUtils.normalizeFacetPrefix("Łódź"));
++        assertEquals("lodz", SearchUtils.normalizeFacetPrefix("lodz"));
++        assertEquals("zolc", SearchUtils.normalizeFacetPrefix("ŻÓŁĆ"));
++        // spaces are kept, so a prefix ending with a space still means "the next word"
++        assertEquals("jan ", SearchUtils.normalizeFacetPrefix("Jan "));
++        assertEquals("s’idan, mo", SearchUtils.normalizeFacetPrefix("S’Idan, Mo"));
++        assertNull(SearchUtils.normalizeFacetPrefix(null));
++    }
++
++    @Test
++    public void testNormalizeFacetPrefixWithFoldingDisabled() {
++        configurationService.setProperty(StripDiacritics.FOLD_DIACRITICS_PROPERTY, false);
++        // as before: only lower-cased
++        assertEquals("łódź", SearchUtils.normalizeFacetPrefix("Łódź"));
++    }
++}
+diff --git a/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java b/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java
+index 4bbedce8dc..3e1d5a3717 100644
+--- a/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java
++++ b/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java
+@@ -1879,6 +1879,66 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
+ 
+     ;
+ 
++    @Test
++    public void testBrowseByEntriesStartsWithFoldsLettersWithoutDecomposition() throws Exception {
++        context.turnOffAuthorisationSystem();
++
++        parentCommunity = CommunityBuilder.createCommunity(context)
++                                          .withName("Parent Community")
++                                          .build();
++        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
++                                           .withName("Collection 1")
++                                           .build();
++
++        ItemBuilder.createItem(context, col1)
++                   .withTitle("Item1")
++                   .withAuthor("Łukasz, Jan")
++                   .withSubject("Łódź")
++                   .build();
++
++        ItemBuilder.createItem(context, col1)
++                   .withTitle("Item2")
++                   .withAuthor("Lis, Anna")
++                   .withAuthor("Mazur, Ewa")
++                   .withSubject("Lublin")
++                   .build();
++
++        context.restoreAuthSystemState();
++
++        // "Ł" has no Unicode decomposition: it is folded to "l", so it is found with "L" and sorted among the "L"s
++        getClient().perform(get("/api/discover/browses/author/entries?startsWith=L"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$.page.totalElements", is(2)))
++                   .andExpect(jsonPath("$._embedded.entries",
++                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Lis, Anna", 1),
++                                                BrowseEntryResourceMatcher.matchBrowseEntry("Łukasz, Jan", 1)
++                                               )));
++
++        getClient().perform(get("/api/discover/browses/author/entries?startsWith=lukasz"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$.page.totalElements", is(1)))
++                   .andExpect(jsonPath("$._embedded.entries",
++                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Łukasz, Jan", 1))));
++
++        getClient().perform(get("/api/discover/browses/author/entries?startsWith=Ł"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$.page.totalElements", is(2)));
++
++        getClient().perform(get("/api/discover/browses/subject/entries?startsWith=lodz"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$.page.totalElements", is(1)))
++                   .andExpect(jsonPath("$._embedded.entries",
++                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Łódź", 1))));
++
++        getClient().perform(get("/api/discover/browses/subject/entries?startsWith=L"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$.page.totalElements", is(2)))
++                   .andExpect(jsonPath("$._embedded.entries",
++                                       contains(BrowseEntryResourceMatcher.matchBrowseEntry("Łódź", 1),
++                                                BrowseEntryResourceMatcher.matchBrowseEntry("Lublin", 1)
++                                               )));
++    }
++
+     @Test
+     public void testBrowseByItemsStartsWith() throws Exception {
+         context.turnOffAuthorisationSystem();
+diff --git a/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java b/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java
+index 27cd6ce1b8..18b306c7b5 100644
+--- a/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java
++++ b/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java
+@@ -542,6 +542,113 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
+                                        containsInAnyOrder(FacetValueMatcher.entryFacetWithoutSelfLink("?Unknown"))));
+     }
+ 
++    @Test
++    public void discoverFacetsTestWithPrefixFoldsDiacritics() throws Exception {
++        context.turnOffAuthorisationSystem();
++
++        parentCommunity = CommunityBuilder.createCommunity(context)
++                                          .withName("Parent Community").build();
++
++        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
++                                                 .withName("Parent Collection").build();
++
++        ItemBuilder.createItem(context, collection)
++                   .withTitle("Item 1")
++                   .withAuthor("Łukasz, Jan")
++                   .withSubject("Łódź")
++                   .build();
++
++        ItemBuilder.createItem(context, collection)
++                   .withTitle("Item 2")
++                   .withAuthor("Lukas, Peter")
++                   .withAuthor("Żółć, Anna")
++                   .build();
++
++        context.restoreAuthSystemState();
++
++        // "ł" has no Unicode decomposition, it is folded to "l" like the accents are stripped
++        getClient().perform(get("/api/discover/facets/author")
++                                .param("prefix", "lukasz"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values",
++                                       containsInAnyOrder(
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Łukasz, Jan"))));
++
++        getClient().perform(get("/api/discover/facets/author")
++                                .param("prefix", "Luk"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values",
++                                       containsInAnyOrder(
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Łukasz, Jan"),
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Lukas, Peter"))));
++
++        getClient().perform(get("/api/discover/facets/author")
++                                .param("prefix", "zolc"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values",
++                                       containsInAnyOrder(
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Żółć, Anna"))));
++
++        // a prefix typed with the diacritics still matches
++        getClient().perform(get("/api/discover/facets/author")
++                                .param("prefix", "ŻÓŁ"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values",
++                                       containsInAnyOrder(
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Żółć, Anna"))));
++
++        getClient().perform(get("/api/discover/facets/subject")
++                                .param("prefix", "lodz"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values",
++                                       containsInAnyOrder(
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Łódź"))));
++
++        // filtering on the displayed value is not affected by the folding
++        getClient().perform(get("/api/discover/search/objects")
++                                .param("f.subject", "Łódź,equals"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(1)));
++
++        getClient().perform(get("/api/discover/search/objects")
++                                .param("f.subject", "Lodz,equals"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(0)));
++    }
++
++    @Test
++    public void discoverFacetsTestWithPrefixWithoutFoldingDiacritics() throws Exception {
++        configurationService.setProperty("discovery.fold-diacritics", false);
++
++        context.turnOffAuthorisationSystem();
++
++        parentCommunity = CommunityBuilder.createCommunity(context)
++                                          .withName("Parent Community").build();
++
++        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
++                                                 .withName("Parent Collection").build();
++
++        ItemBuilder.createItem(context, collection)
++                   .withTitle("Item 1")
++                   .withSubject("Łódź")
++                   .build();
++
++        context.restoreAuthSystemState();
++
++        // the prefix is only lower-cased, as in standard DSpace
++        getClient().perform(get("/api/discover/facets/subject")
++                                .param("prefix", "lodz"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values").isEmpty());
++
++        getClient().perform(get("/api/discover/facets/subject")
++                                .param("prefix", "ŁÓDŹ"))
++                   .andExpect(status().isOk())
++                   .andExpect(jsonPath("$._embedded.values",
++                                       containsInAnyOrder(
++                                           FacetValueMatcher.entryFacetWithoutSelfLink("Łódź"))));
++    }
++
+     @Test
+     public void discoverFacetsAuthorTestWithPrefixFirstName() throws Exception {
+         context.turnOffAuthorisationSystem();
+diff --git a/dspace/config/modules/discovery.cfg b/dspace/config/modules/discovery.cfg
+index 536a2322ec..19775e8e53 100644
+--- a/dspace/config/modules/discovery.cfg
++++ b/dspace/config/modules/discovery.cfg
+@@ -14,6 +14,15 @@ discovery.search.server = ${solr.server}/${solr.multicorePrefix}search
+ #Char used to ensure that the sidebar facets are case insensitive
+ #discovery.solr.facets.split.char=\n|||\n
+ 
++# Fold diacritics in the facet prefix search (/api/discover/facets/<facet>?prefix=) and in the sort and
++# "starts with" keys of browse indexes, so that "lodz" finds "Łódź" and "Łukasz" sorts among the "L"s.
++# Besides stripping accents (ó, ż), this folds letters that have no Unicode decomposition (ł, ø, đ, ß, æ...).
++# Only the matching/sorting keys change; facet and browse values are displayed and filtered as stored.
++# Set to false to keep the previous behaviour (facet prefixes only lower-cased, browse keys with ł, ø...).
++# Changing it requires a full reindex: [dspace]/bin/dspace index-discovery -b
++# Defaults to true
++#discovery.fold-diacritics = true
++
+ # Limit to number of characters indexed by Discovery/Solr in the fulltext of a document
+ # Default is 100,000 characters. Unlimited characters = -1
+ # Be aware that setting this to a large value (or unlimited) will require more memory and space in Solr.
+-- 
+2.53.0
+

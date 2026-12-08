@@ -77,8 +77,25 @@ migrates the statistics and verifies the result: see
 A major DSpace upgrade cannot be rolled back by switching the tag back: DSpace
 does not migrate the database backwards; roll back by restoring the backup.
 
-After an upgrade that changes Solr configsets, rebuild the index:
-`make dspace ARGS='index-discovery -b'`.
+After an upgrade that changes Solr configsets, or when the release notes say
+so, rebuild the search index: `make dspace ARGS='index-discovery -b'`.
+It removes the index and indexes every item, community and collection again,
+which takes from minutes to a few hours depending on the repository (most of
+the time of [taking over a DSpace](adopt.md) is this step). While it runs,
+search and browse show only the objects indexed so far; run it at a quiet
+time. On a large repository `make dspace ARGS='index-discovery -f'` instead
+re-indexes everything in place, so search keeps working (old entries are
+replaced one by one), but stale entries of deleted objects stay until the next
+`-b` (or `index-discovery -c`).
+
+Release notes that require a reindex:
+
+- the first release with folded diacritics in facet search and browse
+  (`discovery.fold-diacritics`, see
+  [Upstream differences](upstream-differences.md#diacritics-folded-in-facet-search-and-browse)):
+  until the reindex, items indexed before the upgrade are not found by *lodz*
+  for *Łódź* and may be sorted out of order in browse lists. The same applies
+  after changing `discovery.fold-diacritics`.
 
 ## Resource limits
 

@@ -75,8 +75,9 @@ on cancels the requests of the previous query:
 `Q` is the typed text without Solr syntax, in lower case, its last word also as
 a prefix (`arc symplec` → `arc (symplec OR symplec*)`), so no input can make
 the search fail and words are found while still being typed. `TEXT` is the text
-as typed (the facet prefix ignores case and matches the start of any word of a
-name: *smi* finds *Smith, Ivan* and *Kipphut-Smith, Shannon*). All searches use
+as typed (the facet prefix ignores case and diacritics and matches the start
+of any word of a name: *smi* finds *Smith, Ivan* and *Kipphut-Smith, Shannon*,
+*lodz* finds *Łódź*; see [Upstream differences](upstream-differences.md#diacritics-folded-in-facet-search-and-browse)). All searches use
 the default discovery configuration. A repository without the `entityType`
 search filter (HTTP 400/422) gets the items search without it; a group whose
 request fails stays empty, the others are still shown.

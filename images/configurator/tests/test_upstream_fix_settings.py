@@ -7,6 +7,8 @@ configurator lists them, featured, with texts in every language.
 rest.authn.login.allow-auth-cookie (DSpace#13469) comes with the backend patch
 to modules/rest.cfg; it is for installations with a login page on another
 host, so it is listed (off by default) but not featured.
+discovery.fold-diacritics (DSpace#11521) comes with the backend patch to
+modules/discovery.cfg; on by default, listed in the search group.
 """
 
 from dspace_configurator import i18n
@@ -20,6 +22,7 @@ from .conftest import REPO
 
 BACKEND_PATCH = REPO / "images" / "backend" / "patches" / "12987-oai-bitstream-url-type.patch"
 AUTH_COOKIE_PATCH = REPO / "images" / "backend" / "patches" / "13469-authn-login-auth-cookie.patch"
+FOLD_DIACRITICS_PATCH = REPO / "images" / "backend" / "patches" / "11521-fold-diacritics-facet-prefix.patch"
 FRONTEND_PATCH = REPO / "images" / "frontend" / "patches" / "6365-retry-on-429.patch"
 
 
@@ -53,6 +56,16 @@ def test_authn_login_auth_cookie_from_the_patched_rest_cfg():
     assert s.default == "false"
     assert "setCookie=true" in s.description
     assert classify(s) == "accounts"
+
+
+def test_fold_diacritics_from_the_patched_discovery_cfg():
+    text = patched_fragment(FOLD_DIACRITICS_PATCH, "dspace/config/modules/discovery.cfg")
+    s = {x.key: x for x in parse_cfg(text, "modules/discovery.cfg")}["discovery.fold-diacritics"]
+    assert s.scope == BACKEND
+    assert s.env == "discovery__P__fold__D__diacritics"
+    assert s.default == "true"
+    assert "index-discovery -b" in s.description
+    assert classify(s) == "search"
 
 
 def test_rate_limit_retry_from_the_patched_ui_config():
