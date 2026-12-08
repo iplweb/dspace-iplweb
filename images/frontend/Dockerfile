@@ -23,6 +23,8 @@ COPY overlay/ /app/
 # dspace-iplweb turbo (experiment): community and collection pages render their
 # item list and facets on the server (ssr.enableSearchComponent, upstream
 # default false), so the browser takes them over instead of requesting them.
+# Only the default view (no query parameters) is rendered on the server; the
+# patch keeps filtered and paged views in the browser (crawler load).
 # A build-time setting (src/environments/environment.production.ts), not a
 # runtime one: DSPACE_SSR_* environment variables do not change it.
 RUN grep -q '^    enableSearchComponent: false,$' src/environments/environment.production.ts \

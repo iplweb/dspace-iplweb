@@ -1708,6 +1708,39 @@ index 0cda6af36..15c318b23 100644
      }
    }
  
+diff --git a/src/app/shared/search/search.component.ts b/src/app/shared/search/search.component.ts
+index 7d9a76d65..76a4359e2 100644
+--- a/src/app/shared/search/search.component.ts
++++ b/src/app/shared/search/search.component.ts
+@@ -360,6 +360,18 @@ export class SearchComponent implements OnDestroy, OnInit {
+     this.isXsOrSm$ = this.windowService.isXsOrSm();
+   }
+ 
++  /**
++   * Whether the page URL has query parameters (filters, query, page, sort...). With
++   * ssr.enableSearchComponent the server renders the results only for the default view of a
++   * page (no parameters): every filter combination and page is its own URL, and rendering
++   * all of them on the server lets crawlers that follow facet links multiply the server's work
++   * without limit. Those views are rendered in the browser, as without the setting.
++   */
++  private hasQueryParameters(): boolean {
++    const url = this.router.getCurrentNavigation()?.finalUrl ?? this.router.parseUrl(this.router.url);
++    return Object.keys(url?.queryParams ?? {}).length > 0;
++  }
++
+   /**
+    * Listening to changes in the paginated search options
+    * If something changes, update the search results
+@@ -368,7 +380,8 @@ export class SearchComponent implements OnDestroy, OnInit {
+    * If something changes, update the list of scopes for the dropdown
+    */
+   ngOnInit(): void {
+-    if (!this.renderOnServerSide && !environment.ssr.enableSearchComponent && isPlatformServer(this.platformId)) {
++    if (!this.renderOnServerSide && isPlatformServer(this.platformId)
++      && (!environment.ssr.enableSearchComponent || this.hasQueryParameters())) {
+       this.subs.push(this.getSearchOptions().pipe(distinctUntilChanged()).subscribe((options) => {
+         this.searchOptions$.next(options);
+       }));
 diff --git a/src/app/shared/theme-support/themed.component.html b/src/app/shared/theme-support/themed.component.html
 index a39b288f0..c3527abf2 100644
 --- a/src/app/shared/theme-support/themed.component.html
