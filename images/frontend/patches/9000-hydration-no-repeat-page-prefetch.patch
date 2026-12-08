@@ -12,7 +12,7 @@ dspace-10.1 tag + 6365-retry-on-429.patch (notes: docs/iplweb/hydration-notes.md
 
 ---
 diff --git a/src/app/app.config.ts b/src/app/app.config.ts
-index 5dac519fa3..9e84e19c8c 100644
+index 5dac519fa..9e84e19c8 100644
 --- a/src/app/app.config.ts
 +++ b/src/app/app.config.ts
 @@ -24,12 +24,14 @@ import { ClientCookieService } from '@dspace/core/cookies/client-cookie.service'
@@ -55,7 +55,7 @@ index 5dac519fa3..9e84e19c8c 100644
        provide: HTTP_INTERCEPTORS,
        useClass: RateLimitInterceptor,
 diff --git a/src/app/core/auth/auth.effects.spec.ts b/src/app/core/auth/auth.effects.spec.ts
-index 723fb66034..6e202d1a6a 100644
+index 723fb6603..6e202d1a6 100644
 --- a/src/app/core/auth/auth.effects.spec.ts
 +++ b/src/app/core/auth/auth.effects.spec.ts
 @@ -471,13 +471,25 @@ describe('AuthEffects', () => {
@@ -87,7 +87,7 @@ index 723fb66034..6e202d1a6a 100644
    });
  });
 diff --git a/src/app/core/auth/auth.effects.ts b/src/app/core/auth/auth.effects.ts
-index 7c2a494cff..08c9c25973 100644
+index 7c2a494cf..08c9c2597 100644
 --- a/src/app/core/auth/auth.effects.ts
 +++ b/src/app/core/auth/auth.effects.ts
 @@ -41,6 +41,7 @@ import {
@@ -137,7 +137,7 @@ index 7c2a494cff..08c9c25973 100644
      ), { dispatch: false });
  
 diff --git a/src/app/core/auth/auth.service.ts b/src/app/core/auth/auth.service.ts
-index a762c85762..1a5b335669 100644
+index a762c8576..1a5b33566 100644
 --- a/src/app/core/auth/auth.service.ts
 +++ b/src/app/core/auth/auth.service.ts
 @@ -419,6 +419,17 @@ export class AuthService {
@@ -159,7 +159,7 @@ index a762c85762..1a5b335669 100644
     * Method that checks when the session token from store expires and refreshes it when needed
     */
 diff --git a/src/app/core/data/feature-authorization/authorization-data.service.ts b/src/app/core/data/feature-authorization/authorization-data.service.ts
-index f546c44777..8eaa0dcdc4 100644
+index f546c4477..312fe3170 100644
 --- a/src/app/core/data/feature-authorization/authorization-data.service.ts
 +++ b/src/app/core/data/feature-authorization/authorization-data.service.ts
 @@ -1,19 +1,30 @@
@@ -189,7 +189,7 @@ index f546c44777..8eaa0dcdc4 100644
  
 +import {
 +  isAuthenticated,
-+  isAuthenticatedLoaded,
++  isAuthenticationBlocking,
 +} from '../../auth/selectors';
  import { RemoteDataBuildService } from '../../cache/builders/remote-data-build.service';
  import { RequestParam } from '../../cache/models/request-param.model';
@@ -232,13 +232,15 @@ index f546c44777..8eaa0dcdc4 100644
    ) {
      super('authorizations', requestService, rdbService, objectCache, halService);
  
-@@ -80,6 +115,21 @@ export class AuthorizationDataService extends BaseDataService<Authorization> imp
+@@ -80,6 +115,23 @@ export class AuthorizationDataService extends BaseDataService<Authorization> imp
     *                                    requested after the response becomes stale
     */
    isAuthorized(featureId?: FeatureID, objectUrl?: string, ePersonUuid?: string, useCachedVersionIfAvailable = true, reRequestOnStale = true): Observable<boolean> {
 +    if (hasValue(this.store) && hasNoValue(ePersonUuid) && LOGGED_IN_ONLY_FEATURES.includes(featureId)) {
-+      return this.store.select(isAuthenticatedLoaded).pipe(
-+        filter((loaded: boolean) => loaded),
++      // Wait until the authentication check is over: "blocking" ends for anonymous visitors
++      // too, while "loaded" is only set once a user is retrieved
++      return this.store.select(isAuthenticationBlocking).pipe(
++        filter((blocking: boolean) => !blocking),
 +        take(1),
 +        switchMap(() => this.store.select(isAuthenticated)),
 +        distinctUntilChanged(),
@@ -255,7 +257,7 @@ index f546c44777..8eaa0dcdc4 100644
        getFirstCompletedRemoteData(),
        map((authorizationRD) => {
 diff --git a/src/app/core/data/request.effects.ts b/src/app/core/data/request.effects.ts
-index 13eddd5245..caae1bc06b 100644
+index 13eddd524..caae1bc06 100644
 --- a/src/app/core/data/request.effects.ts
 +++ b/src/app/core/data/request.effects.ts
 @@ -1,4 +1,5 @@
@@ -301,7 +303,7 @@ index 13eddd5245..caae1bc06b 100644
          const serializer = new DSpaceSerializer(getClassForType(request.body.type));
 diff --git a/src/app/core/data/server-response-replay.service.spec.ts b/src/app/core/data/server-response-replay.service.spec.ts
 new file mode 100644
-index 0000000000..bbf2607abc
+index 000000000..bbf2607ab
 --- /dev/null
 +++ b/src/app/core/data/server-response-replay.service.spec.ts
 @@ -0,0 +1,102 @@
@@ -409,7 +411,7 @@ index 0000000000..bbf2607abc
 +});
 diff --git a/src/app/core/data/server-response-replay.service.ts b/src/app/core/data/server-response-replay.service.ts
 new file mode 100644
-index 0000000000..d3b6fa1cb3
+index 000000000..d3b6fa1cb
 --- /dev/null
 +++ b/src/app/core/data/server-response-replay.service.ts
 @@ -0,0 +1,108 @@
@@ -522,7 +524,7 @@ index 0000000000..d3b6fa1cb3
 +  }
 +}
 diff --git a/src/app/core/data/signposting-data.service.ts b/src/app/core/data/signposting-data.service.ts
-index 5a19884f82..1b79c97a0f 100644
+index 5a19884f8..1b79c97a0 100644
 --- a/src/app/core/data/signposting-data.service.ts
 +++ b/src/app/core/data/signposting-data.service.ts
 @@ -1,6 +1,15 @@
@@ -588,7 +590,7 @@ index 5a19884f82..1b79c97a0f 100644
  
 diff --git a/src/app/core/page-prefetch/page-prefetch.interceptor.ts b/src/app/core/page-prefetch/page-prefetch.interceptor.ts
 new file mode 100644
-index 0000000000..96888a164a
+index 000000000..96888a164
 --- /dev/null
 +++ b/src/app/core/page-prefetch/page-prefetch.interceptor.ts
 @@ -0,0 +1,61 @@
@@ -655,7 +657,7 @@ index 0000000000..96888a164a
 +}
 diff --git a/src/app/core/page-prefetch/page-prefetch.service.ts b/src/app/core/page-prefetch/page-prefetch.service.ts
 new file mode 100644
-index 0000000000..cdbb153cb0
+index 000000000..cdbb153cb
 --- /dev/null
 +++ b/src/app/core/page-prefetch/page-prefetch.service.ts
 @@ -0,0 +1,188 @@
@@ -849,7 +851,7 @@ index 0000000000..cdbb153cb0
 +}
 diff --git a/src/app/core/search-facets/search-facets.interceptor.ts b/src/app/core/search-facets/search-facets.interceptor.ts
 new file mode 100644
-index 0000000000..f27c727b52
+index 000000000..f27c727b5
 --- /dev/null
 +++ b/src/app/core/search-facets/search-facets.interceptor.ts
 @@ -0,0 +1,179 @@
@@ -1033,7 +1035,7 @@ index 0000000000..f27c727b52
 +  }
 +}
 diff --git a/src/app/core/testing/auth-service.stub.ts b/src/app/core/testing/auth-service.stub.ts
-index d3c1003ccd..ff6ec83910 100644
+index d3c1003cc..ff6ec8391 100644
 --- a/src/app/core/testing/auth-service.stub.ts
 +++ b/src/app/core/testing/auth-service.stub.ts
 @@ -71,6 +71,10 @@ export class AuthServiceStub {
@@ -1048,7 +1050,7 @@ index d3c1003ccd..ff6ec83910 100644
      return of(this.token);
    }
 diff --git a/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html b/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
-index 7381c62da8..21951c120f 100644
+index 7381c62da..21951c120 100644
 --- a/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
 +++ b/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
 @@ -46,7 +46,7 @@
@@ -1061,7 +1063,7 @@ index 7381c62da8..21951c120f 100644
                }
              </span>
 diff --git a/src/app/home-page/recent-item-list/recent-item-list.component.html b/src/app/home-page/recent-item-list/recent-item-list.component.html
-index 877fb85b8b..1efcb7fcb0 100644
+index 877fb85b8..1efcb7fcb 100644
 --- a/src/app/home-page/recent-item-list/recent-item-list.component.html
 +++ b/src/app/home-page/recent-item-list/recent-item-list.component.html
 @@ -1,4 +1,4 @@
@@ -1076,7 +1078,7 @@ index 877fb85b8b..1efcb7fcb0 100644
    }
 -</ng-container>
 diff --git a/src/app/home-page/recent-item-list/recent-item-list.component.ts b/src/app/home-page/recent-item-list/recent-item-list.component.ts
-index 3696031e5b..06c0829686 100644
+index 3696031e5..06c082968 100644
 --- a/src/app/home-page/recent-item-list/recent-item-list.component.ts
 +++ b/src/app/home-page/recent-item-list/recent-item-list.component.ts
 @@ -4,10 +4,14 @@ import {
@@ -1159,7 +1161,7 @@ index 3696031e5b..06c0829686 100644
  
  }
 diff --git a/src/app/home-page/top-level-community-list/top-level-community-list.component.html b/src/app/home-page/top-level-community-list/top-level-community-list.component.html
-index 8b0ee4b853..a04c0cd327 100644
+index 8b0ee4b85..a04c0cd32 100644
 --- a/src/app/home-page/top-level-community-list/top-level-community-list.component.html
 +++ b/src/app/home-page/top-level-community-list/top-level-community-list.component.html
 @@ -1,4 +1,4 @@
@@ -1175,7 +1177,7 @@ index 8b0ee4b853..a04c0cd327 100644
 -  }</ng-container>
 +  }
 diff --git a/src/app/home-page/top-level-community-list/top-level-community-list.component.ts b/src/app/home-page/top-level-community-list/top-level-community-list.component.ts
-index 81a81beb72..3c9a126f85 100644
+index 81a81beb7..3c9a126f8 100644
 --- a/src/app/home-page/top-level-community-list/top-level-community-list.component.ts
 +++ b/src/app/home-page/top-level-community-list/top-level-community-list.component.ts
 @@ -33,7 +33,6 @@ import { fadeInOut } from '../../shared/animations/fade';
@@ -1195,7 +1197,7 @@ index 81a81beb72..3c9a126f85 100644
  })
  
 diff --git a/src/app/info/feedback/feedback-form/feedback-form.component.html b/src/app/info/feedback/feedback-form/feedback-form.component.html
-index 3a197fa11d..a5ea70d2af 100644
+index 3a197fa11..a5ea70d2a 100644
 --- a/src/app/info/feedback/feedback-form/feedback-form.component.html
 +++ b/src/app/info/feedback/feedback-form/feedback-form.component.html
 @@ -27,7 +27,7 @@
@@ -1208,7 +1210,7 @@ index 3a197fa11d..a5ea70d2af 100644
        </div>
  
 diff --git a/src/app/item-page/simple/field-components/file-section/file-section.component.html b/src/app/item-page/simple/field-components/file-section/file-section.component.html
-index 8791892943..98bb79fe50 100644
+index 879189294..98bb79fe5 100644
 --- a/src/app/item-page/simple/field-components/file-section/file-section.component.html
 +++ b/src/app/item-page/simple/field-components/file-section/file-section.component.html
 @@ -1,4 +1,4 @@
@@ -1223,7 +1225,7 @@ index 8791892943..98bb79fe50 100644
    }
 -</ng-container>
 diff --git a/src/app/item-page/simple/field-components/file-section/file-section.component.ts b/src/app/item-page/simple/field-components/file-section/file-section.component.ts
-index cbaed60dc4..7af416e57f 100644
+index cbaed60dc..7af416e57 100644
 --- a/src/app/item-page/simple/field-components/file-section/file-section.component.ts
 +++ b/src/app/item-page/simple/field-components/file-section/file-section.component.ts
 @@ -33,7 +33,6 @@ import { ThemedFileDownloadLinkComponent } from '../../../../shared/file-downloa
@@ -1243,7 +1245,7 @@ index cbaed60dc4..7af416e57f 100644
  })
  export class FileSectionComponent implements OnInit {
 diff --git a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html
-index ced2851229..72cdbe5c53 100644
+index ced285122..72cdbe5c5 100644
 --- a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html
 +++ b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.html
 @@ -1,6 +1,6 @@
@@ -1262,7 +1264,7 @@ index ced2851229..72cdbe5c53 100644
    }
  </ds-metadata-field-wrapper>
 diff --git a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
-index fc7f119363..91f267d869 100644
+index fc7f11936..91f267d86 100644
 --- a/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
 +++ b/src/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
 @@ -22,7 +22,6 @@ import { map } from 'rxjs/operators';
@@ -1282,7 +1284,7 @@ index fc7f119363..91f267d869 100644
  })
  /**
 diff --git a/src/app/item-page/simple/related-items/related-items-component.ts b/src/app/item-page/simple/related-items/related-items-component.ts
-index 7fc8b9bc71..be98bdf83d 100644
+index 7fc8b9bc7..be98bdf83 100644
 --- a/src/app/item-page/simple/related-items/related-items-component.ts
 +++ b/src/app/item-page/simple/related-items/related-items-component.ts
 @@ -4,9 +4,13 @@ import {
@@ -1347,7 +1349,7 @@ index 7fc8b9bc71..be98bdf83d 100644
      super.ngOnInit();
    }
 diff --git a/src/app/item-page/simple/related-items/related-items.component.html b/src/app/item-page/simple/related-items/related-items.component.html
-index 2bfe384bb4..fa17fe78a2 100644
+index 2bfe384bb..fa17fe78a 100644
 --- a/src/app/item-page/simple/related-items/related-items.component.html
 +++ b/src/app/item-page/simple/related-items/related-items.component.html
 @@ -1,6 +1,6 @@
@@ -1366,7 +1368,7 @@ index 2bfe384bb4..fa17fe78a2 100644
    }
  </ds-metadata-field-wrapper>
 diff --git a/src/app/shared/file-download-link/themed-file-download-link.component.ts b/src/app/shared/file-download-link/themed-file-download-link.component.ts
-index 2735134294..f298c1f647 100644
+index 273513429..f298c1f64 100644
 --- a/src/app/shared/file-download-link/themed-file-download-link.component.ts
 +++ b/src/app/shared/file-download-link/themed-file-download-link.component.ts
 @@ -10,6 +10,9 @@ import { FileDownloadLinkComponent } from './file-download-link.component';
@@ -1380,7 +1382,7 @@ index 2735134294..f298c1f647 100644
  })
  export class ThemedFileDownloadLinkComponent extends ThemedComponent<FileDownloadLinkComponent> {
 diff --git a/src/app/shared/menu/providers/audit-item.menu.ts b/src/app/shared/menu/providers/audit-item.menu.ts
-index 3e014e7ef9..206c72766f 100644
+index 3e014e7ef..206c72766 100644
 --- a/src/app/shared/menu/providers/audit-item.menu.ts
 +++ b/src/app/shared/menu/providers/audit-item.menu.ts
 @@ -41,9 +41,14 @@ export class AuditLogsMenuProvider extends DSpaceObjectPageMenuProvider {
@@ -1402,7 +1404,7 @@ index 3e014e7ef9..206c72766f 100644
          if (isAuditEnabled) {
            return combineLatest([
 diff --git a/src/app/shared/menu/providers/audit-overview.menu.ts b/src/app/shared/menu/providers/audit-overview.menu.ts
-index 59db0297e1..8d6819fcd6 100644
+index 59db0297e..8d6819fcd 100644
 --- a/src/app/shared/menu/providers/audit-overview.menu.ts
 +++ b/src/app/shared/menu/providers/audit-overview.menu.ts
 @@ -21,9 +21,10 @@ import { RemoteData } from '@dspace/core/data/remote-data';
@@ -1443,7 +1445,7 @@ index 59db0297e1..8d6819fcd6 100644
          return [
            {
 diff --git a/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts b/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
-index 2416f77d09..8c29f6343a 100644
+index 2416f77d0..8c29f6343 100644
 --- a/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
 +++ b/src/app/shared/menu/providers/comcol-subscribe.menu.spec.ts
 @@ -33,7 +33,7 @@ describe('SubscribeMenuProvider', () => {
@@ -1472,7 +1474,7 @@ index 2416f77d09..8c29f6343a 100644
    });
  });
 diff --git a/src/app/shared/menu/providers/comcol-subscribe.menu.ts b/src/app/shared/menu/providers/comcol-subscribe.menu.ts
-index d952792eb1..56347708f4 100644
+index d952792eb..56347708f 100644
 --- a/src/app/shared/menu/providers/comcol-subscribe.menu.ts
 +++ b/src/app/shared/menu/providers/comcol-subscribe.menu.ts
 @@ -15,11 +15,12 @@ import { AuthService } from '@dspace/core/auth/auth.service';
@@ -1510,7 +1512,7 @@ index d952792eb1..56347708f4 100644
            id: sectionId,
            visible: false,
 diff --git a/src/app/shared/menu/providers/create-report.menu.ts b/src/app/shared/menu/providers/create-report.menu.ts
-index 43f29b6ff8..bdcefb24f0 100644
+index 43f29b6ff..bdcefb24f 100644
 --- a/src/app/shared/menu/providers/create-report.menu.ts
 +++ b/src/app/shared/menu/providers/create-report.menu.ts
 @@ -14,10 +14,13 @@ import { RemoteData } from '@dspace/core/data/remote-data';
@@ -1577,7 +1579,7 @@ index 43f29b6ff8..bdcefb24f0 100644
          return {
            visible: isSiteAdmin && reportEnabled,
 diff --git a/src/app/shared/menu/providers/export.menu.ts b/src/app/shared/menu/providers/export.menu.ts
-index 296e547eb6..10bde0cc2d 100644
+index 296e547eb..10bde0cc2 100644
 --- a/src/app/shared/menu/providers/export.menu.ts
 +++ b/src/app/shared/menu/providers/export.menu.ts
 @@ -15,10 +15,10 @@ import {
@@ -1611,7 +1613,7 @@ index 296e547eb6..10bde0cc2d 100644
          return [
            {
 diff --git a/src/app/shared/menu/providers/import.menu.ts b/src/app/shared/menu/providers/import.menu.ts
-index 76614aa6c8..1a4475261a 100644
+index 76614aa6c..1a4475261 100644
 --- a/src/app/shared/menu/providers/import.menu.ts
 +++ b/src/app/shared/menu/providers/import.menu.ts
 @@ -15,10 +15,10 @@ import {
@@ -1645,7 +1647,7 @@ index 76614aa6c8..1a4475261a 100644
          return [
            {
 diff --git a/src/app/shared/object-collection/object-collection.component.spec.ts b/src/app/shared/object-collection/object-collection.component.spec.ts
-index e7028232d2..3ebd888f72 100644
+index e7028232d..3ebd888f7 100644
 --- a/src/app/shared/object-collection/object-collection.component.spec.ts
 +++ b/src/app/shared/object-collection/object-collection.component.spec.ts
 @@ -78,6 +78,9 @@ describe('ObjectCollectionComponent', () => {
@@ -1659,7 +1661,7 @@ index e7028232d2..3ebd888f72 100644
      const comp = fixture.debugElement.query(By.css('ds-object-list'));
      expect(comp).not.toBeNull();
 diff --git a/src/app/shared/object-collection/object-collection.component.ts b/src/app/shared/object-collection/object-collection.component.ts
-index 0cda6af369..15c318b23c 100644
+index 0cda6af36..15c318b23 100644
 --- a/src/app/shared/object-collection/object-collection.component.ts
 +++ b/src/app/shared/object-collection/object-collection.component.ts
 @@ -4,11 +4,14 @@ import {
@@ -1707,7 +1709,7 @@ index 0cda6af369..15c318b23c 100644
    }
  
 diff --git a/src/app/shared/theme-support/themed.component.html b/src/app/shared/theme-support/themed.component.html
-index a39b288f0e..c3527abf25 100644
+index a39b288f0..c3527abf2 100644
 --- a/src/app/shared/theme-support/themed.component.html
 +++ b/src/app/shared/theme-support/themed.component.html
 @@ -1,5 +1,7 @@
@@ -1722,7 +1724,7 @@ index a39b288f0e..c3527abf25 100644
 +  </div>
 +}
 diff --git a/src/app/shared/theme-support/themed.component.ts b/src/app/shared/theme-support/themed.component.ts
-index b965118056..6f6405e8e5 100644
+index b96511805..6f6405e8e 100644
 --- a/src/app/shared/theme-support/themed.component.ts
 +++ b/src/app/shared/theme-support/themed.component.ts
 @@ -5,8 +5,10 @@ import {
@@ -1808,7 +1810,7 @@ index b965118056..6f6405e8e5 100644
    }
  
 diff --git a/src/app/statistics/statistics.service.spec.ts b/src/app/statistics/statistics.service.spec.ts
-index 3d3b879a8a..2d3dc94739 100644
+index 3d3b879a8..2d3dc9473 100644
 --- a/src/app/statistics/statistics.service.spec.ts
 +++ b/src/app/statistics/statistics.service.spec.ts
 @@ -5,6 +5,10 @@ import { SearchOptions } from '@dspace/core/shared/search/models/search-options.
@@ -1833,7 +1835,7 @@ index 3d3b879a8a..2d3dc94739 100644
    }
  
 diff --git a/src/app/statistics/statistics.service.ts b/src/app/statistics/statistics.service.ts
-index de765672fd..6d835fa54b 100644
+index de765672f..6d835fa54 100644
 --- a/src/app/statistics/statistics.service.ts
 +++ b/src/app/statistics/statistics.service.ts
 @@ -1,20 +1,37 @@
@@ -1942,7 +1944,7 @@ index de765672fd..6d835fa54b 100644
  
    /**
 diff --git a/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts b/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts
-index 2ead50be7e..c3d4e65d0c 100644
+index 2ead50be7..c3d4e65d0 100644
 --- a/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts
 +++ b/src/app/system-wide-alert/alert-banner/system-wide-alert-banner.component.ts
 @@ -5,6 +5,7 @@ import {
@@ -1992,7 +1994,7 @@ index 2ead50be7e..c3d4e65d0c 100644
    }
  
 diff --git a/src/modules/app/browser-app.config.ts b/src/modules/app/browser-app.config.ts
-index 03620d0425..850df6db47 100644
+index 03620d042..850df6db4 100644
 --- a/src/modules/app/browser-app.config.ts
 +++ b/src/modules/app/browser-app.config.ts
 @@ -15,7 +15,10 @@ import {
@@ -2017,7 +2019,7 @@ index 03620d0425..850df6db47 100644
        // forRoot ensures the providers are only created once
        Angulartics2RouterlessModule.forRoot(),
 diff --git a/src/modules/app/browser-init.service.ts b/src/modules/app/browser-init.service.ts
-index 524229d8bb..c2bccf70f8 100644
+index 524229d8b..c2bccf70f 100644
 --- a/src/modules/app/browser-init.service.ts
 +++ b/src/modules/app/browser-init.service.ts
 @@ -6,8 +6,11 @@
@@ -2181,7 +2183,7 @@ index 524229d8bb..c2bccf70f8 100644
      this.router.events.pipe(
        filter(event => event instanceof NavigationStart),
 diff --git a/src/modules/app/server-app.config.ts b/src/modules/app/server-app.config.ts
-index 6847c27cc9..0aaff98642 100644
+index 6847c27cc..0aaff9864 100644
 --- a/src/modules/app/server-app.config.ts
 +++ b/src/modules/app/server-app.config.ts
 @@ -11,6 +11,10 @@ import {
@@ -2206,7 +2208,7 @@ index 6847c27cc9..0aaff98642 100644
        StoreModule.forFeature('core', coreReducers, storeModuleConfig as StoreConfig<CoreState, Action>),
        EffectsModule.forFeature(coreEffects),
 diff --git a/src/modules/app/server-init.service.ts b/src/modules/app/server-init.service.ts
-index f203389f0f..15993ebd91 100644
+index f203389f0..15993ebd9 100644
 --- a/src/modules/app/server-init.service.ts
 +++ b/src/modules/app/server-init.service.ts
 @@ -7,6 +7,7 @@
@@ -2309,7 +2311,7 @@ index f203389f0f..15993ebd91 100644
      this.transferState.set<AppConfig>(
        APP_CONFIG_STATE,
 diff --git a/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts b/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
-index 552c121b6a..20c38d5536 100644
+index 552c121b6..20c38d553 100644
 --- a/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
 +++ b/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
 @@ -6,7 +6,6 @@ import { TopLevelCommunityListComponent as BaseComponent } from '../../../../../
@@ -2329,7 +2331,7 @@ index 552c121b6a..20c38d5536 100644
  })
  export class TopLevelCommunityListComponent extends BaseComponent {
 diff --git a/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts b/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts
-index 1fd701b9e0..674c373c0e 100644
+index 1fd701b9e..674c373c0 100644
 --- a/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts
 +++ b/src/themes/custom/app/item-page/simple/field-components/file-section/file-section.component.ts
 @@ -8,7 +8,6 @@ import { ThemedFileDownloadLinkComponent } from '../../../../../../../app/shared
@@ -2349,7 +2351,7 @@ index 1fd701b9e0..674c373c0e 100644
  })
  export class FileSectionComponent extends BaseComponent {
 diff --git a/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts b/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
-index 75b80357a6..22c123e91f 100644
+index 75b80357a..22c123e91 100644
 --- a/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
 +++ b/src/themes/custom/app/item-page/simple/metadata-representation-list/metadata-representation-list.component.ts
 @@ -6,7 +6,6 @@ import { MetadataRepresentationListComponent as BaseComponent } from '../../../.
