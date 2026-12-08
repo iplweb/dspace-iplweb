@@ -20,7 +20,7 @@ RUN for p in /tmp/patches/*.patch; do \
         git apply --check "$p" && git apply --verbose "$p" || exit 1; \
     done
 COPY overlay/ /app/
-# dspace-iplweb turbo (experiment): community and collection pages render their
+# dspace-iplweb experiment-frontend-speedups: community and collection pages render their
 # item list and facets on the server (ssr.enableSearchComponent, upstream
 # default false), so the browser takes them over instead of requesting them.
 # Only the default view (no query parameters) is rendered on the server; the

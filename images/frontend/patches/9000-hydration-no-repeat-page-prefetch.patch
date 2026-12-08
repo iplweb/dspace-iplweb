@@ -1,4 +1,4 @@
-dspace-iplweb (EXPERIMENT, branch "turbo", not for release): dspace-angular
+dspace-iplweb (EXPERIMENT, branch "experiment-frontend-speedups", not for release): dspace-angular
 branch dspace-angular-frontend-speedups = hydratacja-pelna + page-endpoints, on top of the
 dspace-10.1 tag + 6365-retry-on-429.patch (notes: docs/iplweb/hydration-notes.md on that branch).
 - real SSR hydration (provideClientHydration on server and browser) and the

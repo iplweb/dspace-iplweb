@@ -1,4 +1,4 @@
-dspace-iplweb (EXPERIMENT, branch "turbo", not for release): DSpace branch
+dspace-iplweb (EXPERIMENT, branch "experiment-frontend-speedups", not for release): DSpace branch
 page-endpoints (prototype): /api/pages/... returns, in one response, all REST
 responses a UI page needs. Pairs with the frontend PagePrefetch patch.
 
