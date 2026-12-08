@@ -10,6 +10,10 @@ dspace-10.1 tag + 6365-retry-on-429.patch (notes: docs/iplweb/hydration-notes.md
 - fewer REST requests: facets from the search response, no administrator
   checks for anonymous visitors (SearchFacetsInterceptor, AuthorizationDataService).
 
+- cheap fixes from profiling: memoized href normalization, no language file in
+  the TransferState, no core-js polyfills, linear CssVariableService, init-time
+  alert/type-bind requests, smaller TransferState, no virtual:: item lookups,
+  DebounceDirective and SSR missing-translation fixes.
 ---
 diff --git a/src/app/app.config.ts b/src/app/app.config.ts
 index 5dac519fa..9e84e19c8 100644
@@ -301,6 +305,56 @@ index 13eddd524..caae1bc06 100644
        let body = request.body;
        if (isNotEmpty(request.body) && !request.isMultipart) {
          const serializer = new DSpaceSerializer(getClassForType(request.body.type));
+diff --git a/src/app/core/data/request.service.ts b/src/app/core/data/request.service.ts
+index 188168732..60305e154 100644
+--- a/src/app/core/data/request.service.ts
++++ b/src/app/core/data/request.service.ts
+@@ -82,24 +82,28 @@ const entryFromUUIDSelector = (uuid: string): MemoizedSelector<CoreState, Reques
+  * Selector function to select a request entry by href from the store
+  * @param href The href of the request
+  */
+-const entryFromHrefSelector = (href: string): MemoizedSelector<CoreState, RequestEntry> => createSelector(
+-  requestIndexSelector,
+-  requestCacheSelector,
+-  (indexState: IndexState, requestState: RequestState) => {
+-    let uuid: any;
+-    if (hasValue(indexState)) {
+-      uuid = indexState[getUrlWithoutEmbedParams(href)];
+-    } else {
+-      return undefined;
+-    }
++const entryFromHrefSelector = (href: string): MemoizedSelector<CoreState, RequestEntry> => {
++  // computed once per selector, not on every store change for every subscriber
++  const key = getUrlWithoutEmbedParams(href);
++  return createSelector(
++    requestIndexSelector,
++    requestCacheSelector,
++    (indexState: IndexState, requestState: RequestState) => {
++      let uuid: any;
++      if (hasValue(indexState)) {
++        uuid = indexState[key];
++      } else {
++        return undefined;
++      }
+ 
+-    if (hasValue(requestState)) {
+-      return requestState[uuid];
+-    } else {
+-      return undefined;
+-    }
+-  },
+-);
++      if (hasValue(requestState)) {
++        return requestState[uuid];
++      } else {
++        return undefined;
++      }
++    },
++  );
++};
+ 
+ /**
+  * Create a selector that fetches a list of request UUIDs from a given index substate of which the request href
 diff --git a/src/app/core/data/server-response-replay.service.spec.ts b/src/app/core/data/server-response-replay.service.spec.ts
 new file mode 100644
 index 000000000..bbf2607ab
@@ -588,6 +642,106 @@ index 5a19884f8..1b79c97a0 100644
      );
    }
  
+diff --git a/src/app/core/index/index.selectors.ts b/src/app/core/index/index.selectors.ts
+index af80ef480..805f83dd9 100644
+--- a/src/app/core/index/index.selectors.ts
++++ b/src/app/core/index/index.selectors.ts
+@@ -16,6 +16,14 @@ import {
+ } from './index.reducer';
+ import { IndexName } from './index-name.model';
+ 
++/**
++ * Bounded cache for {@link getUrlWithoutEmbedParams}: the same hrefs are looked up many thousands of
++ * times per page (selectors, effects, response parsing), and parsing them with `new URL` and
++ * `URLCombiner` each time is a measurable part of a server-side render.
++ */
++const URL_WITHOUT_EMBED_PARAMS_CACHE_MAX = 1000;
++const urlWithoutEmbedParamsCache = new Map<string, string>();
++
+ /**
+  * Return the given url without `embed` params.
+  *
+@@ -26,31 +34,47 @@ import { IndexName } from './index-name.model';
+  * embed params because embedded data isn't relevant when
+  * you want to know
+  *
++ * The result is memoized per url (a bounded string-to-string map).
++ *
+  * @param url The url to use
+  */
+ export const getUrlWithoutEmbedParams = (url: string): string => {
+   if (isNotEmpty(url)) {
+-    try {
+-      const parsed = new URL(url);
+-      if (isNotEmpty(parsed.search)) {
+-        const parts = parsed.search.split(/[?|&]/)
+-          .filter((part: string) => isNotEmpty(part))
+-          .filter((part: string) => !(part.startsWith('embed=') || part.startsWith('embed.size=')));
+-        let args = '';
+-        if (isNotEmpty(parts)) {
+-          args = `?${parts.join('&')}`;
+-        }
+-        url = new URLCombiner(parsed.origin, parsed.pathname, args).toString();
+-        return url;
+-      }
+-    } catch (e) {
+-      // Ignore parsing errors. By default, we return the original string below.
++    const cached = urlWithoutEmbedParamsCache.get(url);
++    if (cached !== undefined) {
++      return cached;
++    }
++    const result = computeUrlWithoutEmbedParams(url);
++    if (urlWithoutEmbedParamsCache.size >= URL_WITHOUT_EMBED_PARAMS_CACHE_MAX) {
++      // drop the oldest entry (Map keeps insertion order)
++      urlWithoutEmbedParamsCache.delete(urlWithoutEmbedParamsCache.keys().next().value);
+     }
++    urlWithoutEmbedParamsCache.set(url, result);
++    return result;
+   }
+ 
+   return url;
+ };
+ 
++const computeUrlWithoutEmbedParams = (url: string): string => {
++  try {
++    const parsed = new URL(url);
++    if (isNotEmpty(parsed.search)) {
++      const parts = parsed.search.split(/[?|&]/)
++        .filter((part: string) => isNotEmpty(part))
++        .filter((part: string) => !(part.startsWith('embed=') || part.startsWith('embed.size=')));
++      let args = '';
++      if (isNotEmpty(parts)) {
++        args = `?${parts.join('&')}`;
++      }
++      return new URLCombiner(parsed.origin, parsed.pathname, args).toString();
++    }
++  } catch (e) {
++    // Ignore parsing errors. By default, we return the original string below.
++  }
++  return url;
++};
++
+ /**
+  * Parse the embed size params from a url
+  * @param url The url to parse
+@@ -144,10 +168,13 @@ export const selfLinkFromUuidSelector =
+  *    a MemoizedSelector to select the UUID
+  */
+ export const uuidFromHrefSelector =
+-  (href: string): MemoizedSelector<CoreState, string> => createSelector(
+-    requestIndexSelector,
+-    (state: IndexState) => hasValue(state) ? state[getUrlWithoutEmbedParams(href)] : undefined,
+-  );
++  (href: string): MemoizedSelector<CoreState, string> => {
++    const key = getUrlWithoutEmbedParams(href);
++    return createSelector(
++      requestIndexSelector,
++      (state: IndexState) => hasValue(state) ? state[key] : undefined,
++    );
++  };
+ 
+ /**
+  * Return the self link of an object based on its alternative link
 diff --git a/src/app/core/page-prefetch/page-prefetch.interceptor.ts b/src/app/core/page-prefetch/page-prefetch.interceptor.ts
 new file mode 100644
 index 000000000..96888a164
@@ -657,11 +811,14 @@ index 000000000..96888a164
 +}
 diff --git a/src/app/core/page-prefetch/page-prefetch.service.ts b/src/app/core/page-prefetch/page-prefetch.service.ts
 new file mode 100644
-index 000000000..cdbb153cb
+index 000000000..ef1ce39e3
 --- /dev/null
 +++ b/src/app/core/page-prefetch/page-prefetch.service.ts
-@@ -0,0 +1,188 @@
-+import { PlatformLocation } from '@angular/common';
+@@ -0,0 +1,237 @@
++import {
++  isPlatformBrowser,
++  PlatformLocation,
++} from '@angular/common';
 +import {
 +  HttpClient,
 +  HttpContext,
@@ -674,6 +831,9 @@ index 000000000..cdbb153cb
 +  Inject,
 +  Injectable,
 +  Injector,
++  makeStateKey,
++  PLATFORM_ID,
++  TransferState,
 +} from '@angular/core';
 +import {
 +  NavigationStart,
@@ -683,6 +843,7 @@ index 000000000..cdbb153cb
 +  APP_CONFIG,
 +  AppConfig,
 +} from '@dspace/config/app-config.interface';
++import { hasValue } from '@dspace/shared/utils/empty.util';
 +import {
 +  Observable,
 +  of,
@@ -693,6 +854,13 @@ index 000000000..cdbb153cb
 +  shareReplay,
 +  timeout,
 +} from 'rxjs/operators';
++
++import { TOKENITEM } from '../auth/models/auth-token-info.model';
++import { CookieService } from '../cookies/cookie.service';
++import { ServerResponseReplayService } from '../data/server-response-replay.service';
++
++/** The key of the store state the server transfers (see InitService.NGRX_STATE). */
++const NGRX_STATE = makeStateKey('NGRX_STATE');
 +
 +/**
 + * Marks the request for the page endpoint itself, so that the interceptor lets it through.
@@ -748,6 +916,7 @@ index 000000000..cdbb153cb
 +    private injector: Injector,
 +    private platformLocation: PlatformLocation,
 +    @Inject(APP_CONFIG) private appConfig: AppConfig,
++    @Inject(PLATFORM_ID) private platformId: object,
 +  ) {
 +  }
 +
@@ -804,14 +973,38 @@ index 000000000..cdbb153cb
 +    if (/[?&]pagePrefetch=off\b/.test(this.platformLocation.search ?? '')) {
 +      return;
 +    }
-+    // The first page: where the application started
-+    this.prefetch(this.platformLocation.pathname);
++    // After a server-side render, the browser gets the responses of the app and of the first page
++    // with the transferred state (and ServerResponseReplayService), so it doesn't ask again.
++    const stateFromServer = this.isStateFromServer();
++    if (stateFromServer) {
++      this.appRequested = true;
++    } else {
++      // The first page: where the application started
++      this.prefetch(this.platformLocation.pathname);
++    }
 +    // Later pages: on every navigation
 +    this.injector.get(Router).events.subscribe((event) => {
-+      if (event instanceof NavigationStart) {
++      if (event instanceof NavigationStart && !(stateFromServer && event.id === 1)) {
 +        this.prefetch(event.url);
 +      }
 +    });
++  }
++
++  /**
++   * Whether the browser app was started on top of a server-rendered page with a transferred state.
++   * The state key is still there while the app initializes (the first request, for the CSRF token,
++   * is sent before the store is rehydrated); afterwards the replay of the server's responses is.
++   */
++  private isStateFromServer(): boolean {
++    if (!isPlatformBrowser(this.platformId)) {
++      return false;
++    }
++    return this.injector.get(TransferState).hasKey(NGRX_STATE)
++      || this.injector.get(ServerResponseReplayService).isActive;
++  }
++
++  private hasAuthTokenCookie(): boolean {
++    return hasValue(this.injector.get(CookieService).get(TOKENITEM));
 +  }
 +
 +  private prefetch(url: string): void {
@@ -819,11 +1012,21 @@ index 000000000..cdbb153cb
 +    if (this.current?.path === path && Date.now() - this.current.started <= MAX_AGE_MS) {
 +      return;
 +    }
-+    if (!PAGE_PATHS.some((pattern) => pattern.test(path))) {
++    // The recipes are the requests of an anonymous visitor. For a logged-in user, the first
++    // requests of the app go out before the token is in the store, so the page endpoint would
++    // answer as for an anonymous visitor (e.g. no AdministratorOf on /admin/search: 403).
++    if (this.hasAuthTokenCookie()) {
 +      this.current = null;
 +      return;
 +    }
 +    const app = !this.appRequested;
++    // Pages without a recipe still get the requests the app makes once, when it starts
++    // (configuration properties, Site authorizations, root and statistics endpoints): one
++    // request instead of ~15 on the first page (e.g. browse or search pages).
++    if (!app && !PAGE_PATHS.some((pattern) => pattern.test(path))) {
++      this.current = null;
++      return;
++    }
 +    this.appRequested = true;
 +    const endpoint = `${this.appConfig.rest.baseUrl}/api/pages`;
 +    const responses$ = this.injector.get(HttpClient).get<PageResponse>(endpoint, {
@@ -851,10 +1054,10 @@ index 000000000..cdbb153cb
 +}
 diff --git a/src/app/core/search-facets/search-facets.interceptor.ts b/src/app/core/search-facets/search-facets.interceptor.ts
 new file mode 100644
-index 000000000..f27c727b5
+index 000000000..0df915976
 --- /dev/null
 +++ b/src/app/core/search-facets/search-facets.interceptor.ts
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,182 @@
 +import {
 +  HttpEvent,
 +  HttpHandler,
@@ -1028,6 +1231,9 @@ index 000000000..f27c727b5
 +        configuration: search.configuration ?? null,
 +        prefix: null,
 +        type: search.type ?? 'discover',
++        // A facet without values has no page in the search response; the facet endpoint
++        // returns the first page for it, and the search sidebar needs it (pageInfo.currentPage)
++        page: { number: 0, size: (facet as { facetLimit?: number }).facetLimit },
 +        ...facet,
 +      });
 +    }
@@ -1048,6 +1254,50 @@ index d3c1003cc..ff6ec8391 100644
 +
    public hasValidAuthenticationToken(): Observable<AuthTokenInfo> {
      return of(this.token);
+   }
+diff --git a/src/app/core/url-combiner/url-combiner.ts b/src/app/core/url-combiner/url-combiner.ts
+index 04b6dc398..82b9f83f4 100644
+--- a/src/app/core/url-combiner/url-combiner.ts
++++ b/src/app/core/url-combiner/url-combiner.ts
+@@ -1,5 +1,13 @@
+ import { isEmpty } from '@dspace/shared/utils/empty.util';
+ 
++/**
++ * Bounded cache of normalized urls, keyed by the joined parts. The same urls are combined
++ * thousands of times per page render; the normalization below is a pure function of the
++ * joined string, so it can be memoized safely.
++ */
++const NORMALIZED_URL_CACHE_MAX = 1000;
++const normalizedUrlCache = new Map<string, string>();
++
+ /**
+  * Combines a variable number of strings representing parts
+  * of a URL in to a single, normalized URL
+@@ -33,7 +41,12 @@ export class URLCombiner {
+     if (isEmpty(this.parts)) {
+       return '';
+     } else {
+-      let url = this.parts.join('/');
++      const joined = this.parts.join('/');
++      const cached = normalizedUrlCache.get(joined);
++      if (cached !== undefined) {
++        return cached;
++      }
++      let url = joined;
+ 
+       // make sure protocol is followed by two slashes
+       url = url.replace(/:\//g, '://');
+@@ -47,6 +60,11 @@ export class URLCombiner {
+       // replace ? in parameters with &
+       url = url.replace(/(\?.+)\?/g, '$1&');
+ 
++      if (normalizedUrlCache.size >= NORMALIZED_URL_CACHE_MAX) {
++        // drop the oldest entry (Map keeps insertion order)
++        normalizedUrlCache.delete(normalizedUrlCache.keys().next().value);
++      }
++      normalizedUrlCache.set(joined, url);
+       return url;
+     }
    }
 diff --git a/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html b/src/app/entity-groups/research-entities/item-list-elements/search-result-list-elements/person/person-search-result-list-element.component.html
 index 7381c62da..21951c120 100644
@@ -1646,6 +1896,68 @@ index 76614aa6c..1a4475261 100644
        map(([authorized, metadataImportScriptExists]) => {
          return [
            {
+diff --git a/src/app/shared/metadata-link-view/metadata-link-view.component.spec.ts b/src/app/shared/metadata-link-view/metadata-link-view.component.spec.ts
+index f9c9e4997..cbeb3e795 100644
+--- a/src/app/shared/metadata-link-view/metadata-link-view.component.spec.ts
++++ b/src/app/shared/metadata-link-view/metadata-link-view.component.spec.ts
+@@ -140,6 +140,30 @@ describe('MetadataLinkViewComponent', () => {
+ 
+   });
+ 
++  describe('Check metadata with a virtual authority', () => {
++    beforeEach(() => {
++      itemService.findById.calls.reset();
++      fixture = TestBed.createComponent(MetadataLinkViewComponent);
++      component = fixture.componentInstance;
++      component.metadata = Object.assign(new MetadataValue(), testMetadataValueWithAuthority, {
++        authority: 'virtual::1125',
++      });
++      fixture.detectChanges();
++    });
++
++    it('should not look the authority up as an item', () => {
++      expect(itemService.findById).not.toHaveBeenCalled();
++    });
++
++    it('should render the span element', () => {
++      const text = fixture.debugElement.query(By.css('[data-test="textWithoutIcon"]'));
++      const link = fixture.debugElement.query(By.css('[data-test="linkToAuthority"]'));
++
++      expect(text).toBeTruthy();
++      expect(link).toBeNull();
++    });
++  });
++
+   describe('Check metadata with authority', () => {
+     describe('when item is found with orcid', () => {
+       beforeEach(() => {
+diff --git a/src/app/shared/metadata-link-view/metadata-link-view.component.ts b/src/app/shared/metadata-link-view/metadata-link-view.component.ts
+index 77b3c5e5f..4720e319f 100644
+--- a/src/app/shared/metadata-link-view/metadata-link-view.component.ts
++++ b/src/app/shared/metadata-link-view/metadata-link-view.component.ts
+@@ -30,7 +30,10 @@ import {
+ import { ItemDataService } from '../../core/data/item-data.service';
+ import { RemoteData } from '../../core/data/remote-data';
+ import { Item } from '../../core/shared/item.model';
+-import { MetadataValue } from '../../core/shared/metadata.models';
++import {
++  MetadataValue,
++  VIRTUAL_METADATA_PREFIX,
++} from '../../core/shared/metadata.models';
+ import { Metadata } from '../../core/shared/metadata.utils';
+ import { getFirstCompletedRemoteData } from '../../core/shared/operators';
+ import { EntityIconDirective } from '../entity-icon/entity-icon.directive';
+@@ -140,7 +143,9 @@ export class MetadataLinkViewComponent implements OnInit {
+   private getMetadataView(metadataValue: MetadataValue): Observable<MetadataView> {
+     const linksToFollow = [followLink('thumbnail')];
+ 
+-    if (Metadata.hasValidAuthority(metadataValue.authority)) {
++    // A virtual value (metadata of a related item, "virtual::<relationship id>") has no item id in its
++    // authority: looking it up as an item only gets a 401/404 from the REST API.
++    if (Metadata.hasValidAuthority(metadataValue.authority) && !String(metadataValue.authority).startsWith(VIRTUAL_METADATA_PREFIX)) {
+       return this.itemService.findById(metadataValue.authority, true, false, ...linksToFollow).pipe(
+         getFirstCompletedRemoteData(),
+         map((itemRD: RemoteData<Item>) => this.createMetadataView(itemRD, metadataValue)),
 diff --git a/src/app/shared/object-collection/object-collection.component.spec.ts b/src/app/shared/object-collection/object-collection.component.spec.ts
 index e7028232d..3ebd888f7 100644
 --- a/src/app/shared/object-collection/object-collection.component.spec.ts
@@ -1707,6 +2019,75 @@ index 0cda6af36..15c318b23 100644
 +      }, { injector: this.injector });
      }
    }
+ 
+diff --git a/src/app/shared/sass-helper/css-variable.service.ts b/src/app/shared/sass-helper/css-variable.service.ts
+index 59048b67b..1bd54394e 100644
+--- a/src/app/shared/sass-helper/css-variable.service.ts
++++ b/src/app/shared/sass-helper/css-variable.service.ts
+@@ -122,37 +122,36 @@ export class CSSVariableService {
+    * ex; [{key: "--color-accent", value: "#b9f500"}, {key: "--color-text", value: "#252525"}, ...]
+    */
+   getCSSVariablesFromStylesheets(document: Document): KeyValuePair<string, string>[] {
++    const result: KeyValuePair<string, string>[] = [];
+     if (isNotEmpty(document.styleSheets)) {
+-      // styleSheets is array-like, so we convert it to an array.
+-      // Filter out any stylesheets not on this domain
+-      // Filter out any stylesheets that have no cssRules property
+-      return [...document.styleSheets]
++      // Plain loops and a single result array: this runs over every rule of every stylesheet on
++      // app start, and the previous map/filter/spread version was quadratic in the number of rules.
++      // Filter out any stylesheets not on this domain, or that have no cssRules property
++      const sheets = Array.from(document.styleSheets)
+         .filter(this.isSameDomain)
+-        .filter(this.hasCssRules)
+-        .reduce(
+-          (finalArr, sheet) =>
+-            finalArr.concat(
+-              // cssRules is array-like, so we convert it to an array
+-              [...sheet.cssRules].filter(this.isStyleRule).reduce((propValArr, rule: any) => {
+-                const props = [...rule.style]
+-                  .map((propName) => {
+-                    return {
+-                      key: propName.trim(),
+-                      value: rule.style.getPropertyValue(propName).trim(),
+-                    } as KeyValuePair<string, string>;
+-                  },
+-                  )
+-                  // Discard any props that don't start with "--". Custom props are required to.
+-                  .filter(({ key }: KeyValuePair<string, string>) => key.indexOf('--') === 0);
+-
+-                return [...propValArr, ...props];
+-              }, []),
+-            ),
+-          [],
+-        );
+-    } else {
+-      return [];
++        .filter(this.hasCssRules);
++      for (const sheet of sheets) {
++        const rules = sheet.cssRules;
++        for (let i = 0; i < rules.length; i++) {
++          const rule: any = rules[i];
++          if (!this.isStyleRule(rule)) {
++            continue;
++          }
++          const style: CSSStyleDeclaration = rule.style;
++          for (let j = 0; j < style.length; j++) {
++            const propName = style[j];
++            // Discard any props that don't start with "--". Custom props are required to.
++            if (propName.trim().indexOf('--') === 0) {
++              result.push({
++                key: propName.trim(),
++                value: style.getPropertyValue(propName).trim(),
++              } as KeyValuePair<string, string>);
++            }
++          }
++        }
++      }
+     }
++    return result;
+   }
+ }
  
 diff --git a/src/app/shared/search/search.component.ts b/src/app/shared/search/search.component.ts
 index 7d9a76d65..76a4359e2 100644
@@ -1842,6 +2223,29 @@ index b96511805..6f6405e8e 100644
      });
    }
  
+diff --git a/src/app/shared/utils/debounce.directive.ts b/src/app/shared/utils/debounce.directive.ts
+index a509af7a0..7a5c0b80e 100644
+--- a/src/app/shared/utils/debounce.directive.ts
++++ b/src/app/shared/utils/debounce.directive.ts
+@@ -11,6 +11,7 @@ import { Subject } from 'rxjs';
+ import {
+   debounceTime,
+   distinctUntilChanged,
++  filter,
+   takeUntil,
+ } from 'rxjs/operators';
+ 
+@@ -50,6 +51,10 @@ export class DebounceDirective implements OnInit, OnDestroy {
+    */
+   ngOnInit() {
+     this.model.valueChanges.pipe(
++      // Only changes made by the user start the timer. NgModel also emits its initial value; a
++      // pending debounce timer for it kept the app from becoming stable for dsDebounce ms, which
++      // delayed every server-side render with a search sidebar (facet inputs) by ~500 ms.
++      filter(() => this.model.dirty),
+       debounceTime(this.dsDebounce),
+       distinctUntilChanged(),
+       takeUntil(this.subject),  // todo: check if this is ok
 diff --git a/src/app/statistics/statistics.service.spec.ts b/src/app/statistics/statistics.service.spec.ts
 index 3d3b879a8..2d3dc9473 100644
 --- a/src/app/statistics/statistics.service.spec.ts
@@ -2026,6 +2430,17 @@ index 2ead50be7..c3d4e65d0 100644
      }));
    }
  
+diff --git a/src/main.browser.ts b/src/main.browser.ts
+index 059b5e881..3ab518e5d 100644
+--- a/src/main.browser.ts
++++ b/src/main.browser.ts
+@@ -1,6 +1,5 @@
+ import 'zone.js';
+ import 'reflect-metadata';
+-import 'core-js/es/reflect';
+ 
+ import { enableProdMode } from '@angular/core';
+ import { bootstrapApplication } from '@angular/platform-browser';
 diff --git a/src/modules/app/browser-app.config.ts b/src/modules/app/browser-app.config.ts
 index 03620d042..850df6db4 100644
 --- a/src/modules/app/browser-app.config.ts
@@ -2052,7 +2467,7 @@ index 03620d042..850df6db4 100644
        // forRoot ensures the providers are only created once
        Angulartics2RouterlessModule.forRoot(),
 diff --git a/src/modules/app/browser-init.service.ts b/src/modules/app/browser-init.service.ts
-index 524229d8b..c2bccf70f 100644
+index 524229d8b..4f59ad3bb 100644
 --- a/src/modules/app/browser-init.service.ts
 +++ b/src/modules/app/browser-init.service.ts
 @@ -6,8 +6,11 @@
@@ -2067,7 +2482,7 @@ index 524229d8b..c2bccf70f 100644
    TransferState,
  } from '@angular/core';
  import {
-@@ -22,27 +25,43 @@ import {
+@@ -22,27 +25,44 @@ import {
  import { BuildConfig } from '@dspace/config/build-config.interface';
  import { extendEnvironmentWithAppConfig } from '@dspace/config/config.util';
  import { DefaultAppConfig } from '@dspace/config/default-app-config';
@@ -2102,6 +2517,7 @@ index 524229d8b..c2bccf70f 100644
    firstValueFrom,
    lastValueFrom,
 +  merge,
++  race,
    Subscription,
 +  timer,
  } from 'rxjs';
@@ -2112,7 +2528,7 @@ index 524229d8b..c2bccf70f 100644
    map,
  } from 'rxjs/operators';
  
-@@ -59,6 +78,22 @@ import { MatomoService } from '../../app/statistics/matomo.service';
+@@ -59,6 +79,27 @@ import { MatomoService } from '../../app/statistics/matomo.service';
  import { StoreAction } from '../../app/store.actions';
  import { environment } from '../../environments/environment';
  
@@ -2132,10 +2548,15 @@ index 524229d8b..c2bccf70f 100644
 + */
 +const SERVER_RESPONSE_REPLAY_MAX_MS = 10000;
 +
++/**
++ * Upper limit for waiting for the language file before the app renders anyway
++ */
++const TRANSLATIONS_MAX_WAIT_MS = 5000;
++
  /**
   * Performs client-side initialization.
   */
-@@ -67,6 +102,16 @@ export class BrowserInitService extends InitService {
+@@ -67,6 +108,16 @@ export class BrowserInitService extends InitService {
  
    sub: Subscription;
  
@@ -2152,7 +2573,26 @@ index 524229d8b..c2bccf70f 100644
    constructor(
      protected store: Store<AppState>,
      protected correlationIdService: CorrelationIdService,
-@@ -153,6 +198,7 @@ export class BrowserInitService extends InitService {
+@@ -125,6 +176,7 @@ export class BrowserInitService extends InitService {
+       logStartupMessage(environment);
+ 
+       this.initI18n();
++      const translationsReady = this.translationsReady();
+       this.initAngulartics();
+       this.initGoogleAnalytics();
+       this.initMatomo();
+@@ -137,6 +189,10 @@ export class BrowserInitService extends InitService {
+       await lastValueFrom(this.authenticationReady$());
+       this.menuProviderService.initPersistentMenus(false);
+ 
++      // Don't render (or hydrate the server DOM) before the messages are there, otherwise every
++      // translated text would be replaced by an empty string until the language file arrives.
++      await translationsReady;
++
+       return true;
+     };
+   }
+@@ -153,6 +209,7 @@ export class BrowserInitService extends InitService {
      if (this.appConfig.ssr.transferState) {
        const state = this.transferState.get<any>(InitService.NGRX_STATE, null);
        this.transferState.remove(InitService.NGRX_STATE);
@@ -2160,7 +2600,7 @@ index 524229d8b..c2bccf70f 100644
        this.store.dispatch(new StoreAction(StoreActionTypes.REHYDRATE, state));
        return lastValueFrom(
          this.store.select(coreSelector).pipe(
-@@ -165,6 +211,40 @@ export class BrowserInitService extends InitService {
+@@ -165,6 +222,56 @@ export class BrowserInitService extends InitService {
      }
    }
  
@@ -2198,10 +2638,26 @@ index 524229d8b..c2bccf70f 100644
 +    ).pipe(first()).subscribe(() => this.serverResponseReplay.stop());
 +  }
 +
++  /**
++   * Resolves once the language chosen in {@link initI18n} is loaded (or after
++   * {@link TRANSLATIONS_MAX_WAIT_MS}, so a failing download doesn't keep the app from starting).
++   * The server no longer puts the messages into the TransferState; it adds a preload link for
++   * the language file instead.
++   */
++  private translationsReady(): Promise<unknown> {
++    if (isNotEmpty(this.translate.getCurrentLang())) {
++      return Promise.resolve();
++    }
++    return firstValueFrom(race(
++      this.translate.onLangChange.pipe(first()),
++      timer(TRANSLATIONS_MAX_WAIT_MS),
++    ));
++  }
++
    private trackAuthTokenExpiration(): void {
      this.authService.trackTokenExpiration();
    }
-@@ -233,8 +313,11 @@ export class BrowserInitService extends InitService {
+@@ -233,8 +340,11 @@ export class BrowserInitService extends InitService {
     */
    protected listenForRouteChanges(): void {
      // we'll always be too late for the first NavigationStart event with the router subscribe below,
@@ -2216,12 +2672,23 @@ index 524229d8b..c2bccf70f 100644
      this.router.events.pipe(
        filter(event => event instanceof NavigationStart),
 diff --git a/src/modules/app/server-app.config.ts b/src/modules/app/server-app.config.ts
-index 6847c27cc..0aaff9864 100644
+index 6847c27cc..8d59781bc 100644
 --- a/src/modules/app/server-app.config.ts
 +++ b/src/modules/app/server-app.config.ts
-@@ -11,6 +11,10 @@ import {
+@@ -1,4 +1,7 @@
+-import { XhrFactory } from '@angular/common';
++import {
++  DOCUMENT,
++  XhrFactory,
++} from '@angular/common';
+ import {
+   HTTP_INTERCEPTORS,
+   provideHttpClient,
+@@ -9,8 +12,11 @@ import {
+   ApplicationConfig,
+   importProvidersFrom,
    mergeApplicationConfig,
-   TransferState,
+-  TransferState,
  } from '@angular/core';
 +import {
 +  provideClientHydration,
@@ -2230,7 +2697,34 @@ index 6847c27cc..0aaff9864 100644
  import { provideAnimations } from '@angular/platform-browser/animations';
  import { provideServerRendering } from '@angular/ssr';
  import { AuthService } from '@dspace/core/auth/auth.service';
-@@ -73,6 +77,9 @@ export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
+@@ -45,6 +51,7 @@ import {
+   StoreModule,
+ } from '@ngrx/store';
+ import {
++  provideMissingTranslationHandler,
+   provideTranslateService,
+   TranslateLoader,
+ } from '@ngx-translate/core';
+@@ -57,6 +64,7 @@ import { MatomoTracker } from 'ngx-matomo-client';
+ 
+ import { commonAppConfig } from '../../app/app.config';
+ import { storeModuleConfig } from '../../app/app.reducer';
++import { MissingTranslationHelper } from '../../app/shared/translate/missing-translation.helper';
+ import { Angulartics2DSpace } from '../../app/statistics/angulartics/dspace-provider';
+ import { MockMatomoTracker } from '../../app/statistics/mock-matomo-tracker';
+ import { ServerSubmissionService } from '../../app/submission/server-submission.service';
+@@ -64,8 +72,8 @@ import { SubmissionService } from '../../app/submission/submission.service';
+ import { TranslateServerLoader } from '../../ngx-translate-loaders/translate-server.loader';
+ import { ServerInitService } from './server-init.service';
+ 
+-export function createTranslateLoader(transferState: TransferState) {
+-  return new TranslateServerLoader(transferState, 'dist/server/assets/i18n/', '.json');
++export function createTranslateLoader(document: Document) {
++  return new TranslateServerLoader(document, 'dist/server/assets/i18n/', '.json', 'assets/i18n/');
+ }
+ 
+ export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
+@@ -73,6 +81,9 @@ export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
      provideHttpClient(withInterceptorsFromDi()),
      provideAnimations(),
      provideServerRendering(),
@@ -2240,8 +2734,21 @@ index 6847c27cc..0aaff9864 100644
      importProvidersFrom(
        StoreModule.forFeature('core', coreReducers, storeModuleConfig as StoreConfig<CoreState, Action>),
        EffectsModule.forFeature(coreEffects),
+@@ -81,8 +92,11 @@ export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
+       loader: {
+         provide: TranslateLoader,
+         useFactory: createTranslateLoader,
+-        deps: [TransferState],
++        deps: [DOCUMENT],
+       },
++      // Same as in the browser: otherwise the server renders the key instead of the default
++      // (e.g. search facet values show as "search.filters.author.<value>") until hydration.
++      missingTranslationHandler: provideMissingTranslationHandler(MissingTranslationHelper),
+     }),
+     ...ServerInitService.providers(),
+     { provide: APP_ID, useValue: 'dspace-angular' },
 diff --git a/src/modules/app/server-init.service.ts b/src/modules/app/server-init.service.ts
-index f203389f0..15993ebd9 100644
+index f203389f0..fad2121b3 100644
 --- a/src/modules/app/server-init.service.ts
 +++ b/src/modules/app/server-init.service.ts
 @@ -7,6 +7,7 @@
@@ -2252,13 +2759,15 @@ index f203389f0..15993ebd9 100644
    Injectable,
    TransferState,
  } from '@angular/core';
-@@ -18,8 +19,16 @@ import {
+@@ -18,9 +19,21 @@ import {
  } from '@dspace/config/app-config.interface';
  import { BuildConfig } from '@dspace/config/build-config.interface';
  import { CorrelationIdService } from '@dspace/core/correlation-id/correlation-id.service';
 +import { ConfigurationDataService } from '@dspace/core/data/configuration-data.service';
++import { SystemWideAlertDataService } from '@dspace/core/data/system-wide-alert-data.service';
  import { LocaleService } from '@dspace/core/locale/locale.service';
  import { HeadTagService } from '@dspace/core/metadata/head-tag.service';
+-import { isEmpty } from '@dspace/shared/utils/empty.util';
 +import { HALEndpointService } from '@dspace/core/shared/hal-endpoint.service';
 +import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
 +import {
@@ -2266,10 +2775,14 @@ index f203389f0..15993ebd9 100644
 +  MATOMO_SITE_ID,
 +  MATOMO_TRACKER_URL,
 +} from '@dspace/core/statistics/models/matomo-type';
- import { isEmpty } from '@dspace/shared/utils/empty.util';
++import {
++  hasValue,
++  isEmpty,
++} from '@dspace/shared/utils/empty.util';
  import { Store } from '@ngrx/store';
  import { TranslateService } from '@ngx-translate/core';
-@@ -35,11 +44,27 @@ import { ThemeService } from '../../app/shared/theme-support/theme.service';
+ import { lastValueFrom } from 'rxjs';
+@@ -35,11 +48,84 @@ import { ThemeService } from '../../app/shared/theme-support/theme.service';
  import { Angulartics2DSpace } from '../../app/statistics/angulartics/dspace-provider';
  import { environment } from '../../environments/environment';
  
@@ -2286,6 +2799,62 @@ index f203389f0..15993ebd9 100644
 +  'registration.verification.enabled',
 +];
 +
++/**
++ * Configuration properties every server-side render requests, but only late: `submit.type-bind.field`
++ * is read by FormBuilderService, which is created (through the submission effects) when the router
++ * sets up the route injectors after the first navigation ends.
++ */
++const CONFIG_PROPERTIES_FOR_RENDER: string[] = [
++  'submit.type-bind.field',
++];
++
++/**
++ * A search result keeps the raw JSON of the object it found in `_embedded.indexableObject`. The
++ * same object is also in the object cache under its own self link (SearchResponseParsingService
++ * adds it there), and the search service reads it from there. In the transferred state the copy
++ * is dead weight: 30–110 kB on a home, collection or community page.
++ *
++ * Returns the state with those copies left out of the search results whose object is in the
++ * object cache. The store itself is not changed.
++ *
++ * In the browser, SearchManager then finds no embedded objects in the transferred results, and
++ * doesn't look up the related items (followAuthorityMetadata) again; the server already did,
++ * and they are in the transferred cache too.
++ */
++export function withoutEmbeddedSearchResultObjects(state: any): any {
++  const objectCache = state?.core?.['cache/object'];
++  if (!hasValue(objectCache)) {
++    return state;
++  }
++  const isRedundant = (result: any): boolean =>
++    hasValue(result?._embedded?.indexableObject) && hasValue(objectCache[result?._links?.indexableObject?.href]);
++  let nextCache: any = null;
++  for (const href of Object.keys(objectCache)) {
++    const entry = objectCache[href];
++    const page = entry?.data?.page;
++    if (Array.isArray(page) && page.some(isRedundant)) {
++      nextCache = nextCache ?? Object.assign({}, objectCache);
++      nextCache[href] = Object.assign({}, entry, {
++        data: Object.assign({}, entry.data, {
++          page: page.map((result: any) => {
++            if (!isRedundant(result)) {
++              return result;
++            }
++            const { _embedded, ...withoutEmbedded } = result;
++            return withoutEmbedded;
++          }),
++        }),
++      });
++    }
++  }
++  if (nextCache === null) {
++    return state;
++  }
++  return Object.assign({}, state, {
++    core: Object.assign({}, state.core, { 'cache/object': nextCache }),
++  });
++}
++
  /**
   * Performs server-side initialization.
   */
@@ -2294,18 +2863,20 @@ index f203389f0..15993ebd9 100644
 +
 +  private readonly configurationDataService = inject(ConfigurationDataService);
 +  private readonly halService = inject(HALEndpointService);
++  private readonly systemWideAlertDataService = inject(SystemWideAlertDataService);
    constructor(
      protected store: Store<AppState>,
      protected correlationIdService: CorrelationIdService,
-@@ -74,6 +99,7 @@ export class ServerInitService extends InitService {
+@@ -74,6 +160,8 @@ export class ServerInitService extends InitService {
        this.checkAuthenticationToken();
        this.saveAppConfigForCSR();
        this.saveAppState();
++      this.prefetchForRender();
 +      this.prefetchForBrowser();
        this.initCorrelationId();
  
        this.checkEnvironment();
-@@ -102,7 +128,7 @@ export class ServerInitService extends InitService {
+@@ -102,18 +190,58 @@ export class ServerInitService extends InitService {
     * @private
     */
    private saveAppState() {
@@ -2314,10 +2885,33 @@ index f203389f0..15993ebd9 100644
        this.transferState.onSerialize(InitService.NGRX_STATE, () => {
          let state;
          this.store.pipe(take(1)).subscribe((saveState: any) => {
-@@ -114,6 +140,28 @@ export class ServerInitService extends InitService {
+           state = saveState;
+         });
+ 
+-        return state;
++        return withoutEmbeddedSearchResultObjects(state);
+       });
      }
    }
  
++  /**
++   * Start requests every render makes, but only after the route has been resolved and rendered
++   * (~110 ms into an item page render), with the first wave of requests instead. They end up in the
++   * request cache, and the components asking for them later get the cached responses:
++   * - the active system-wide alert (the banner is part of every page);
++   * - the configuration properties in {@link CONFIG_PROPERTIES_FOR_RENDER}.
++   * @private
++   */
++  private prefetchForRender(): void {
++    this.systemWideAlertDataService.searchBy('active').pipe(
++      getFirstCompletedRemoteData(),
++    ).subscribe();
++    CONFIG_PROPERTIES_FOR_RENDER.forEach((property: string) =>
++      this.configurationDataService.findByPropertyName(property).pipe(
++        getFirstCompletedRemoteData(),
++      ).subscribe());
++  }
++
 +  /**
 +   * Retrieve what the browser needs right after bootstrapping, but the server-side rendering itself
 +   * doesn't: the configuration properties in {@link CONFIG_PROPERTIES_FOR_BROWSER} and the endpoint
@@ -2343,6 +2937,143 @@ index f203389f0..15993ebd9 100644
    private saveAppConfigForCSR(): void {
      this.transferState.set<AppConfig>(
        APP_CONFIG_STATE,
+diff --git a/src/ngx-translate-loaders/translate-browser.loader.ts b/src/ngx-translate-loaders/translate-browser.loader.ts
+index 44e1710b1..3cad0694c 100644
+--- a/src/ngx-translate-loaders/translate-browser.loader.ts
++++ b/src/ngx-translate-loaders/translate-browser.loader.ts
+@@ -16,7 +16,11 @@ import {
+ 
+ /**
+  * A TranslateLoader for ngx-translate to retrieve i18n messages from the TransferState, or download
+- * them if they're not available there
++ * them if they're not available there.
++ *
++ * The server of this version no longer puts the messages into the TransferState: the browser
++ * downloads the hashed language file (preloaded by a link the server adds to the page head, and
++ * cacheable across pages). Reading the TransferState is kept for servers that still provide it.
+  */
+ export class TranslateBrowserLoader implements TranslateLoader {
+   constructor(
+diff --git a/src/ngx-translate-loaders/translate-server.loader.ts b/src/ngx-translate-loaders/translate-server.loader.ts
+index 06312b3a2..eaa31ab02 100644
+--- a/src/ngx-translate-loaders/translate-server.loader.ts
++++ b/src/ngx-translate-loaders/translate-server.loader.ts
+@@ -1,59 +1,71 @@
+ import { readFileSync } from 'node:fs';
+ 
+-import { TransferState } from '@angular/core';
+ import { TranslateLoader } from '@ngx-translate/core';
+ import {
+   Observable,
+   of,
+ } from 'rxjs';
+ 
+-import {
+-  NGX_TRANSLATE_STATE,
+-  NgxTranslateState,
+-} from './ngx-translate-state';
++/**
++ * Parsed language files, shared by all requests of this server process. The files are
++ * immutable once built (their names contain a content hash).
++ */
++const parsedTranslations = new Map<string, any>();
+ 
+ /**
+- * A TranslateLoader for ngx-translate to parse json5 files server-side, and store them in the
+- * TransferState
++ * A TranslateLoader for ngx-translate to read the (pre-compiled) json language files server-side.
++ *
++ * The messages are not copied into the TransferState: that would add the whole language file
++ * (~300 kB) to every server-rendered page. Instead the server adds a preload link for the hashed
++ * language file, so the browser downloads it in parallel with the scripts and can cache it, and
++ * the browser app waits for it before it renders (see BrowserInitService).
+  */
+ export class TranslateServerLoader implements TranslateLoader {
+ 
+   constructor(
+-    protected transferState: TransferState,
++    protected document?: Document,
+     protected prefix: string = 'dist/assets/i18n/',
+     protected suffix: string = '.json',
++    protected browserPrefix: string = 'assets/i18n/',
+   ) {
+   }
+ 
+   /**
+-   * Return the i18n messages for a given language, and store them in the TransferState
++   * Return the i18n messages for a given language
+    *
+    * @param lang the language code
+    */
+   public getTranslation(lang: string): Observable<any> {
+     const translationHash: string = (process.env.languageHashes as any)[lang + '.json5'];
+-    // Retrieve the file for the given language, and parse it
+-    const messages = JSON.parse(readFileSync(`${this.prefix}${lang}.${translationHash}${this.suffix}`, 'utf8'));
+-    // Store the parsed messages in the transfer state so they'll be available immediately when the
+-    // app loads on the client
+-    this.storeInTransferState(lang, messages);
+-    // Return the parsed messages to translate things server side
++    const fileName = `${lang}.${translationHash}${this.suffix}`;
++    const path = `${this.prefix}${fileName}`;
++    let messages = parsedTranslations.get(path);
++    if (messages === undefined) {
++      messages = JSON.parse(readFileSync(path, 'utf8'));
++      parsedTranslations.set(path, messages);
++    }
++    this.addPreloadLink(`${this.browserPrefix}${fileName}`);
+     return of(messages);
+   }
+ 
+   /**
+-   * Store the i18n messages for the given language code in the transfer state, so they can be
+-   * retrieved client side
++   * Let the browser start downloading the language file as soon as it parses the page head.
++   * `crossorigin="use-credentials"` matches the credentials mode of the HttpClient request the
++   * browser loader sends for it (XsrfInterceptor sets `withCredentials` on every request),
++   * otherwise the browser would not reuse the preloaded response and download the file again.
+    *
+-   * @param lang the language code
+-   * @param messages the i18n messages
+-   * @protected
++   * @param href the url of the hashed language file, relative to the base href
+    */
+-  protected storeInTransferState(lang: string, messages) {
+-    const prevState = this.transferState.get<NgxTranslateState>(NGX_TRANSLATE_STATE, {});
+-    const nextState = Object.assign({}, prevState, {
+-      [lang]: messages,
+-    });
+-    this.transferState.set(NGX_TRANSLATE_STATE, nextState);
++  protected addPreloadLink(href: string): void {
++    const head = this.document?.head;
++    if (!head || head.querySelector(`link[rel="preload"][href="${href}"]`)) {
++      return;
++    }
++    const link = this.document.createElement('link');
++    link.setAttribute('rel', 'preload');
++    link.setAttribute('as', 'fetch');
++    link.setAttribute('crossorigin', 'use-credentials');
++    link.setAttribute('href', href);
++    head.appendChild(link);
+   }
+ }
+diff --git a/src/polyfills.ts b/src/polyfills.ts
+index 9cde956bb..372490a0d 100644
+--- a/src/polyfills.ts
++++ b/src/polyfills.ts
+@@ -46,9 +46,11 @@
+  * APPLICATION IMPORTS
+  */
+ 
+-import 'core-js/es';
+-import 'core-js/features/reflect';
++// No core-js: Angular 20 supports only evergreen browsers, which implement the ECMAScript
++// features the app and its dependencies use. `core-js/es` alone added ~240 kB of script and
++// ~20 ms of evaluation to every cold page load.
+ import 'zone.js';  // Included with Angular CLI.
++// Still needed: Reflect.metadata/getMetadata (used by @ng-dynamic-forms and emitDecoratorMetadata)
+ import 'reflect-metadata';
+ /******************************************************************
+  * Load `$localize` - not used for i18n in this project, we use ngx-translate.
 diff --git a/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts b/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts
 index 552c121b6..20c38d553 100644
 --- a/src/themes/custom/app/home-page/top-level-community-list/top-level-community-list.component.ts

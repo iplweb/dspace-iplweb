@@ -565,10 +565,10 @@ index 0000000000..0ad4d23e09
 +}
 diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/PageRecipes.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/PageRecipes.java
 new file mode 100644
-index 0000000000..47428152b6
+index 0000000000..52fd2c5bb5
 --- /dev/null
 +++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/pages/PageRecipes.java
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,195 @@
 +/**
 + * The contents of this file are subject to the license and copyright
 + * detailed in the LICENSE and NOTICE files at the root of the source
@@ -625,7 +625,17 @@ index 0000000000..47428152b6
 +    /** Configuration properties dspace-angular reads when it starts. */
 +    private static final List<String> APP_PROPERTIES = List.of(
 +        "google.analytics.key", "matomo.enabled", "matomo.request.siteid", "matomo.tracker.url",
-+        "registration.verification.enabled");
++        "registration.verification.enabled", "submit.type-bind.field", "websvc.opensearch.enable",
++        "websvc.opensearch.svccontext");
++
++    /**
++     * Other requests every page of dspace-angular makes (system-wide alert banner, browse
++     * indexes for the menu, the Site object for the menus and the footer).
++     */
++    private static final List<String> APP_REQUESTS = List.of(
++        "/api/system/systemwidealerts/search/active",
++        "/api/discover/browses?size=9999",
++        "/api/core/sites?projection=allLanguages");
 +
 +    /** Relations shown on the item page, per entity type. */
 +    private static final Map<String, List<String>> RELATION_LABELS = Map.of(
@@ -691,6 +701,7 @@ index 0000000000..47428152b6
 +        for (String property : APP_PROPERTIES) {
 +            requests.add("/api/config/properties/" + property);
 +        }
++        requests.addAll(APP_REQUESTS);
 +        Site site = siteService.findSite(context);
 +        if (site != null) {
 +            String siteUrl = apiUrl() + "/core/sites/" + site.getID();
