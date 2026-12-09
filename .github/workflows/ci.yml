@@ -44,7 +44,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: images/configurator/uv.lock
-      - name: scripts (adopt.py, standard library only)
+      - name: scripts (adopt.py) and the frontend choice (docker compose config), standard library only
         run: python3 -m unittest discover -s tests
       - name: configurator
         working-directory: images/configurator
@@ -75,15 +75,28 @@ jobs:
       - name: Image tags agree with VERSION and the Makefile
         run: make check-version
       - name: docker compose config
-        # .env as an installation gets it (make init), with the example values.
+        # .env as an installation gets it (make init), with the example values;
+        # with each frontend (FRONTEND, docs/frontend.md), and without the
+        # variable, as an .env from before the choice has it (= angular).
         run: |
           make init
-          docker compose config --quiet
-          docker compose --profile tools config --quiet
-          UPSTREAM_PROXY_NETWORK=ci docker compose \
-            -f docker-compose.yml -f docker-compose.behind-proxy.yml config --quiet
-          ASSETSTORE_DIR=/srv/assetstore docker compose \
-            -f docker-compose.yml -f docker-compose.adopt.yml config --quiet
+          for frontend in plain angular unset; do
+            if [ "$frontend" = unset ]; then
+              sed -i '/^FRONTEND=/d' .env
+            else
+              sed -i '/^FRONTEND=/d' .env && echo "FRONTEND=$frontend" >> .env
+            fi
+            echo "FRONTEND: $frontend"
+            docker compose config --quiet
+            docker compose --profile tools config --quiet
+            UPSTREAM_PROXY_NETWORK=ci docker compose \
+              -f docker-compose.yml -f docker-compose.behind-proxy.yml config --quiet
+            ASSETSTORE_DIR=/srv/assetstore docker compose \
+              -f docker-compose.yml -f docker-compose.adopt.yml config --quiet
+            UPSTREAM_PROXY_NETWORK=ci ASSETSTORE_DIR=/srv/assetstore docker compose \
+              -f docker-compose.yml -f docker-compose.behind-proxy.yml \
+              -f docker-compose.adopt.yml config --quiet
+          done
 
   docs:
     runs-on: ubuntu-24.04

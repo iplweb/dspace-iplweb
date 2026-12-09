@@ -1,6 +1,9 @@
 VERSION := $(shell cat VERSION)
 DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
+# Release of dspace-plain-frontend (FRONTEND=plain) this stack is tested with:
+# the default of PLAIN_IMAGE in docker-compose.yml (make check-version).
+PLAIN_VERSION := 0.1.1
 COMPOSE := docker compose
 
 .PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
@@ -51,7 +54,12 @@ check-version:
 	@bad=$$(grep -noE '(--branch |checkout )v[0-9][^ `"]*|dspace-configurator:[0-9][^ `"]*' README.md docs/*.md \
 	        | grep -vE ':(--branch |checkout )v$(VERSION)$$|:dspace-configurator:$(TAG)$$'); \
 	 test -z "$$bad" || { echo "README.md / docs name another release than v$(VERSION) ($(TAG)):"; echo "$$bad"; exit 1; }
-	@echo "OK: $(TAG)"
+	@n=$$(grep -c 'PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:$(PLAIN_VERSION)}' docker-compose.yml); \
+	 test "$$n" -eq 1 || { echo "docker-compose.yml: PLAIN_IMAGE default is not dspace-plain-frontend:$(PLAIN_VERSION)"; exit 1; }
+	@bad=$$(grep -noE 'dspace-plain-frontend:[0-9][^ `"}]*' .env.example README.md docs/*.md \
+	        | grep -v ':dspace-plain-frontend:$(PLAIN_VERSION)$$'); \
+	 test -z "$$bad" || { echo "another dspace-plain-frontend release than $(PLAIN_VERSION) is named:"; echo "$$bad"; exit 1; }
+	@echo "OK: $(TAG), dspace-plain-frontend $(PLAIN_VERSION)"
 
 build: check-version
 	$(COMPOSE) build solr backend frontend
@@ -82,11 +90,17 @@ logs:
 dspace:
 	$(COMPOSE) exec backend /dspace/bin/dspace $(ARGS)
 
-# One test error report from the backend and one from the frontend, with the
-# settings in .env (docs/error-reporting.md); prints the event ids.
+# One test error report from the backend and one from the frontend that runs
+# (FRONTEND), with the settings in .env (docs/error-reporting.md); prints the event ids.
 error-reporting-test:
 	$(COMPOSE) exec backend java -cp '/dspace/lib/*' pl.iplweb.dspace.sentry.SendTestEvent
-	$(COMPOSE) exec frontend node /app/error-reporting/send-test.cjs
+	@if [ "$(call envval,FRONTEND)" = plain ]; then \
+	    echo "$(COMPOSE) exec plain node contrib/plugins/iplweb-error-reporting/send-test.mjs"; \
+	    $(COMPOSE) exec plain node contrib/plugins/iplweb-error-reporting/send-test.mjs; \
+	 else \
+	    echo "$(COMPOSE) exec frontend node /app/error-reporting/send-test.cjs"; \
+	    $(COMPOSE) exec frontend node /app/error-reporting/send-test.cjs; \
+	 fi
 
 # Value of a key in .env (not sourced: values may contain spaces).
 envval = $(shell test -f .env && sed -n 's/^$(1)=//p' .env | tail -1)

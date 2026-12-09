@@ -144,7 +144,16 @@ services:
       retries: 3
     networks: [dspacenet]
 
+  # The public site is served by one of two frontends, chosen with FRONTEND in
+  # .env (docs/frontend.md): "angular" (this service, the stock DSpace UI with
+  # dspace-iplweb's additions) or "plain" (the plain service below). Unset =
+  # angular, so an existing installation keeps its UI. frontend-choice.yml gives
+  # the chosen one one replica and the other none: "docker compose up -d"
+  # starts one and removes the other. Both answer as "ui" on the network (Caddy).
   frontend:
+    extends:
+      file: frontend-choice.yml
+      service: angular-${FRONTEND:-angular}
     image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-frontend:0.2.0-dspace10.1
     build:
       context: images/frontend
@@ -167,7 +176,85 @@ services:
       - ${SITE_DIR:-./site}:/site:ro
     depends_on:
       backend: {condition: service_healthy}
-    networks: [dspacenet]
+    networks:
+      dspacenet:
+        aliases: [ui]
+
+  # dspace-plain-frontend (https://github.com/iplweb/dspace-plain-frontend): a
+  # server-rendered DSpace UI without Angular, with the iplweb-* plugins that
+  # mirror this stack's additions (docs/frontend.md). Runs only with
+  # FRONTEND=plain. Not the whole .env: only what it needs, mapped from the
+  # stack's settings; unset variables are left out (plain's defaults apply).
+  plain:
+    extends:
+      file: frontend-choice.yml
+      service: plain-${FRONTEND:-angular}
+    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.1}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment:
+      - HOST=0.0.0.0
+      - PORT=4000
+      # Server-side calls go to the API inside the network; browsers and the
+      # backend's own links use the public address (dspace.server.url).
+      - REST=http://backend:8080/server
+      - PUBLIC_REST=${DSPACE_PUBLIC_URL}/server
+      - PUBLIC_URL=${DSPACE_PUBLIC_URL}
+      - SITE_NAME=${dspace__P__name:-DSpace}
+      - SITE_DIR=/site
+      - THEME=${PLAIN_THEME:-iplweb}
+      - PLUGINS=${PLAIN_PLUGINS:-iplweb-site,iplweb-site-texts,iplweb-news,iplweb-quick-search,iplweb-share,iplweb-follow,iplweb-citation}
+      - WORKERS=${UI_INSTANCES:-2}
+      # X-Forwarded-* come from Caddy, on the stack's network.
+      - TRUST_PROXY=private
+      # The UI settings of the Angular frontend that plain reads under another
+      # name (empty = plain's default).
+      - PAGE_SIZE=${DSPACE_SEARCH_PAGESIZE:-}
+      - HOME_RECENT=${DSPACE_HOMEPAGE_RECENTSUBMISSIONS_PAGESIZE:-}
+      - QUICK_SEARCH=${DSPACE_SEARCH_QUICKSEARCH_ENABLED:-true}
+      - QUICK_SEARCH_PER_GROUP=${DSPACE_SEARCH_QUICKSEARCH_RESULTSPERGROUP:-}
+      # Read under the same name by the iplweb-* plugins (passed only if set).
+      - dspace__P__name
+      - UI_LANGUAGES
+      - UI_DEFAULT_LANGUAGE
+      - DSPACE_SHAREBUTTON_ENABLED
+      - DSPACE_FOLLOW_ENABLED
+      - DSPACE_FOLLOW_RSSICON
+      - DSPACE_CITATIONEXPORT_ENABLED
+      - DSPACE_CITATIONEXPORT_STYLES
+      - DSPACE_CITATIONEXPORT_DEFAULTSTYLE
+      - DSPACE_HOMEPAGE_NEWS_PAGESIZE
+      - SENTRY_DSN
+      - SENTRY_DSN_FRONTEND
+      - SENTRY_ENVIRONMENT
+      - SENTRY_RELEASE
+      # plain's own settings (its README, "Configuration"), passed only if set.
+      - INSTANT_NAV
+      - COLOR_SCHEME
+      - MARKDOWN_ENABLED
+      - COOKIE_CONSENT
+      - END_USER_AGREEMENT
+      - SESSION_IDLE_MS
+      - CACHE_MAX
+      - CACHE_TTL_MS
+      - ANGULAR_URL
+      - ACCESS_LOG
+      - TZ
+    # The same site/ directory as the Angular frontend (logo, favicon, texts,
+    # translations, appearance seed).
+    volumes:
+      - ${SITE_DIR:-./site}:/site:ro
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/readyz"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    networks:
+      dspacenet:
+        aliases: [ui]
 
   cron:
     image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.2.0-dspace10.1
@@ -290,7 +377,8 @@ services:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    depends_on: [frontend, backend, mcp]
+    # frontend and plain: only the one chosen with FRONTEND runs (as "ui").
+    depends_on: [frontend, plain, backend, mcp]
     networks: [dspacenet]
 
 networks:

@@ -1,0 +1,16 @@
+# Which frontend runs: FRONTEND in .env (angular or plain; unset = angular),
+# see docs/frontend.md. docker-compose.yml extends "<service>-${FRONTEND}" from
+# here, so the chosen frontend gets one replica and the other none, and
+# "docker compose up -d" (make up) starts the one and removes the other.
+# Compose has no conditions; this table is the switch. Any other value of
+# FRONTEND fails with 'service "angular-<value>" not found in frontend-choice.yml'.
+# Not a compose file of its own: do not add it to COMPOSE_FILE.
+services:
+  angular-angular:
+    deploy: {replicas: 1}
+  angular-plain:
+    deploy: {replicas: 0}
+  plain-angular:
+    deploy: {replicas: 0}
+  plain-plain:
+    deploy: {replicas: 1}
