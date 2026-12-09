@@ -6,6 +6,7 @@ python3 -m unittest discover -s tests
 import contextlib
 import io
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -235,6 +236,8 @@ class HandleServerTest(unittest.TestCase):
             with open(os.path.join(out, ".env"), encoding="utf-8") as fh:
                 env = fh.read()
             self.assertIn("\nHANDLE_SERVER_ENABLED=1\n", env)
+            # an adopted site keeps the Angular UI it had
+            self.assertEqual(re.findall(r"(?m)^FRONTEND=.*$", env), ["FRONTEND=angular"])
             self.assertIn("\nHANDLE_HTTP_PORT=8010\n", env)
             self.assertNotIn("\nHANDLE_PORT=", env)
             self.assertTrue(os.path.isfile(os.path.join(out, "handle-server", "privkey.bin")))

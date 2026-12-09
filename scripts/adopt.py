@@ -2072,6 +2072,9 @@ def propose(args, disc, d):
     for key in ("POSTGRES_PASSWORD", "CRON_SECRET_KEY", "MCP_SECRET_KEY"):
         set_env_line(lines, key, secrets.token_hex(32 if key != "POSTGRES_PASSWORD" else 24))
     set_env_line(lines, "CRON_ADMIN_PASSWORD", secrets.token_hex(12))
+    # The old site ran dspace-angular and its UI settings are Angular's: keep
+    # that UI (docs/frontend.md); .env.example's FRONTEND=plain is for new sites.
+    set_env_line(lines, "FRONTEND", "angular")
     ui_url = (cfg.get("dspace.ui.url") or "").rstrip("/")
     if ui_url:
         set_env_line(lines, "DSPACE_PUBLIC_URL", ui_url)

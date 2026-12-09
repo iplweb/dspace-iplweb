@@ -87,9 +87,9 @@ Writes `adopt/proposal/`:
 - `.env` — from `.env.example` with new secrets, `DSPACE_PUBLIC_URL` (old
   `dspace.ui.url`), `dspace__P__name`, `ADMIN_EMAIL` (old `mail.admin`), UI
   languages, mail, handle prefix, `COMPOSE_FILE` + `ASSETSTORE_DIR` for the
-  assetstore bind mount, `FRONTEND=plain` as for any new installation (set
-  `FRONTEND=angular` to keep the Angular UI the old site had; see
-  [Web interface](frontend.md)), and a section *Adopted from the old installation* with
+  assetstore bind mount, `FRONTEND=angular`: the adopted site keeps the
+  Angular UI it had, and its UI settings carry over (switch to dspace-plain
+  later with `FRONTEND=plain`, see [Web interface](frontend.md)), and a section *Adopted from the old installation* with
   every other changed setting as `dspace__P__…`. Settings that point into the old
   file system or that DSpace 10 does not know are there commented out, with the
   reason. Wiring settings (`db.*`, `solr.server`, `dspace.dir`, URLs, …) are left
