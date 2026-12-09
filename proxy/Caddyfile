@@ -6,6 +6,33 @@
 	}
 }
 
+# Security headers for the web interface (service "ui"). Applied to the UI
+# responses only, not to /server (REST API), /mcp (its own CSP) or /cronicle.
+#
+# The Content-Security-Policy is the backstop that stops injected markup from
+# running even if something slips past the UI's own escaping: script-src 'self'
+# blocks injected <script> and javascript: navigation; frame-ancestors 'self'
+# stops click-jacking while still letting the appearance designer preview the
+# site in an iframe. style-src keeps 'unsafe-inline' (the appearance engine
+# writes inline <style> and style="" custom properties) and script-src-attr
+# keeps 'unsafe-inline' for the one inline onload="this.media='all'" that
+# DSpace's async-CSS <link> uses; neither lets an injected <script> run.
+#
+# Each directive has a {$CADDY_CSP_*_EXTRA} slot (empty by default) for origins
+# a deployment adds: CONNECT for an external GlitchTip/Sentry (SENTRY_DSN_*),
+# SCRIPT/STYLE/FONT for a CDN (e.g. MathJax when markdown.mathjax is on),
+# IMG/FRAME for embedded third-party media. Set them in .env.
+(ui_security_headers) {
+	header {
+		Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https: {$CADDY_CSP_IMG_EXTRA:}; media-src 'self' https: {$CADDY_CSP_MEDIA_EXTRA:}; font-src 'self' {$CADDY_CSP_FONT_EXTRA:}; style-src 'self' 'unsafe-inline' {$CADDY_CSP_STYLE_EXTRA:}; script-src 'self' {$CADDY_CSP_SCRIPT_EXTRA:}; script-src-attr 'unsafe-inline'; connect-src 'self' {$CADDY_CSP_CONNECT_EXTRA:}; frame-src 'self' {$CADDY_CSP_FRAME_EXTRA:}; worker-src 'self' blob:; manifest-src 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# Drop the default Caddy server banner.
+		-Server
+	}
+}
+
 {$CADDY_SITE_ADDRESS} {
 	encode zstd gzip
 
@@ -55,6 +82,7 @@
 	# them instead of caching them for a week. Plain has no such paths.
 	@site_assets path /assets/i18n/* /assets/images/dspace-logo.svg /assets/dspace/images/*
 	handle @site_assets {
+		import ui_security_headers
 		reverse_proxy ui:4000 {
 			header_down Cache-Control "no-cache"
 		}
@@ -62,6 +90,7 @@
 
 	# The web interface (server-side rendering)
 	handle {
+		import ui_security_headers
 		reverse_proxy ui:4000
 	}
 }
