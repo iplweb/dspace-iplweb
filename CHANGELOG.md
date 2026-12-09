@@ -6,6 +6,26 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Security headers on the web interface (`proxy/Caddyfile`): a
+  Content-Security-Policy that keeps the UI's scripts, styles, fonts and
+  connections on its own origin — a backstop that stops injected markup or a
+  `javascript:` link from executing even if it reaches the page — plus
+  `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` and a
+  `Referrer-Policy`. Applied to the UI only, not to `/server` (REST, OAI-PMH) or
+  `/mcp` (its own policy). Extra allowed origins are added per directive with
+  `CADDY_CSP_{CONNECT,SCRIPT,STYLE,FONT,IMG,MEDIA,FRAME}_EXTRA` in `.env`
+  (e.g. `CADDY_CSP_CONNECT_EXTRA` for an off-site GlitchTip/Sentry).
+
+### Fixed
+
+- The appearance post-build step now actually removes the Google Fonts import
+  from the built theme stylesheet, so no request goes to Google on page load
+  (as the feature tour already promised). It previously missed both the
+  minified `@import"…"` string form and the hashed `…-theme.<hash>.css`
+  filename that the page actually loads, and reported "nothing to replace".
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
