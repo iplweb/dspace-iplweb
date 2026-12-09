@@ -34,9 +34,8 @@ login, not the DSpace one. Taking someone's administrator rights away in DSpace
 takes effect at their next panel login, at the latest after
 `CRON_SSO_SESSION_HOURS`.
 
-With the dspace-plain frontend (`FRONTEND=plain`) this login does not work:
-it recognises the Angular UI's session only. Use the emergency access below,
-or switch to Angular for the task ([Web interface](frontend.md)).
+This works with both web interfaces ([Web interface](frontend.md)): the
+Angular UI and dspace-plain (`FRONTEND=plain`).
 
 **Emergency access: `127.0.0.1:3012`** (`CRON_BIND`, `CRON_PORT`), with Cronicle's
 own login: user `admin`, password `CRON_ADMIN_PASSWORD` from `.env`. It does not
@@ -54,11 +53,22 @@ browser ──► Caddy /cronicle/_auth/*  ──► cron-auth (login bridge)
 ```
 
 - **`cron-auth`** (`images/cron/sso/cronicle-sso.js`, a small Node service in the
-  cron image) reads the DSpace UI cookie `dsAuthInfo` (the UI's JWT), asks the
-  DSpace REST API who it is (`/api/authn/status`) and whether they are a site
-  administrator (feature `administratorOf` on the Site object), and then sets its
-  own signed, HttpOnly cookie `cronicle_sso` (path `/cronicle`), keyed by
-  `CRON_SECRET_KEY`.
+  cron image) finds out who is logged in to the web interface and whether they
+  are a site administrator, and then sets its own signed, HttpOnly cookie
+  `cronicle_sso` (path `/cronicle`), keyed by `CRON_SECRET_KEY`:
+  - **Angular**: it reads the UI cookie `dsAuthInfo` (the UI's JWT) and asks
+    the DSpace REST API who it is (`/api/authn/status`) and whether they are a
+    site administrator (feature `administratorOf` on the Site object).
+  - **dspace-plain**: the browser holds only plain's opaque session cookie
+    `plain_session`; the DSpace token stays on plain's server. cron-auth sends
+    that one cookie to `PLAIN_SESSION_URL`
+    (`http://plain:4000/_iplweb/session-info`, inside the stack's network),
+    where plain runs the same two DSpace checks with the session's token and
+    answers with the user and whether they are a site administrator. Caddy
+    answers that path with 404 from outside, and plain refuses requests that
+    came through a proxy. While an administrator impersonates another user,
+    plain answers "not an administrator". A `plain_session` cookie with plain
+    not running (left over after a switch to Angular) counts as not logged in.
 - **Caddy** sends every `/cronicle/*` request first to `cron-auth` (`forward_auth`):
   without a valid cookie, page requests are redirected to the login page and API
   or WebSocket requests get 401. Only then is the request passed to Cronicle,
@@ -72,9 +82,14 @@ browser ──► Caddy /cronicle/_auth/*  ──► cron-auth (login bridge)
   form. The live job log connects to the server the page came from. The patch
   fails the build if a new Cronicle version changed the patched code.
 
-Why the DSpace login opens in another tab: after logging in, the DSpace UI only
-returns to pages of its own Angular application, not to an arbitrary URL like
+Why the DSpace login opens in another tab: after logging in, the Angular UI only
+returns to pages of its own application, not to an arbitrary URL like
 `/cronicle/`, so the bridge page refreshes itself until the DSpace cookie appears.
+dspace-plain's login page does return (`/login?next=/cronicle/_auth/login?…`),
+so with plain the new tab itself opens the panel.
+
+Tests of the bridge (Angular and plain sessions, against fake services):
+`node --test images/cron/sso/test/*.test.js`.
 
 ## Cronicle settings and e-mails
 

@@ -18,7 +18,10 @@ Requirements: a Linux host with Docker (with the Compose plugin) and `make`;
 Each release publishes its images on `ghcr.io/iplweb` for `linux/amd64` and
 `linux/arm64` (`dspace-backend`, `dspace-frontend`, `dspace-solr`, `dspace-cron`,
 `dspace-configurator`, tagged `<version>-dspace<DSpace version>`, see
-[Releasing](releasing.md)); `make pull` fetches exactly the tags
+[Releasing](releasing.md)). The dspace-plain web interface
+(`FRONTEND=plain`, the default of a new `.env`) is published for `linux/amd64`
+only: on an arm64 host set `FRONTEND=angular` ([Web interface](frontend.md)).
+`make pull` fetches exactly the tags
 `docker-compose.yml` names. `make build` builds them locally instead (needed only
 for code changes in `images/`; the frontend build takes several GB of memory).
 

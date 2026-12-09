@@ -13,7 +13,8 @@ from starlette.testclient import TestClient
 from textual.widgets import Select
 
 from dspace_configurator import i18n
-from dspace_configurator.core.bootstrap import init_project
+from dspace_configurator.core import bootstrap
+from dspace_configurator.core.bootstrap import host_is_arm64, init_project
 from dspace_configurator.core.groups import GROUPS_BY_ID, Index, classify, featured_for
 from dspace_configurator.core.model import STACK
 from dspace_configurator.core.workspace import DEFAULT, Workspace
@@ -47,7 +48,17 @@ def _frontend(ws):
     return next(s for s in ws.settings[STACK] if s.key == "FRONTEND")
 
 
-def test_new_installation_gets_plain(stack, catalog):
+@pytest.fixture
+def amd64(monkeypatch):
+    monkeypatch.setattr(bootstrap.platform, "machine", lambda: "x86_64")
+
+
+@pytest.fixture
+def arm64(monkeypatch):
+    monkeypatch.setattr(bootstrap.platform, "machine", lambda: "aarch64")
+
+
+def test_new_installation_gets_plain(stack, catalog, amd64):
     init_project(stack, bundled=stack)
     assert re.search(r"^FRONTEND=plain$", (stack / ".env").read_text(), re.M)
     ws = Workspace(stack, catalog)
@@ -128,3 +139,57 @@ async def test_tui_offers_the_choice(old_env, catalog):
         await pilot.press("q")
     assert re.search(r"^FRONTEND=plain$", (old_env / ".env").read_text(), re.M)
     assert app.return_value == ["frontend", "plain"]
+
+
+def test_host_architecture():
+    assert host_is_arm64("aarch64") and host_is_arm64("arm64") and host_is_arm64("AARCH64")
+    assert not host_is_arm64("x86_64") and not host_is_arm64("amd64")
+
+
+def test_new_installation_on_arm64_gets_angular(stack, catalog, arm64):
+    # dspace-plain-frontend is published for amd64 only
+    created = init_project(stack, bundled=stack)
+    assert created.angular_on_arm64
+    env = (stack / ".env").read_text()
+    assert re.findall(r"(?m)^FRONTEND=.*$", env) == ["FRONTEND=angular"]
+    for code in i18n.LANGUAGES:
+        t = i18n.Translator(code)
+        assert t("init.arm64") != "init.arm64" and t("frontend.arm64") != "frontend.arm64", code
+
+
+def test_web_warns_about_plain_on_arm64(stack, catalog, arm64):
+    (stack / "postgres").mkdir()
+    app = create_app(stack, catalog, TOKEN)
+    with TestClient(app, base_url=BASE, headers={"accept-language": "en"}) as client:
+        client.get(f"/?token={TOKEN}", follow_redirects=False)
+        page = client.get("/init").text
+        csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        page = client.post("/init", data={"csrf": csrf}).text
+        assert "FRONTEND=angular was written instead of plain" in page
+        assert 'data-test="frontend-arm64"' not in page
+        csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        client.post("/settings/save", data={"csrf": csrf, "view": "start", "v:stack:FRONTEND": "plain"})
+        page = client.get("/start").text
+        assert 'data-test="frontend-arm64"' in page and "no arm64 image" in page
+
+
+def test_web_no_warning_on_amd64(old_env, catalog, amd64):
+    (old_env / "postgres").mkdir()
+    ws = Workspace(old_env, catalog)
+    ws.set(_frontend(ws), "plain")
+    ws.save()
+    app = create_app(old_env, catalog, TOKEN)
+    with TestClient(app, base_url=BASE, headers={"accept-language": "en"}) as client:
+        client.get(f"/?token={TOKEN}", follow_redirects=False)
+        assert 'data-test="frontend-arm64"' not in client.get("/start").text
+
+
+async def test_tui_warns_about_plain_on_arm64(old_env, catalog, arm64):
+    ws = Workspace(old_env, catalog)
+    ws.set(_frontend(ws), "plain")
+    ws.save()
+    app = ConfiguratorApp(Workspace(old_env, catalog))
+    async with app.run_test(size=(160, 50)) as pilot:
+        await pilot.pause()
+        assert any("arm64" in n.message for n in app._notifications)
+        await pilot.press("q")

@@ -1,12 +1,20 @@
 // Login bridge between DSpace and the Cronicle panel at <site>/cronicle/.
 //
-// Only DSpace administrators get in. The browser already holds the DSpace UI
-// session (cookie "dsAuthInfo": URL-encoded JSON {accessToken, expires}); this
-// service checks that token with the DSpace REST API (authn/status and the
-// "administratorOf" feature on the Site object) and then issues its own signed,
-// HttpOnly cookie for /cronicle, valid CRON_SSO_SESSION_HOURS. DSpace tokens
-// last only 30 minutes and are refreshed by the DSpace UI only while it is open,
-// so the panel cannot depend on them after the login.
+// Only DSpace administrators get in. The browser already holds a session of
+// the web interface (FRONTEND, docs/frontend.md):
+//  - Angular: cookie "dsAuthInfo" (URL-encoded JSON {accessToken, expires});
+//    this service checks that token with the DSpace REST API (authn/status and
+//    the "administratorOf" feature on the Site object);
+//  - dspace-plain: cookie "plain_session", an opaque id of a session that plain
+//    keeps in its own memory together with the DSpace token. This service
+//    sends that cookie alone to plain's session-info endpoint inside the
+//    stack's network (PLAIN_SESSION_URL, http://plain:4000/_iplweb/session-info),
+//    which runs the same two DSpace checks with the session's token and
+//    answers with the user and siteAdmin, never with the token.
+// Then it issues its own signed, HttpOnly cookie for /cronicle, valid
+// CRON_SSO_SESSION_HOURS. DSpace tokens last only 30 minutes and are
+// refreshed by the UI only while it is open, so the panel cannot depend on
+// them after the login.
 //
 // Endpoints (Caddy routes <site>/cronicle/_auth/* here):
 //   GET /cronicle/_auth/check   Caddy forward_auth for every other /cronicle/ request:
@@ -18,13 +26,15 @@
 //                               with the browser's cookies): who is logged in
 //   GET /cronicle/_auth/logout  removes the cookie
 //
-// No dependencies beyond Node itself.
+// No dependencies beyond Node itself. Tests: node --test images/cron/sso/test/
 'use strict';
 const crypto = require('crypto');
 const http = require('http');
 
 const PORT = Number(process.env.CRON_SSO_PORT || 8090);
 const REST = (process.env.DSPACE_REST_URL || 'http://backend:8080/server').replace(/\/$/, '');
+// plain's session-info endpoint (contrib/plugins/iplweb-session-info); empty = Angular only
+const PLAIN_SESSION_URL = process.env.PLAIN_SESSION_URL || '';
 const PUBLIC_URL = (process.env.DSPACE_PUBLIC_URL || '').replace(/\/$/, '');
 const BASE = '/cronicle';
 const AUTH = `${BASE}/_auth`;
@@ -34,7 +44,7 @@ const SECURE = PUBLIC_URL.startsWith('https://');
 const SECRET = crypto.createHmac('sha256', process.env.CRON_SSO_SECRET || process.env.CRON_SECRET_KEY || '')
   .update('cronicle-sso').digest();
 
-if (!process.env.CRON_SSO_SECRET && !process.env.CRON_SECRET_KEY) {
+if (require.main === module && !process.env.CRON_SSO_SECRET && !process.env.CRON_SECRET_KEY) {
   console.error('cronicle-sso: CRON_SECRET_KEY (or CRON_SSO_SECRET) must be set');
   process.exit(1);
 }
@@ -102,6 +112,15 @@ function dspaceToken(cookieHeader) {
   return jwt.split('.').length === 3 ? jwt : null;
 }
 
+/**
+ * The id in plain's "plain_session" cookie, or null: base64url as plain makes
+ * it, with "w<N>." in front when plain runs several workers.
+ */
+function plainSession(cookieHeader) {
+  const id = parseCookies(cookieHeader).plain_session;
+  return typeof id === 'string' && /^(w\d{1,3}\.)?[A-Za-z0-9_-]{20,128}$/.test(id) ? id : null;
+}
+
 // ------------------------------------------------------------------- DSpace
 
 class DSpaceError extends Error {}
@@ -142,6 +161,44 @@ async function checkDSpace(token) {
     `/api/authz/authorizations/search/object?uri=${encodeURIComponent(site)}&feature=administratorOf`, token);
   const admin = !!(authz && authz.page && authz.page.totalElements > 0);
   return { user, admin };
+}
+
+/**
+ * Ask dspace-plain who is logged in with this session. Only the session
+ * cookie is sent, to the configured internal address; plain checks the
+ * session's token with DSpace (authn/status, administratorOf on the Site).
+ * Returns {user, admin} or null (not logged in, or plain not running: e.g.
+ * an old cookie after a switch to Angular). Throws DSpaceError when plain
+ * says DSpace does not answer, or answers something unexpected.
+ */
+async function checkPlain(sessionId) {
+  let resp;
+  try {
+    resp = await fetch(PLAIN_SESSION_URL, {
+      headers: { Cookie: `plain_session=${sessionId}`, Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch (e) {
+    log(`plain session check: plain unreachable (${e.cause?.code || e.message}), treated as not logged in`);
+    return null;
+  }
+  if (resp.status === 503) throw new DSpaceError('dspace-plain: DSpace did not answer');
+  if (resp.status !== 200 || !/^application\/json\b/.test(resp.headers.get('content-type') || '')) {
+    throw new DSpaceError(`dspace-plain ${PLAIN_SESSION_URL}: HTTP ${resp.status}` +
+      (resp.status === 404 ? ' (is iplweb-session-info in PLAIN_PLUGINS?)' : ''));
+  }
+  let data;
+  try {
+    data = await resp.json();
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new DSpaceError('dspace-plain session-info: not JSON');
+    throw e;
+  }
+  if (!data || data.authenticated !== true) return null;
+  if (typeof data.email !== 'string' || !data.email) throw new DSpaceError('dspace-plain session-info: no e-mail');
+  const user = { email: data.email, name: typeof data.name === 'string' && data.name ? data.name : data.email };
+  return { user, admin: data.siteAdmin === true };
 }
 
 // -------------------------------------------------------------------- pages
@@ -227,15 +284,16 @@ async function handleLogin(req, res, url) {
   const t = TEXT[lang(req)];
   const next = safeNext(url.searchParams.get('next'));
   const token = dspaceToken(req.headers.cookie);
+  const plainId = PLAIN_SESSION_URL ? plainSession(req.headers.cookie) : null;
   let result = null;
-  if (token) {
-    try {
-      result = await checkDSpace(token);
-    } catch (e) {
-      if (!(e instanceof DSpaceError)) throw e;
-      log('login: DSpace check failed:', e.message);
-      return page(res, 503, req, `<p>${esc(t.error)}</p>`, { refresh: 10 });
-    }
+  try {
+    if (token) result = await checkDSpace(token);
+    // a logged-in Angular session decides; otherwise the dspace-plain one, if any
+    if (!result && plainId) result = await checkPlain(plainId);
+  } catch (e) {
+    if (!(e instanceof DSpaceError)) throw e;
+    log('login: DSpace check failed:', e.message);
+    return page(res, 503, req, `<p>${esc(t.error)}</p>`, { refresh: 10 });
   }
   if (result && result.admin) {
     log(`login: ${result.user.email}`);
@@ -246,11 +304,13 @@ async function handleLogin(req, res, url) {
     return page(res, 403, req, `<p>${esc(t.forbidden).replace('%s', `<b>${esc(result.user.email)}</b>`)}</p>` +
       `<p><a href="/">${esc(t.back)}</a></p>`);
   }
-  // Not logged in to DSpace. Its login page cannot send the user back to a
-  // page outside the Angular app, so log in in another tab and let this page
-  // notice the DSpace cookie (same host) when it refreshes.
+  // Not logged in. Angular's login page cannot send the user back to a page
+  // outside the Angular app, so log in in another tab and let this page notice
+  // the session cookie (same host) when it refreshes. dspace-plain's login
+  // page follows ?next= (local paths only) back here.
+  const login = `/login?next=${encodeURIComponent(`${AUTH}/login?next=${encodeURIComponent(next)}`)}`;
   return page(res, 200, req,
-    `<p>${esc(t.login)}</p><p><a class="button" href="/login" target="_blank" rel="opener">${esc(t.loginButton)}</a></p>` +
+    `<p>${esc(t.login)}</p><p><a class="button" href="${esc(login)}" target="_blank" rel="opener">${esc(t.loginButton)}</a></p>` +
     `<p class="muted">${esc(t.waiting)}</p>`, { refresh: 5 });
 }
 
@@ -289,4 +349,9 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => log(`cronicle-sso listening on :${PORT}, DSpace REST ${REST}, session ${SESSION_HOURS} h`));
+if (require.main === module) {
+  server.listen(PORT, () => log(`cronicle-sso listening on :${PORT}, DSpace REST ${REST}, ` +
+    `dspace-plain ${PLAIN_SESSION_URL || 'off'}, session ${SESSION_HOURS} h`));
+}
+
+module.exports = { server, readSession, plainSession, dspaceToken, safeNext };

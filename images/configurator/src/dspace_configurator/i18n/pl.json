@@ -309,7 +309,7 @@
   "featured.stack.TZ.label": "Strefa czasowa",
   "featured.stack.TZ.help": "Strefa czasowa kontenerów (godziny w logach i zadaniach), np. Europe/Warsaw.",
   "featured.stack.FRONTEND.label": "Interfejs (frontend)",
-  "featured.stack.FRONTEND.help": "dspace-plain: strony składane na serwerze, szybkie i lekkie, działają bez JavaScriptu; te same adresy i dane, także deponowanie i administracja, oraz dodatki dspace-iplweb (szybkie wyszukiwanie, udostępnianie, cytowanie, obserwowanie, aktualności, teksty strony, wygląd). Strony wyglądają podobnie jak w Angularze, nie identycznie; site/ui/config.yml i większość ustawień DSPACE_* interfejsu nie jest czytana; panel zadań (/cronicle/) wymaga logowania w Angularze. Angular: standardowy interfejs DSpace ze wszystkimi dodatkami dspace-iplweb; więcej pamięci, wolniejsza pierwsza strona. Zob. docs/frontend.md.",
+  "featured.stack.FRONTEND.help": "dspace-plain: strony składane na serwerze, szybkie i lekkie, działają bez JavaScriptu; te same adresy i dane, także deponowanie i administracja, oraz dodatki dspace-iplweb (szybkie wyszukiwanie, udostępnianie, cytowanie, obserwowanie, aktualności, teksty strony, wygląd). Strony wyglądają podobnie jak w Angularze, nie identycznie; site/ui/config.yml i większość ustawień DSPACE_* interfejsu nie jest czytana; jego obraz jest tylko dla amd64 (x86-64): na serwerze arm64 wybierz Angular. Angular: standardowy interfejs DSpace ze wszystkimi dodatkami dspace-iplweb; więcej pamięci, wolniejsza pierwsza strona. Zob. docs/frontend.md.",
   "featured.stack.FRONTEND.choice:plain": "dspace-plain (szybki, składany na serwerze; domyślny w nowej instalacji)",
   "featured.stack.FRONTEND.choice:angular": "Angular (standardowy interfejs DSpace)",
   "featured.stack.PLAIN_THEME.label": "Wygląd dspace-plain",
@@ -675,5 +675,7 @@
   "hint.dsn": "https://<klucz>@<host>/<numer projektu>, skopiowany z ustawień projektu w GlitchTip lub Sentry.",
   "hint.fraction": "Liczba od 0 do 1, np. 0.1.",
   "core.expected_dsn": "oczekiwano DSN Sentry: https://<klucz>@<host>/<numer projektu>",
-  "core.expected_fraction": "oczekiwano liczby od 0 do 1"
+  "core.expected_fraction": "oczekiwano liczby od 0 do 1",
+  "frontend.arm64": "Ten serwer to arm64: dspace-plain nie ma obrazu dla arm64, wybierz Angular.",
+  "init.arm64": "Ten serwer to arm64: zapisano FRONTEND=angular zamiast plain, bo dspace-plain nie ma obrazu dla arm64."
 }

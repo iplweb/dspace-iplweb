@@ -25,6 +25,10 @@
 		}
 	}
 
+	# dspace-plain's session-info is for cron-auth inside the network only
+	# (plain also refuses requests that come through a proxy).
+	respond /_iplweb/session-info* 404
+
 	# Cronicle panel (scheduled tasks) for DSpace administrators. /_auth/ is the
 	# login bridge (cron-auth); everything else needs its session cookie, checked
 	# by forward_auth, and goes to Cronicle with the /cronicle prefix removed.

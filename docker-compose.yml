@@ -189,7 +189,7 @@ services:
     extends:
       file: frontend-choice.yml
       service: plain-${FRONTEND:-angular}
-    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.1}
+    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.2}
     restart: unless-stopped
     stop_grace_period: 20s
     environment:
@@ -203,7 +203,8 @@ services:
       - SITE_NAME=${dspace__P__name:-DSpace}
       - SITE_DIR=/site
       - THEME=${PLAIN_THEME:-iplweb}
-      - PLUGINS=${PLAIN_PLUGINS:-iplweb-site,iplweb-site-texts,iplweb-news,iplweb-quick-search,iplweb-share,iplweb-follow,iplweb-citation}
+      # iplweb-session-info: who is logged in, for cron-auth (the /cronicle/ login)
+      - PLUGINS=${PLAIN_PLUGINS:-iplweb-site,iplweb-site-texts,iplweb-news,iplweb-quick-search,iplweb-share,iplweb-follow,iplweb-citation,iplweb-session-info}
       - WORKERS=${UI_INSTANCES:-2}
       # X-Forwarded-* come from Caddy, on the stack's network.
       - TRUST_PROXY=private
@@ -228,6 +229,12 @@ services:
       - SENTRY_DSN_FRONTEND
       - SENTRY_ENVIRONMENT
       - SENTRY_RELEASE
+      # Angular's names of these yes/no settings, read when plain's own name
+      # (below) is not set; plain takes true/false and 1/0.
+      - DSPACE_MARKDOWN_ENABLED
+      - DSPACE_INFO_ENABLECOOKIECONSENTPOPUP
+      - DSPACE_INFO_ENABLEENDUSERAGREEMENT
+      - DSPACE_RATELIMITRETRY_ENABLED
       # plain's own settings (its README, "Configuration"), passed only if set.
       - INSTANT_NAV
       - COLOR_SCHEME
@@ -292,8 +299,10 @@ services:
     networks: [dspacenet]
 
   # Lets DSpace administrators into the Cronicle panel at <site>/cronicle/:
-  # checks the DSpace UI session (Caddy forward_auth) and logs them in to
-  # Cronicle (its external_user_api). Same image as cron, only Node is used.
+  # checks the web interface's session (Caddy forward_auth) and logs them in
+  # to Cronicle (its external_user_api). Same image as cron, only Node is used.
+  # Angular sessions are checked with DSpace directly, dspace-plain sessions
+  # by asking plain (PLAIN_SESSION_URL, inside the network; docs/cronicle.md).
   cron-auth:
     image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.2.0-dspace10.1
     restart: unless-stopped
@@ -303,6 +312,7 @@ services:
       DSPACE_REST_URL: http://backend:8080/server
       CRON_SECRET_KEY: ${CRON_SECRET_KEY}
       CRON_SSO_SESSION_HOURS: ${CRON_SSO_SESSION_HOURS:-1}
+      PLAIN_SESSION_URL: http://plain:4000/_iplweb/session-info
       TZ: ${TZ:-Europe/Warsaw}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8090/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

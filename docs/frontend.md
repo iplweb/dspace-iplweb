@@ -8,9 +8,16 @@ runs; the choice is the `FRONTEND` setting in `.env`:
 | `plain` | [dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend): pages rendered on the server by a small Node.js program, no Angular, with the `iplweb-*` plugins that bring this stack's additions | `plain` |
 | `angular` | the stock DSpace UI (dspace-angular 10.1) with every dspace-iplweb addition, as in earlier releases | `frontend` |
 
-- **A new installation gets `plain`**: `make init`, `make web-configure` (when
-  it creates `.env`) and `make adopt-propose` copy `FRONTEND=plain` from
-  `.env.example`.
+- **A new installation gets `plain`**: `make init` and `make web-configure`
+  (when it creates `.env`) copy `FRONTEND=plain` from `.env.example`.
+- **An adopted installation keeps Angular**: `make adopt-propose` writes
+  `FRONTEND=angular`, since the site being taken over ran dspace-angular and
+  its UI settings are Angular's ([Adopting](adopt.md)). Switch afterwards if
+  you want plain.
+- **plain's image is built for amd64 (x86-64) only**, and no arm64 build is
+  planned. On an arm64 host (Ampere, Graviton, Raspberry Pi, Apple silicon in
+  a Linux VM) choose `angular`; the configurator warns there and proposes
+  Angular for a new `.env`.
 - **An installation from before this setting keeps Angular**: an `.env`
   without `FRONTEND` means `angular` (the default in `docker-compose.yml`), so
   upgrading the stack never changes the interface by itself. The configurator
@@ -76,25 +83,53 @@ secrets reach it). `docker-compose.yml` passes what it needs:
 | languages | `UI_LANGUAGES`, `UI_DEFAULT_LANGUAGE` (plain knows `en` and `pl`; other codes are reported in its log and left out) |
 | `SITE_DIR` | the same `site/` directory, mounted read-only: logo, favicon, banner, `css/`, `i18n/` overrides, privacy and end user agreement texts, `appearance/theme.json` |
 | `THEME` | `PLAIN_THEME`, default `iplweb`: the look published in the appearance designer (`dspace.cms.theme`); `dspace` = the stock DSpace look, `plain` = plain's own |
-| `PLUGINS` | `PLAIN_PLUGINS`, default `iplweb-site,iplweb-site-texts,iplweb-news,iplweb-quick-search,iplweb-share,iplweb-follow,iplweb-citation`: site content, site texts, news, quick search, share, follow and cite, as in the Angular frontend. Error reporting is always loaded |
+| `PLUGINS` | `PLAIN_PLUGINS`, default `iplweb-site,iplweb-site-texts,iplweb-news,iplweb-quick-search,iplweb-share,iplweb-follow,iplweb-citation,iplweb-session-info`: site content, site texts, news, quick search, share, follow and cite, as in the Angular frontend, and the session check for the Cronicle login (below). Error reporting is always loaded. A list of your own should keep `iplweb-session-info`, or `/cronicle/` shows an error to plain users |
 | `WORKERS` | `UI_INSTANCES` (processes, as for Angular's SSR) |
 | `PAGE_SIZE`, `HOME_RECENT` | `DSPACE_SEARCH_PAGESIZE`, `DSPACE_HOMEPAGE_RECENTSUBMISSIONS_PAGESIZE` |
 | `QUICK_SEARCH`, `QUICK_SEARCH_PER_GROUP` | `DSPACE_SEARCH_QUICKSEARCH_ENABLED`, `…_RESULTSPERGROUP` |
 | share, follow, cite, news | `DSPACE_SHAREBUTTON_ENABLED`, `DSPACE_FOLLOW_ENABLED`, `DSPACE_FOLLOW_RSSICON`, `DSPACE_CITATIONEXPORT_ENABLED`, `…_STYLES`, `…_DEFAULTSTYLE`, `DSPACE_HOMEPAGE_NEWS_PAGESIZE` (same names) |
 | error reporting | `SENTRY_DSN`, `SENTRY_DSN_FRONTEND`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` ([Error reporting](error-reporting.md)) |
 | `TRUST_PROXY` | `private` (Caddy, on the stack's network) |
+| yes/no settings | `MARKDOWN_ENABLED`, `COOKIE_CONSENT`, `END_USER_AGREEMENT`, `RATE_LIMIT_RETRY`, or when unset Angular's `DSPACE_MARKDOWN_ENABLED`, `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`, `DSPACE_INFO_ENABLEENDUSERAGREEMENT`, `DSPACE_RATELIMITRETRY_ENABLED` |
 
 plain's own settings can be put in `.env` under their names and are passed on
 when set: `INSTANT_NAV`, `COLOR_SCHEME`, `MARKDOWN_ENABLED`, `COOKIE_CONSENT`,
 `END_USER_AGREEMENT`, `SESSION_IDLE_MS`, `CACHE_MAX`, `CACHE_TTL_MS`,
 `ANGULAR_URL`, `ACCESS_LOG` (meanings in plain's README, *Configuration*).
-Unset, plain's defaults apply. Another variable needs a line in the `plain`
+Unset or empty, plain's defaults apply. Yes/no settings take `true`/`false`
+as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line in the `plain`
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.1`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.2`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
-`make pull` fetches it with the other images.
+`make pull` fetches it with the other images. It exists for `linux/amd64`
+only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
+use `FRONTEND=angular` there.
+
+## The scheduled tasks panel with plain
+
+Administrators logged in through plain open `/cronicle/` as with Angular. The
+login bridge (cron-auth, [Scheduled tasks](cronicle.md)) cannot read plain's
+session itself: plain keeps the DSpace token on its server and gives the
+browser only an opaque cookie, `plain_session`. So cron-auth sends that
+cookie, and nothing else, to plain's `GET /_iplweb/session-info` (plugin
+`iplweb-session-info`) at `http://plain:4000` inside the stack's network.
+plain checks the session's token with DSpace, as cron-auth does for Angular
+(the logged-in user, and `administratorOf` on the Site object, fresh on each
+call), and answers with the e-mail, name and whether the user is a site
+administrator; the token never leaves plain. cron-auth then issues its own
+panel cookie as before.
+
+- Not an administrator, not logged in or a stale cookie: refused as with
+  Angular. While an administrator impersonates another user (*Impersonate*
+  on an e-person) plain answers *not an administrator*.
+- The endpoint is not public: Caddy answers `/_iplweb/session-info` with 404,
+  and plain refuses any request that came through a proxy (it carries
+  `X-Forwarded-For`).
+- The *Log in* link of the panel's login page goes to plain's login with a
+  return address, so after logging in the browser comes back to `/cronicle/`.
+
 
 ## What dspace-plain does differently, and its limits
 
@@ -112,22 +147,13 @@ them on a test copy before relying on them.
 
 Differences that matter in this stack:
 
-- **The scheduled tasks panel (`/cronicle/`) needs the Angular login.** Its
-  login bridge (cron-auth, [Scheduled tasks](cronicle.md)) recognises the
-  Angular UI's session cookie; plain's session is kept on its server. With
-  plain, administrators reach Cronicle through its direct port with Cronicle's
-  own login (`CRON_PORT`, bound to `127.0.0.1`: an SSH tunnel,
-  `ssh -L 3012:127.0.0.1:3012 server`, then `http://localhost:3012`, user
-  `admin`, password `CRON_ADMIN_PASSWORD`), or switch to Angular for the
-  task.
 - **The MCP server's consent page** recognises an Angular login too; with
   plain it asks for the DSpace e-mail and password instead ([MCP server](mcp.md)).
 - **Angular's UI settings are mostly not read**: `site/ui/config.yml` and the
   `DSPACE_*` variables other than those in the table above have no effect.
-  Their counterparts are plain's own variables (e.g. `MARKDOWN_ENABLED=1`
-  for `DSPACE_MARKDOWN_ENABLED=true`, `COOKIE_CONSENT=0` for
-  `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP=false`). If you set such a UI setting
-  for Angular, set plain's one too before switching.
+  Their counterparts are plain's own variables (e.g. `COLOR_SCHEME`,
+  `INSTANT_NAV`). If you set such a UI setting for Angular, look for plain's
+  one before switching.
 - **Looks are close, not identical.** The appearance designer's layouts and
   palettes are re-implemented on plain's HTML; custom CSS written for
   Angular's markup (`#main-site-header`, `ds-…` elements) does nothing there.
@@ -139,8 +165,7 @@ Differences that matter in this stack:
 ### Do administrators still need Angular?
 
 Not for repository work: submission, workflow, editing and the administration
-pages are in plain. The one stack feature tied to an Angular login is the
-Cronicle panel at `/cronicle/` (above). Running Angular next to plain, for
+pages are in plain, and the Cronicle panel accepts plain's login. Running Angular next to plain, for
 example on a separate address for staff, is not offered: only one frontend
 runs, DSpace knows one UI address (`dspace.ui.url`, used in e-mail links),
 and a second public UI would need its own host name, certificate and CORS

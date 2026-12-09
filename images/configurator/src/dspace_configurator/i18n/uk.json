@@ -309,7 +309,7 @@
   "featured.stack.TZ.label": "Часовий пояс",
   "featured.stack.TZ.help": "Часовий пояс контейнерів (час у журналах і завданнях), напр. Europe/Kyiv.",
   "featured.stack.FRONTEND.label": "Фронтенд",
-  "featured.stack.FRONTEND.help": "dspace-plain: сторінки формуються на сервері, швидкі й легкі, працюють без JavaScript; ті самі адреси й дані, разом із депонуванням та адмініструванням, і доповнення dspace-iplweb (швидкий пошук, поширення, цитування, стеження, новини, тексти сайту, вигляд). Сторінки схожі на Angular, але не ідентичні; site/ui/config.yml і більшість налаштувань DSPACE_* інтерфейсу не читаються; панель завдань (/cronicle/) потребує входу через Angular. Angular: стандартний інтерфейс DSpace з усіма доповненнями dspace-iplweb; більше пам'яті, повільніша перша сторінка. Див. docs/frontend.md.",
+  "featured.stack.FRONTEND.help": "dspace-plain: сторінки формуються на сервері, швидкі й легкі, працюють без JavaScript; ті самі адреси й дані, разом із депонуванням та адмініструванням, і доповнення dspace-iplweb (швидкий пошук, поширення, цитування, стеження, новини, тексти сайту, вигляд). Сторінки схожі на Angular, але не ідентичні; site/ui/config.yml і більшість налаштувань DSPACE_* інтерфейсу не читаються; його образ є лише для amd64 (x86-64): на сервері arm64 оберіть Angular. Angular: стандартний інтерфейс DSpace з усіма доповненнями dspace-iplweb; більше пам'яті, повільніша перша сторінка. Див. docs/frontend.md.",
   "featured.stack.FRONTEND.choice:plain": "dspace-plain (швидкий, формується на сервері; типовий для нової інсталяції)",
   "featured.stack.FRONTEND.choice:angular": "Angular (стандартний інтерфейс DSpace)",
   "featured.stack.PLAIN_THEME.label": "Вигляд dspace-plain",
@@ -675,5 +675,7 @@
   "hint.dsn": "https://<ключ>@<хост>/<номер проєкту>, скопійований з налаштувань проєкту в GlitchTip або Sentry.",
   "hint.fraction": "Число від 0 до 1, напр. 0.1.",
   "core.expected_dsn": "очікується DSN Sentry: https://<key>@<host>/<project number>",
-  "core.expected_fraction": "очікується число від 0 до 1"
+  "core.expected_fraction": "очікується число від 0 до 1",
+  "frontend.arm64": "Цей сервер arm64: для dspace-plain немає образу arm64, оберіть Angular.",
+  "init.arm64": "Цей сервер arm64: записано FRONTEND=angular замість plain, бо для dspace-plain немає образу arm64."
 }

@@ -309,7 +309,7 @@
   "featured.stack.TZ.label": "Zona horaria",
   "featured.stack.TZ.help": "Zona horaria de los contenedores (horas de registros y tareas), p. ej. Europe/Madrid.",
   "featured.stack.FRONTEND.label": "Frontend",
-  "featured.stack.FRONTEND.help": "dspace-plain: páginas generadas en el servidor, rápidas y ligeras, utilizables sin JavaScript; las mismas direcciones y datos, incluidos el depósito y la administración, y las funciones de dspace-iplweb (búsqueda rápida, compartir, citar, seguir, noticias, textos del sitio, apariencia). Las páginas se parecen a las de Angular, no son idénticas; site/ui/config.yml y la mayoría de los ajustes DSPACE_* de la interfaz no se leen; el panel de tareas (/cronicle/) requiere iniciar sesión en Angular. Angular: la interfaz estándar de DSpace con todas las funciones de dspace-iplweb; más memoria, primera página más lenta. Véase docs/frontend.md.",
+  "featured.stack.FRONTEND.help": "dspace-plain: páginas generadas en el servidor, rápidas y ligeras, utilizables sin JavaScript; las mismas direcciones y datos, incluidos el depósito y la administración, y las funciones de dspace-iplweb (búsqueda rápida, compartir, citar, seguir, noticias, textos del sitio, apariencia). Las páginas se parecen a las de Angular, no son idénticas; site/ui/config.yml y la mayoría de los ajustes DSPACE_* de la interfaz no se leen; su imagen solo existe para amd64 (x86-64): en un servidor arm64 elija Angular. Angular: la interfaz estándar de DSpace con todas las funciones de dspace-iplweb; más memoria, primera página más lenta. Véase docs/frontend.md.",
   "featured.stack.FRONTEND.choice:plain": "dspace-plain (rápido, generado en el servidor; predeterminado en una instalación nueva)",
   "featured.stack.FRONTEND.choice:angular": "Angular (interfaz estándar de DSpace)",
   "featured.stack.PLAIN_THEME.label": "Apariencia de dspace-plain",
@@ -675,5 +675,7 @@
   "hint.dsn": "https://<clave>@<host>/<número de proyecto>, copiado de la configuración del proyecto en GlitchTip o Sentry.",
   "hint.fraction": "Un número de 0 a 1, p. ej. 0.1.",
   "core.expected_dsn": "se esperaba un DSN de Sentry: https://<key>@<host>/<project number>",
-  "core.expected_fraction": "se esperaba un número de 0 a 1"
+  "core.expected_fraction": "se esperaba un número de 0 a 1",
+  "frontend.arm64": "Este servidor es arm64: dspace-plain no tiene imagen para arm64, elija Angular.",
+  "init.arm64": "Este servidor es arm64: se escribió FRONTEND=angular en lugar de plain, porque dspace-plain no tiene imagen para arm64."
 }

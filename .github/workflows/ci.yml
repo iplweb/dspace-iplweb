@@ -49,6 +49,8 @@ jobs:
       - name: configurator
         working-directory: images/configurator
         run: uv run --locked pytest -q
+      - name: Cronicle login bridge (Angular and dspace-plain sessions, against fake services)
+        run: node --test images/cron/sso/test/*.test.js
       - name: news pages (unit tests of the parsing, sanitiser and ordering)
         working-directory: images/frontend/news
         run: npm ci --no-audit --no-fund && npm test

@@ -234,7 +234,7 @@ One version for the whole stack. Every image of a release carries the same tag:
 |---|---|
 | `dspace-backend` | REST API (runnable jar), built from `DSpace/DSpace` tag `dspace-<ver>` |
 | `dspace-frontend` | Angular UI with SSR, built from `DSpace/dspace-angular` tag `dspace-<ver>` (`FRONTEND=angular`) |
-| `dspace-plain-frontend` | server-rendered UI without Angular (`FRONTEND=plain`) — separate project, [iplweb/dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend), image used as published, version pinned in `docker-compose.yml` (`PLAIN_IMAGE`) |
+| `dspace-plain-frontend` | server-rendered UI without Angular (`FRONTEND=plain`) — separate project, [iplweb/dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend), image used as published, version pinned in `docker-compose.yml` (`PLAIN_IMAGE`). **`linux/amd64` only**: on arm64 hosts use `FRONTEND=angular` |
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
 | `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
@@ -255,8 +255,10 @@ Rules:
 Every release publishes ready-made images on the GitHub Container Registry,
 for `linux/amd64` and `linux/arm64`: `ghcr.io/iplweb/dspace-backend`,
 `dspace-frontend`, `dspace-solr`, `dspace-cron` and `dspace-configurator`, tagged
-`<version>-dspace<DSpace version>` (also `<version>` and `latest`). Nothing has
-to be built:
+`<version>-dspace<DSpace version>` (also `<version>` and `latest`). The
+dspace-plain web interface (`FRONTEND=plain`, the default of a new `.env`) is
+published for `linux/amd64` only: on an arm64 host set `FRONTEND=angular`.
+Nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     git checkout v0.2.0  # a release tag, see Releases

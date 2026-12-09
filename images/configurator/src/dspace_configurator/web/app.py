@@ -45,7 +45,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from .. import container, i18n
-from ..core.bootstrap import BootstrapError, example_sources, init_project
+from ..core.bootstrap import BootstrapError, example_sources, host_is_arm64, init_project
 from ..core.catalog import Catalog
 from ..core.essentials import OK, TODO, checklist
 from ..core.groups import ADVANCED, GROUPS, GROUPS_BY_ID, Featured, Index, is_secret, source
@@ -617,6 +617,11 @@ def _save(session: Session, t: i18n.Translator, settings: list[Setting]) -> None
 # --- start page (essentials) ------------------------------------------------------------------
 
 
+def plain_on_arm64(ws: Workspace) -> bool:
+    """FRONTEND=plain on an arm64 host: dspace-plain has no arm64 image (docs/frontend.md)."""
+    return host_is_arm64() and ws.env.get("FRONTEND") == "plain"
+
+
 async def index(request: Request) -> Response:
     return redirect("/start")
 
@@ -650,6 +655,7 @@ def start_view(
         status=status,
         nav="start",
         sections=sections,
+        frontend_warning=t("frontend.arm64") if plain_on_arm64(session.workspace) else "",
         items=items,
         done=done,
         anchors=CHECK_ANCHORS,
@@ -1252,6 +1258,8 @@ async def init_page(request: Request) -> Response:
                 request.app.state.session.stop = getattr(request.app.state, "session_stop", None)
             session: Session = request.app.state.session
             session.flash("ok", t("init.created", secrets=", ".join(created.secrets) or "-"))
+            if created.angular_on_arm64:
+                session.flash("warn", t("init.arm64"))
             return RedirectResponse("/start", 303)
     env_example, site_example, bundled = example_sources(project)
     html = templates.get_template("init.html").render(

@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 # Release of dspace-plain-frontend (FRONTEND=plain) this stack is tested with:
 # the default of PLAIN_IMAGE in docker-compose.yml (make check-version).
-PLAIN_VERSION := 0.1.1
+PLAIN_VERSION := 0.1.2
 COMPOSE := docker compose
 
 .PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
@@ -41,6 +41,8 @@ init:
 	     -e "s|^MCP_SECRET_KEY=$$|MCP_SECRET_KEY=$$(openssl rand -hex 32)|" \
 	     .env.example > .env
 	@chmod 600 .env
+	@case "$$(uname -m)" in aarch64|arm64) sed -i 's/^FRONTEND=plain$$/FRONTEND=angular/' .env; \
+	   echo "arm64 host: FRONTEND=angular (dspace-plain is published for amd64 only, docs/frontend.md)." ;; esac
 	@if [ ! -e site ]; then cp -r site.example site && echo "Created site/ from site.example/ (logo, texts, licence: see site/README.md)."; fi
 	@echo "Created .env, now set DSPACE_PUBLIC_URL and ADMIN_EMAIL in it."
 

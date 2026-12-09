@@ -7,6 +7,7 @@ configurator works in a directory that has nothing yet but docker-compose.yml.
 """
 
 import os
+import platform
 import re
 import secrets
 import shutil
@@ -30,12 +31,20 @@ class BootstrapError(Exception):
     pass
 
 
+def host_is_arm64(machine: str | None = None) -> bool:
+    """Is this an arm64 host? The configurator runs as a native image (amd64 or
+    arm64), so the machine it sees is the host's. dspace-plain-frontend is
+    published for amd64 only, so arm64 hosts need FRONTEND=angular."""
+    return (machine if machine is not None else platform.machine()).lower() in ("aarch64", "arm64")
+
+
 @dataclass
 class Created:
     env: Path
     secrets: list[str] = field(default_factory=list)  # the secrets filled in
     site: Path | None = None  # site/ created from site.example/ (None: it was there already)
     bundled: bool = False  # the image's .env.example was used, not the project's
+    angular_on_arm64: bool = False  # FRONTEND=plain of .env.example became angular (arm64 host)
 
 
 def example_sources(project: Path, bundled: Path | None = None) -> tuple[Path | None, Path | None, bool]:
@@ -73,6 +82,10 @@ def init_project(project: Path, bundled: Path | None = None) -> Created:
     if env_example is None:
         raise BootstrapError(f"no {ENV_EXAMPLE} in {project} nor in the image")
     text, filled = fill_secrets(env_example.read_text(encoding="utf-8"))
+    arm64 = False
+    if host_is_arm64():
+        text, n = re.subn(r"(?m)^FRONTEND=plain$", "FRONTEND=angular", text)
+        arm64 = n > 0
     try:
         fd = os.open(env_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError as exc:  # created meanwhile (a second browser tab)
@@ -80,7 +93,7 @@ def init_project(project: Path, bundled: Path | None = None) -> Created:
     with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     os.chmod(env_path, 0o600)  # whatever the umask
-    created = Created(env=env_path, secrets=filled, bundled=from_image)
+    created = Created(env=env_path, secrets=filled, bundled=from_image, angular_on_arm64=arm64)
     site = project / "site"
     if site_example is not None and not site.exists():
         shutil.copytree(site_example, site)

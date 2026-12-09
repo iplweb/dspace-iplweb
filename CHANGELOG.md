@@ -11,7 +11,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Choice of the web interface at configuration time, `FRONTEND` in `.env`:
   `plain` runs [dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend)
   (server-rendered, no Angular, with the `iplweb-*` plugins for this stack's
-  additions; image `ghcr.io/iplweb/dspace-plain-frontend:0.1.1`, `PLAIN_IMAGE`),
+  additions; image `ghcr.io/iplweb/dspace-plain-frontend:0.1.2`, `PLAIN_IMAGE`),
   `angular` the stock Angular UI as before. Exactly one runs: the new `plain`
   service and `frontend` take their replica count from `frontend-choice.yml`,
   both answer as `ui` on the network, and Caddy proxies the site to `ui:4000`.
@@ -23,12 +23,32 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   switches. See [docs/frontend.md](docs/frontend.md).
 - `make check-version` also checks the pinned dspace-plain-frontend release
   (`PLAIN_VERSION`) in `docker-compose.yml`, `.env.example` and the docs.
+- The scheduled tasks panel (`/cronicle/`) accepts administrators logged in
+  through dspace-plain. cron-auth sends the visitor's `plain_session` cookie,
+  and only that, to plain's `GET /_iplweb/session-info` inside the stack's
+  network (`PLAIN_SESSION_URL`, plugin `iplweb-session-info`, now in the
+  default `PLAIN_PLUGINS`); plain checks the session's DSpace token
+  (`administratorOf` on the Site) and answers with the user, never the token.
+  Caddy answers that path with 404 from outside. Panel login page: its *Log
+  in* link goes through plain's `/login?next=` back to the panel. Tests of
+  the bridge: `node --test images/cron/sso/test/*.test.js` (also in CI).
+  See [docs/cronicle.md](docs/cronicle.md).
+- dspace-plain reads Angular's yes/no settings `DSPACE_MARKDOWN_ENABLED`,
+  `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`, `DSPACE_INFO_ENABLEENDUSERAGREEMENT`
+  and `DSPACE_RATELIMITRETRY_ENABLED` when its own name is unset, and takes
+  `true`/`false` as well as `1`/`0`; an empty value means the default
+  (dspace-plain-frontend 0.1.2).
+- On an arm64 host (dspace-plain is published for `linux/amd64` only)
+  `make init` and the configurator's *create `.env`* write `FRONTEND=angular`,
+  and the configurator warns when `FRONTEND=plain` is set there.
 
 ### Changed
 
-- **A new installation gets dspace-plain**: `.env.example` (and so `make init`,
-  the configurator's "create `.env`" and `make adopt-propose`) has
-  `FRONTEND=plain`.
+- **A new installation gets dspace-plain**: `.env.example` (and so `make init`
+  and the configurator's "create `.env`") has `FRONTEND=plain`, except on
+  arm64 hosts (above).
+- **An adopted installation keeps Angular**: `make adopt-propose` writes
+  `FRONTEND=angular` (the old site's UI settings are Angular's).
 - `make error-reporting-test` sends the frontend's test event from the
   frontend that runs.
 
@@ -38,9 +58,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   the Angular UI. To try dspace-plain, set `FRONTEND=plain` (`make configure`)
   and `make up`; `FRONTEND=angular` and `make up` go back. Before switching,
   read the limits in [docs/frontend.md](docs/frontend.md): Angular UI settings
-  in `site/ui/config.yml` and most `DSPACE_*` variables are not read by plain,
-  and the Cronicle panel at `/cronicle/` still needs the Angular login (use
-  its direct port instead).
+  in `site/ui/config.yml` and most `DSPACE_*` variables are not read by plain.
+  dspace-plain's image is `linux/amd64` only: arm64 hosts stay on Angular.
+- A `PLAIN_PLUGINS` of your own should include `iplweb-session-info`, or
+  plain users get an error page at `/cronicle/`.
+- The plain login for `/cronicle/` needs the new cron image (cron-auth) of
+  this release and dspace-plain-frontend 0.1.2.
 - Copy `frontend-choice.yml` along with `docker-compose.yml` if you keep the
   compose files outside a git checkout: `docker-compose.yml` extends it.
 

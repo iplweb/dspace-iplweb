@@ -30,6 +30,7 @@
   <section class="card" aria-labelledby="sec-{{ section_id }}">
     <h2 id="sec-{{ section_id }}">{{ t("start.section." ~ section_id) }}</h2>
     <p class="section-help">{{ t("start.section." ~ section_id ~ ".help") }}</p>
+    {% if section_id == "frontend" and frontend_warning %}<p class="flash warn" data-test="frontend-arm64">{{ frontend_warning }}</p>{% endif %}
     {% for fv in fields %}{{ m.field(fv, t, lang, labels, known, ui_languages) }}{% endfor %}
   </section>
   {% endfor %}

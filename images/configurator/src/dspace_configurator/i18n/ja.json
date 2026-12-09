@@ -309,7 +309,7 @@
   "featured.stack.TZ.label": "タイムゾーン",
   "featured.stack.TZ.help": "コンテナーのタイムゾーン（ログとタスクの時刻）。例：Asia/Tokyo。",
   "featured.stack.FRONTEND.label": "フロントエンド",
-  "featured.stack.FRONTEND.help": "dspace-plain：サーバーでレンダリングされるページ。高速・軽量で JavaScript なしでも使えます。同じアドレスとデータ、登録と管理機能、dspace-iplweb の追加機能（クイック検索、共有、引用、フォロー、ニュース、サイトテキスト、外観）を備えます。ページは Angular に近いものの同一ではありません。site/ui/config.yml と多くの DSPACE_* UI 設定は読み込まれません。定期タスクのパネル（/cronicle/）には Angular でのログインが必要です。Angular：dspace-iplweb の追加機能をすべて備えた標準の DSpace UI。メモリ使用量が多く、最初のページ表示が遅めです。docs/frontend.md を参照してください。",
+  "featured.stack.FRONTEND.help": "dspace-plain：サーバーでレンダリングされるページ。高速・軽量で JavaScript なしでも使えます。同じアドレスとデータ、登録と管理機能、dspace-iplweb の追加機能（クイック検索、共有、引用、フォロー、ニュース、サイトテキスト、外観）を備えます。ページは Angular に近いものの同一ではありません。site/ui/config.yml と多くの DSPACE_* UI 設定は読み込まれません。イメージは amd64（x86-64）専用です。arm64 サーバーでは Angular を選んでください。Angular：dspace-iplweb の追加機能をすべて備えた標準の DSpace UI。メモリ使用量が多く、最初のページ表示が遅めです。docs/frontend.md を参照してください。",
   "featured.stack.FRONTEND.choice:plain": "dspace-plain（高速、サーバーレンダリング。新規インストールの既定）",
   "featured.stack.FRONTEND.choice:angular": "Angular（標準の DSpace UI）",
   "featured.stack.PLAIN_THEME.label": "dspace-plain の外観",
@@ -675,5 +675,7 @@
   "hint.dsn": "https://<キー>@<ホスト>/<プロジェクト番号>。GlitchTip または Sentry のプロジェクト設定からコピーします。",
   "hint.fraction": "0〜1 の数値（例：0.1）。",
   "core.expected_dsn": "Sentry DSN が必要です：https://<key>@<host>/<project number>",
-  "core.expected_fraction": "0〜1 の数値が必要です"
+  "core.expected_fraction": "0〜1 の数値が必要です",
+  "frontend.arm64": "このサーバーは arm64 です。dspace-plain には arm64 用イメージがないため、Angular を選んでください。",
+  "init.arm64": "このサーバーは arm64 のため、plain の代わりに FRONTEND=angular を書き込みました。dspace-plain には arm64 用イメージがありません。"
 }

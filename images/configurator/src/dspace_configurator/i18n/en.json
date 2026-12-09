@@ -309,7 +309,7 @@
   "featured.stack.TZ.label": "Time zone",
   "featured.stack.TZ.help": "Time zone of the containers (log and task times), e.g. Europe/Warsaw.",
   "featured.stack.FRONTEND.label": "Frontend",
-  "featured.stack.FRONTEND.help": "dspace-plain: pages rendered on the server, fast and light, usable without JavaScript; the same addresses and data, submission and administration included, and the dspace-iplweb additions (quick search, share, cite, follow, news, site texts, appearance). Its pages look close to Angular's, not identical; site/ui/config.yml and most DSPACE_* UI settings are not read; the scheduled tasks panel (/cronicle/) needs the Angular login. Angular: the stock DSpace UI with all dspace-iplweb additions; more memory, slower first page. See docs/frontend.md.",
+  "featured.stack.FRONTEND.help": "dspace-plain: pages rendered on the server, fast and light, usable without JavaScript; the same addresses and data, submission and administration included, and the dspace-iplweb additions (quick search, share, cite, follow, news, site texts, appearance). Its pages look close to Angular's, not identical; site/ui/config.yml and most DSPACE_* UI settings are not read; its image is built for amd64 (x86-64) only: on an arm64 server choose Angular. Angular: the stock DSpace UI with all dspace-iplweb additions; more memory, slower first page. See docs/frontend.md.",
   "featured.stack.FRONTEND.choice:plain": "dspace-plain (fast, server-rendered; default of a new installation)",
   "featured.stack.FRONTEND.choice:angular": "Angular (stock DSpace UI)",
   "featured.stack.PLAIN_THEME.label": "Look of dspace-plain",
@@ -675,5 +675,7 @@
   "hint.dsn": "https://<key>@<host>/<project number>, copied from the project settings in GlitchTip or Sentry.",
   "hint.fraction": "A number from 0 to 1, e.g. 0.1.",
   "core.expected_dsn": "expected a Sentry DSN: https://<key>@<host>/<project number>",
-  "core.expected_fraction": "expected a number from 0 to 1"
+  "core.expected_fraction": "expected a number from 0 to 1",
+  "frontend.arm64": "This server is arm64: dspace-plain has no arm64 image, so choose Angular.",
+  "init.arm64": "This server is arm64: FRONTEND=angular was written instead of plain, because dspace-plain has no arm64 image."
 }

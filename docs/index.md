@@ -53,7 +53,7 @@ server for AI clients and Caddy as the HTTPS front, released as a whole.
 | Service | Image | Role |
 |---|---|---|
 | `proxy` | `caddy:2` | HTTPS, routes `/server`, `/mcp`, `/cronicle/`, UI (`ui`: the frontend that runs) |
-| `plain` | `dspace-plain-frontend` | web interface with `FRONTEND=plain` (the default of a new installation): server-rendered, no Angular ([Web interface](frontend.md)) |
+| `plain` | `dspace-plain-frontend` | web interface with `FRONTEND=plain` (the default of a new installation): server-rendered, no Angular; `linux/amd64` only ([Web interface](frontend.md)) |
 | `frontend` | `dspace-frontend` | web interface with `FRONTEND=angular`: Angular UI (SSR), applies `site/` at start |
 | `backend` | `dspace-backend` | REST API, OAI-PMH; migrates the database at start |
 | `solr` | `dspace-solr` | search, statistics, OAI indexes |

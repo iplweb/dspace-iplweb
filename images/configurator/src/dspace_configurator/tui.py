@@ -11,6 +11,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Select, Static, Tab, Tabs
 
 from . import i18n
+from .core.bootstrap import host_is_arm64
 from .core.catalog import Catalog
 from .core.groups import featured_for, group_label
 from .core.model import BACKEND, FRONTEND, STACK, Setting
@@ -182,7 +183,13 @@ class ConfiguratorApp(App):
         self.refresh_table()
         table.focus()
         frontend = next((s for s in self.workspace.settings[STACK] if s.key == "FRONTEND"), None)
-        if frontend is not None and self.workspace.current(frontend) is None:
+        if frontend is not None and self.workspace.current(frontend) == "plain" and host_is_arm64():
+            self.notify(
+                "This server is arm64: dspace-plain has no arm64 image. Set FRONTEND to angular (Stack tab).",
+                severity="warning",
+                timeout=30,
+            )
+        elif frontend is not None and self.workspace.current(frontend) is None:
             # An installation from before the choice runs Angular: say that dspace-plain exists.
             self.notify(
                 "FRONTEND is not set: this installation runs the Angular frontend. "

@@ -309,7 +309,7 @@
   "featured.stack.TZ.label": "Časové pásmo",
   "featured.stack.TZ.help": "Časové pásmo kontejnerů (časy v protokolech a úlohách), např. Europe/Prague.",
   "featured.stack.FRONTEND.label": "Frontend",
-  "featured.stack.FRONTEND.help": "dspace-plain: stránky vykreslované na serveru, rychlé a lehké, fungují bez JavaScriptu; stejné adresy a data, včetně vkládání a administrace, a doplňky dspace-iplweb (rychlé hledání, sdílení, citace, sledování, novinky, texty webu, vzhled). Stránky vypadají podobně jako v Angularu, ne stejně; site/ui/config.yml a většina nastavení DSPACE_* rozhraní se nečte; panel úloh (/cronicle/) vyžaduje přihlášení v Angularu. Angular: standardní rozhraní DSpace se všemi doplňky dspace-iplweb; více paměti, pomalejší první stránka. Viz docs/frontend.md.",
+  "featured.stack.FRONTEND.help": "dspace-plain: stránky vykreslované na serveru, rychlé a lehké, fungují bez JavaScriptu; stejné adresy a data, včetně vkládání a administrace, a doplňky dspace-iplweb (rychlé hledání, sdílení, citace, sledování, novinky, texty webu, vzhled). Stránky vypadají podobně jako v Angularu, ne stejně; site/ui/config.yml a většina nastavení DSPACE_* rozhraní se nečte; jeho obraz je jen pro amd64 (x86-64): na serveru arm64 zvolte Angular. Angular: standardní rozhraní DSpace se všemi doplňky dspace-iplweb; více paměti, pomalejší první stránka. Viz docs/frontend.md.",
   "featured.stack.FRONTEND.choice:plain": "dspace-plain (rychlý, vykreslovaný na serveru; výchozí v nové instalaci)",
   "featured.stack.FRONTEND.choice:angular": "Angular (standardní rozhraní DSpace)",
   "featured.stack.PLAIN_THEME.label": "Vzhled dspace-plain",
@@ -675,5 +675,7 @@
   "hint.dsn": "https://<klíč>@<host>/<číslo projektu>, zkopírovaný z nastavení projektu v GlitchTip nebo Sentry.",
   "hint.fraction": "Číslo od 0 do 1, např. 0.1.",
   "core.expected_dsn": "očekáván DSN Sentry: https://<key>@<host>/<project number>",
-  "core.expected_fraction": "očekáváno číslo od 0 do 1"
+  "core.expected_fraction": "očekáváno číslo od 0 do 1",
+  "frontend.arm64": "Tento server je arm64: dspace-plain nemá obraz pro arm64, zvolte Angular.",
+  "init.arm64": "Tento server je arm64: místo plain bylo zapsáno FRONTEND=angular, protože dspace-plain nemá obraz pro arm64."
 }
