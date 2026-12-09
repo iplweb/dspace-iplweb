@@ -168,11 +168,11 @@ Planned: reading PDFs aloud with highlighting.
 
 ### Fixes from upstream not yet released
 
-Fixes we wrote and sent to DSpace, applied to the `dspace-10.1` sources as
-patch files (`images/backend/patches/`, `images/frontend/patches/`). `git apply`
-refuses a patch whose context does not match exactly, so a change upstream
-fails the build instead of drifting. A patch is removed once a DSpace release
-contains its fix.
+Fixes we wrote for DSpace — sent upstream, or (for a security hardening) being
+reported there — applied to the `dspace-10.1` sources as patch files
+(`images/backend/patches/`, `images/frontend/patches/`). `git apply` refuses a
+patch whose context does not match exactly, so a change upstream fails the build
+instead of drifting. A patch is removed once a DSpace release contains its fix.
 
 - **Retry after "too many requests"** (UI, [dspace-angular#6365](https://github.com/DSpace/dspace-angular/issues/6365)):
   when a rate limiter or bot protection in front of the REST API answers HTTP
@@ -198,6 +198,11 @@ contains its fix.
   `setCookie=true` also returns the token in the temporary `Authorization-cookie`
   used after Shibboleth logins, so a login page on another host can hand the
   session over to the UI.
+- **Bitstream inline MIME type matched case-insensitively** (backend, security
+  hardening, being reported upstream): a bitstream format registered with a
+  mixed-case MIME Type such as `Text/Html` no longer bypasses the deny-list that
+  keeps HTML, SVG and XML from being served inline (and running scripts on the
+  repository's origin). Behaviour only, more restrictive, no setting.
 
 All differences of the backend image from upstream DSpace, and when each patch
 can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).

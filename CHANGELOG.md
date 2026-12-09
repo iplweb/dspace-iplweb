@@ -6,6 +6,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Fixed
+
+- Backend patch `bitstream-inline-mime-case.patch`: the REST bitstream
+  `Content-Disposition` deny-list (formats never served inline, such as HTML,
+  SVG and XML) is now matched case-insensitively. A bitstream format registered
+  by an administrator with a mixed-case MIME Type such as `Text/Html` previously
+  bypassed the deny-list and, with an inline-eligible extension and a size under
+  `webui.content_disposition_threshold`, was served inline and executed on the
+  UI origin (stored XSS). Behaviour only, more restrictive; being reported
+  upstream. See [docs/upstream-differences.md](docs/upstream-differences.md#bitstream-inline-mime-type-matched-case-insensitively).
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

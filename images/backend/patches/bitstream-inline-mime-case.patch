@@ -1,0 +1,56 @@
+dspace-iplweb: security hardening, not yet submitted upstream. The REST
+bitstream Content-Disposition check used a case-sensitive deny-list, so a
+bitstream format registered by an administrator with a mixed-case MIME Type
+(e.g. "Text/Html") skipped the ban on inline HTML/XML/JavaScript and, with an
+inline-eligible extension and a size under webui.content_disposition_threshold,
+was served inline as active content on the UI origin (stored XSS). Makes the
+deny-list comparison case-insensitive (purely restrictive). Applies unchanged
+to the dspace-10.1 tag; to be proposed to DSpace upstream.
+
+From c88f61dc08805e6865b42fcfc008d1a88ad2510c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
+Date: Wed, 9 Dec 2026 21:05:23 +0100
+Subject: [PATCH] Serve bitstreams inline by a case-insensitive MIME deny-list
+
+checkFormatForContentDispositionInline() decides whether a bitstream is
+served with Content-Disposition: inline or attachment. The deny-list of
+formats that must never be inline (text/html, text/javascript, text/xml,
+application/xml, +xml) was compared against the format's MIME Type with a
+case-sensitive String.contains(). MIME types are case-insensitive (RFC 2045)
+and browsers treat "Text/Html" as text/html, so a bitstream format
+registered (by an administrator) with a mixed-case MIME Type such as
+"Text/Html" skipped the deny-list. Combined with an inline-eligible
+extension and a size under webui.content_disposition_threshold, its bytes
+were then served inline as active HTML on the UI origin, enabling stored XSS.
+
+Lower-case the MIME Type once (null-safe) before the deny-list check so the
+comparison is case-insensitive. The change is purely restrictive: it can only
+move a format from inline to attachment, never the other way.
+---
+ .../java/org/dspace/app/rest/BitstreamRestController.java   | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java
+index c247e10316..b3fc5d10a8 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java
+@@ -304,11 +304,15 @@ public class BitstreamRestController {
+         // when loaded inline may be susceptible to XSS attacks. Therefore, we will refuse to allow those formats to be
+         // displayed inline for security purposes.
+         // NOTE: "+xml" in this list will match any MIME Type that ends in "+xml", as those are XML-based formats.
++        // Compare case-insensitively: MIME types are case-insensitive (RFC 2045) and browsers treat e.g.
++        // "Text/Html" as text/html, so a format registered with a mixed-case MIME Type must not slip past this
++        // deny-list and be served inline. StringUtils.lowerCase is null-safe.
++        String mimeType = StringUtils.lowerCase(format.getMIMEType());
+         List<String> bannedInlineFormats = List.of("text/html", "text/javascript", "text/xml", "application/xml",
+                                              "+xml");
+         for (String bannedInlineFormat : bannedInlineFormats) {
+             // If our format MIME Type contains one of the banned inline formats, we refuse to display it inline
+-            if (format.getMIMEType().contains(bannedInlineFormat)) {
++            if (mimeType != null && mimeType.contains(bannedInlineFormat)) {
+                 return false;
+             }
+         }
+-- 
+2.53.0
+
