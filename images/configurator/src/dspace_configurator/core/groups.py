@@ -160,6 +160,7 @@ GROUPS: tuple[Group, ...] = (
                     "org.dspace.authenticate.LDAPAuthentication,org.dspace.authenticate.PasswordAuthentication",
                     "org.dspace.authenticate.ShibAuthentication,org.dspace.authenticate.PasswordAuthentication",
                     "org.dspace.authenticate.OidcAuthentication,org.dspace.authenticate.PasswordAuthentication",
+                    "org.dspace.authenticate.OidcAuthentication,org.dspace.authenticate.PasswordAuthentication,org.dspace.authenticate.OrcidAuthentication",
                 ),
             ),
             F(BACKEND, "user.registration"),
@@ -169,6 +170,13 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "authentication-oidc.auth-server-url"),
             F(BACKEND, "authentication-oidc.client-id"),
             F(BACKEND, "authentication-oidc.client-secret"),
+            # Microsoft 365 (Entra ID) and other providers that are not Keycloak: the
+            # defaults are built from auth-server-url in Keycloak's layout (/auth/realms/...)
+            F(BACKEND, "authentication-oidc.authorize-endpoint"),
+            F(BACKEND, "authentication-oidc.token-endpoint"),
+            F(BACKEND, "authentication-oidc.user-info-endpoint"),
+            F(BACKEND, "authentication-oidc.can-self-register"),
+            F(BACKEND, "authentication-oidc.login.specialgroup"),
             F(
                 BACKEND,
                 "orcid.domain-url",
