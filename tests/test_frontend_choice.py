@@ -77,8 +77,12 @@ class ComposeConfigTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        # Isolated from the project's own .env and the caller's COMPOSE_* variables.
-        self.env_file = os.path.join(self.tmp, "env")
+        # Isolated from the project's own .env and the caller's COMPOSE_* variables. The
+        # services read `env_file: [.env]`, which must exist: the compose files and the
+        # choice table are copied next to an empty .env (a fresh checkout or CI has none).
+        for name in {n for files in OVERLAYS.values() for n in files} | {"frontend-choice.yml"}:
+            shutil.copy(os.path.join(REPO, name), self.tmp)
+        self.env_file = os.path.join(self.tmp, ".env")
         with open(self.env_file, "w", encoding="utf-8") as fh:
             fh.write("")
 
@@ -86,9 +90,9 @@ class ComposeConfigTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_") and k not in ("FRONTEND",)}
         env.update(BASE_ENV, UPSTREAM_PROXY_NETWORK="ci", ASSETSTORE_DIR="/srv/assetstore")
         env.update(variables)
-        args = ["docker", "compose", "--project-directory", REPO, "--env-file", self.env_file]
+        args = ["docker", "compose", "--project-directory", self.tmp, "--env-file", self.env_file]
         for name in files:
-            args += ["-f", os.path.join(REPO, name)]
+            args += ["-f", os.path.join(self.tmp, name)]
         return subprocess.run(
             args + ["config", "--format", "json"], capture_output=True, text=True, env=env, timeout=120
         )
