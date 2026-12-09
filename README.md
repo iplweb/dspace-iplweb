@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.1.1 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.2.0 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -250,7 +250,7 @@ for `linux/amd64` and `linux/arm64`: `ghcr.io/iplweb/dspace-backend`,
 to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.1.1  # a release tag, see Releases
+    git checkout v0.2.0  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -267,7 +267,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.1.1-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.2.0-dspace10.1
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it

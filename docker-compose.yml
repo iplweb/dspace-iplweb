@@ -4,7 +4,7 @@
 # VERSION and DSPACE_VERSION (make check-version verifies they agree).
 
 x-build-args: &build-args
-  STACK_VERSION: "0.1.1"
+  STACK_VERSION: "0.2.0"
   DSPACE_VERSION: "10.1"
 
 # DSpace configuration shared by the REST API and the cron (CLI) container.
@@ -62,7 +62,7 @@ services:
     networks: [dspacenet]
 
   solr:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-solr:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-solr:0.2.0-dspace10.1
     build:
       context: images/solr
       args:
@@ -80,7 +80,7 @@ services:
     networks: [dspacenet]
 
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.2.0-dspace10.1
     build:
       context: images/backend
       args:
@@ -110,7 +110,7 @@ services:
   # gives it one replica, 0 none ("docker compose up -d" starts or removes it).
   # Same image as the backend: DSpace's handle plugin reads the database.
   handle:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.2.0-dspace10.1
     deploy:
       replicas: ${HANDLE_SERVER_ENABLED:-0}
     restart: unless-stopped
@@ -145,7 +145,7 @@ services:
     networks: [dspacenet]
 
   frontend:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-frontend:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-frontend:0.2.0-dspace10.1
     build:
       context: images/frontend
       args:
@@ -170,7 +170,7 @@ services:
     networks: [dspacenet]
 
   cron:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.2.0-dspace10.1
     build:
       context: images/cron
       additional_contexts:
@@ -208,7 +208,7 @@ services:
   # checks the DSpace UI session (Caddy forward_auth) and logs them in to
   # Cronicle (its external_user_api). Same image as cron, only Node is used.
   cron-auth:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.2.0-dspace10.1
     restart: unless-stopped
     entrypoint: ["node", "/opt/cronicle-sso/cronicle-sso.js"]
     environment:
@@ -259,7 +259,7 @@ services:
 
   # Settings editor for .env (make configure). Not started by "up": tools profile.
   configurator:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-configurator:0.1.1-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-configurator:0.2.0-dspace10.1
     build:
       context: images/configurator
       additional_contexts:
