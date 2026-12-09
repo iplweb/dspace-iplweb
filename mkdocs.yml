@@ -57,6 +57,7 @@ nav:
       - Installation: installation.md
       - Configuration: configuration.md
       - Configurator: configurator.md
+      - "Web interface: Angular or dspace-plain": frontend.md
       - Site content: site.md
       - Taking over an existing DSpace: adopt.md
       - Differences from upstream DSpace: upstream-differences.md

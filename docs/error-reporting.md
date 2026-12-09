@@ -27,7 +27,9 @@ project.
 
 1. In GlitchTip, create an organization (if you have none) and two projects:
    - `dspace-backend`, platform **Java** — the REST API and scheduled tasks;
-   - `dspace-frontend`, platform **JavaScript** (Angular) — the web interface.
+   - `dspace-frontend`, platform **JavaScript** (Angular) — the web interface
+     (also with the dspace-plain frontend, `FRONTEND=plain`, which reads the same
+     variables and reports server and browser errors through its server).
 
    One project for everything also works (then set only `SENTRY_DSN`), but
    separate projects keep browser noise apart from server errors.
@@ -64,7 +66,7 @@ All in `.env` (stack settings; the configurator validates them):
 | `SENTRY_RELEASE` | `dspace-iplweb@<image version>` | release of the reports, if you build your own images |
 
 Changing them restarts only the services that read them: the backend DSN
-`backend` and `cron`, the frontend DSN `frontend`, the others all three. The
+`backend` and `cron`, the frontend DSN `frontend` (and `plain`), the others all of them. The
 handle server and the MCP server are not instrumented.
 
 Sentry's own variables and `sentry.properties` are **not** read by the backend:

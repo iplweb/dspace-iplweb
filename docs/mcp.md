@@ -11,7 +11,9 @@ so DSpace itself decides what the client may see.
   `/.well-known/oauth-*/mcp` metadata paths to it.
 - **Login**: the consent page recognizes a user logged in to the DSpace UI on the same
   host (the UI's `dsAuthInfo` cookie). Otherwise it links to the DSpace login page and
-  also offers an e-mail + password form (checked by DSpace).
+  also offers an e-mail + password form (checked by DSpace). With the dspace-plain
+  frontend ([Web interface](frontend.md)) the form is the way in: plain's login is
+  not visible to the MCP server.
 - **Sessions**: DSpace tokens last 30 minutes; the service renews each grant's token
   before it expires, also for idle grants. Refresh tokens last 30 days
   (`MCP_REFRESH_TOKEN_TTL`), a grant at most 90 days (`MCP_GRANT_MAX_AGE`). A grant ends

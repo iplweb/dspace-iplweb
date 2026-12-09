@@ -24,7 +24,12 @@ every release fixes the versions of all images.
 It prints an address to open in your browser. On the first run it creates the
 configuration (`.env` with generated passwords, `site/` with example texts),
 then shows the **Essentials**: the repository's name and public address, the
-administrator's e-mail and the mail server. Logo, colours and texts can wait.
+web interface, the administrator's e-mail and the mail server. Logo, colours
+and texts can wait.
+
+The web interface of a new installation is **dspace-plain**, a fast,
+server-rendered frontend; the stock Angular UI is one choice away (*Web
+interface* on the same page). See [Web interface](frontend.md).
 
 ![The configurator's Essentials page](img/configurator.webp)
 

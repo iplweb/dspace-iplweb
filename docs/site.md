@@ -9,6 +9,11 @@ start**, so a change needs only a restart:
     docker compose restart frontend          # branding/, css/, i18n/, texts/, ui/
     docker compose restart backend cron      # license/, dspace-config/
 
+With the dspace-plain frontend (`FRONTEND=plain`, [Web interface](frontend.md))
+the `plain` container reads the same `branding/`, `css/`, `i18n/` and `texts/`
+(restart it: `docker compose restart plain`); `ui/config.yml` is Angular's and
+has no effect there.
+
 `make init` copies `site.example/` (in the repository) to `site/` (git-ignored).
 `make web-configure` uploads and edits these files in the browser, with checks
 and previews ([Configurator](configurator.md)).

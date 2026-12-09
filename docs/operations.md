@@ -5,7 +5,7 @@
     make ps                          # status
     make logs                        # follow all logs (docker compose logs -f <service>)
     make dspace ARGS='index-discovery -b'    # DSpace CLI in the backend container
-    docker compose restart frontend  # after changing site/ UI files
+    docker compose restart frontend  # after changing site/ UI files (FRONTEND=plain: restart plain)
     docker compose up -d             # after changing .env
 
 Container logs go to Docker's log driver (`docker compose logs`). DSpace's own
@@ -72,7 +72,9 @@ migrates the statistics and verifies the result: see
    `site.example/` with your `.env` and `site/` (new settings have defaults;
    `make configure` shows what differs from the defaults).
 4. `make pull` (the published images of the new tag; or `make build`), then `make up`.
-   The backend migrates the database at start (Flyway).
+   The backend migrates the database at start (Flyway). An `.env` without
+   `FRONTEND` keeps the Angular frontend; a new installation gets dspace-plain
+   ([Web interface](frontend.md)).
 
 A major DSpace upgrade cannot be rolled back by switching the tag back: DSpace
 does not migrate the database backwards; roll back by restoring the backup.
@@ -96,6 +98,14 @@ Release notes that require a reindex:
   until the reindex, items indexed before the upgrade are not found by *lodz*
   for *Łódź* and may be sorted out of order in browse lists. The same applies
   after changing `discovery.fold-diacritics`.
+
+## Switching the web interface
+
+`FRONTEND=plain` or `FRONTEND=angular` in `.env` (`make configure` or
+`make web-configure`), then `make up`: the chosen frontend starts and the
+other one's container is removed; the rest of the stack keeps running.
+Logged-in users log in again. Details and the limits of each frontend:
+[Web interface](frontend.md).
 
 ## Resource limits
 

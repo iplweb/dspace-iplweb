@@ -36,6 +36,7 @@ server for AI clients and Caddy as the HTTPS front, released as a whole.
 - [Share button](share.md) — self-hosted *Share* on item, collection, community and news pages (no AddToAny)
 - [Citation export](citation.md) — *Cite* on item pages: APA, MLA, Chicago, Harvard, IEEE, Vancouver, ISO 690, BibTeX, RIS, CSL-JSON
 - [Configurator](configurator.md) — `make web-configure` (browser: `.env` and `site/`), `make configure` (terminal)
+- [Web interface](frontend.md) — Angular or dspace-plain (`FRONTEND`), what each covers, switching
 - [Database](database.md) — PostgreSQL resources and tuning (`make db-autotune`)
 - [Scheduled tasks](cronicle.md) — the Cronicle panel at `/cronicle/`
 - [Follow and RSS](follow.md) — *Follow* on community and collection pages: e-mail notifications, RSS feed address; the RSS icon hidden, feeds kept
@@ -51,8 +52,9 @@ server for AI clients and Caddy as the HTTPS front, released as a whole.
 
 | Service | Image | Role |
 |---|---|---|
-| `proxy` | `caddy:2` | HTTPS, routes `/server`, `/mcp`, `/cronicle/`, UI |
-| `frontend` | `dspace-frontend` | Angular UI (SSR), applies `site/` at start |
+| `proxy` | `caddy:2` | HTTPS, routes `/server`, `/mcp`, `/cronicle/`, UI (`ui`: the frontend that runs) |
+| `plain` | `dspace-plain-frontend` | web interface with `FRONTEND=plain` (the default of a new installation): server-rendered, no Angular ([Web interface](frontend.md)) |
+| `frontend` | `dspace-frontend` | web interface with `FRONTEND=angular`: Angular UI (SSR), applies `site/` at start |
 | `backend` | `dspace-backend` | REST API, OAI-PMH; migrates the database at start |
 | `solr` | `dspace-solr` | search, statistics, OAI indexes |
 | `db` | `postgres:17` | database; tuning from `.env` |

@@ -98,6 +98,14 @@ the unmodified upstream release tags, and everything below is added on top.
 
 ### For visitors and repository staff (user interface)
 
+- **Two web interfaces to choose from** at configuration time (`FRONTEND`):
+  [dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend),
+  pages rendered on the server without Angular (fast, light, usable without
+  JavaScript, with this stack's additions as plugins), the default of a new
+  installation; or the stock Angular UI with everything listed below. The
+  same addresses and data either way; `make configure`, then `make up`
+  switches. An installation from before the setting keeps Angular. What each
+  covers: [docs/frontend.md](docs/frontend.md).
 - **Appearance designer** in the browser (*Administration → Appearance*), with a
   live preview and no image rebuild (see [docs/appearance.md](docs/appearance.md)):
   - two steps: *page layout* (13 layouts: menu at the top, side or bottom,
@@ -225,7 +233,8 @@ One version for the whole stack. Every image of a release carries the same tag:
 | Image | Contents |
 |---|---|
 | `dspace-backend` | REST API (runnable jar), built from `DSpace/DSpace` tag `dspace-<ver>` |
-| `dspace-frontend` | Angular UI with SSR, built from `DSpace/dspace-angular` tag `dspace-<ver>` |
+| `dspace-frontend` | Angular UI with SSR, built from `DSpace/dspace-angular` tag `dspace-<ver>` (`FRONTEND=angular`) |
+| `dspace-plain-frontend` | server-rendered UI without Angular (`FRONTEND=plain`) — separate project, [iplweb/dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend), image used as published, version pinned in `docker-compose.yml` (`PLAIN_IMAGE`) |
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
 | `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
@@ -297,6 +306,9 @@ from [`docs/`](docs/index.md) (Markdown, MkDocs Material; built by
 - [Site content](docs/site.md) — `site/`: logo, favicon, banner, privacy statement,
   end user agreement, deposit licence, translations, extra CSS, DSpace config files;
   applied at container start, no rebuild
+- [Web interface](docs/frontend.md) — dspace-plain (default of a new installation)
+  or Angular (`FRONTEND`): what each covers, what plain gets from the stack,
+  switching
 - [Configurator](docs/configurator.md) — one `docker run` without make, or
   `make web-configure` (browser: settings, logo, licence, texts) and
   `make configure` (terminal)
@@ -321,7 +333,9 @@ which is copied over the upstream source tree before the build, and therefore
 into a new stack version. Everything per-installation stays in `.env` and `site/`.
 
 The MCP server is developed in [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp);
-the stack pins its version (`MCP_VERSION`). The configurator: `images/configurator`
+the stack pins its version (`MCP_VERSION`). dspace-plain-frontend likewise, in
+[iplweb/dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend)
+(`PLAIN_IMAGE`, `PLAIN_VERSION` in the Makefile). The configurator: `images/configurator`
 (`uv run pytest`).
 
 ## License

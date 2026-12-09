@@ -10,7 +10,7 @@ Neither needs an image rebuild. After a change:
 | Changed | Apply with |
 |---|---|
 | `.env` | `docker compose up -d` (recreates the services whose settings changed) |
-| `site/` frontend files | `docker compose restart frontend` |
+| `site/` frontend files | `docker compose restart frontend` (with `FRONTEND=plain`: `restart plain`) |
 | `site/` licence, `dspace-config/` | `docker compose restart backend cron` |
 
 `make web-configure` (in the browser) and `make configure` (in the terminal) edit
@@ -26,7 +26,9 @@ Neither needs an image rebuild. After a change:
    listed with comments in `.env.example`.
 2. **Container environment**: the whole file is passed (`env_file`) to the
    `backend`, `frontend`, `cron` and `db` containers. This is how any DSpace or UI
-   setting can be set without a file in the image:
+   setting can be set without a file in the image. (The `plain` frontend, used
+   with `FRONTEND=plain`, gets only selected variables, mapped from these: see
+   [Web interface](frontend.md#what-dspace-plain-gets-from-the-stack).)
 
 ### DSpace backend (`dspace.cfg`, `modules/*.cfg`)
 

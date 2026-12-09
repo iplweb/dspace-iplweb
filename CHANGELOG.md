@@ -6,6 +6,44 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Choice of the web interface at configuration time, `FRONTEND` in `.env`:
+  `plain` runs [dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend)
+  (server-rendered, no Angular, with the `iplweb-*` plugins for this stack's
+  additions; image `ghcr.io/iplweb/dspace-plain-frontend:0.1.1`, `PLAIN_IMAGE`),
+  `angular` the stock Angular UI as before. Exactly one runs: the new `plain`
+  service and `frontend` take their replica count from `frontend-choice.yml`,
+  both answer as `ui` on the network, and Caddy proxies the site to `ui:4000`.
+  plain gets the public and internal REST addresses, site name, languages,
+  `site/`, the published look (`PLAIN_THEME`, default `iplweb`), the plugins
+  (`PLAIN_PLUGINS`) and the UI settings it shares with Angular, but not the
+  whole `.env`. The web configurator asks it on the start page (*Web
+  interface*), the terminal one lists both values with their help; `make up`
+  switches. See [docs/frontend.md](docs/frontend.md).
+- `make check-version` also checks the pinned dspace-plain-frontend release
+  (`PLAIN_VERSION`) in `docker-compose.yml`, `.env.example` and the docs.
+
+### Changed
+
+- **A new installation gets dspace-plain**: `.env.example` (and so `make init`,
+  the configurator's "create `.env`" and `make adopt-propose`) has
+  `FRONTEND=plain`.
+- `make error-reporting-test` sends the frontend's test event from the
+  frontend that runs.
+
+### Upgrade notes
+
+- An existing `.env` has no `FRONTEND`, which means `angular`: upgrading keeps
+  the Angular UI. To try dspace-plain, set `FRONTEND=plain` (`make configure`)
+  and `make up`; `FRONTEND=angular` and `make up` go back. Before switching,
+  read the limits in [docs/frontend.md](docs/frontend.md): Angular UI settings
+  in `site/ui/config.yml` and most `DSPACE_*` variables are not read by plain,
+  and the Cronicle panel at `/cronicle/` still needs the Angular login (use
+  its direct port instead).
+- Copy `frontend-choice.yml` along with `docker-compose.yml` if you keep the
+  compose files outside a git checkout: `docker-compose.yml` extends it.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

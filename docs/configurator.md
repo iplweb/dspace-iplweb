@@ -145,7 +145,8 @@ Pages:
 
 - **Najważniejsze / Essentials** (start page) — what every installation must
   set, as one short form with plain-language help: repository name, public
-  address, first administrator's e-mail and the address for system
+  address, the web interface (dspace-plain or Angular, `FRONTEND`, see
+  [Web interface](frontend.md)), first administrator's e-mail and the address for system
   notifications, outgoing mail (server, port, encryption, login, sender), UI
   languages and the default one, Handle prefix; below it the logo and icons
   (upload with preview) and the privacy statement / end user agreement per UI
@@ -242,7 +243,10 @@ network). Without make: `docker run --rm -it -v "$PWD:/project" IMAGE tui`.
   description, the default (or the commented-out example), the current value and
   which services must be recreated.
 - `Enter` (or `e`) edits a value — checked for true/false, numbers, URLs, e-mail
-  addresses. `u` removes it from `.env` so the default applies: the line is
+  addresses. Settings with a fixed set of values (`FRONTEND`, `PLAIN_THEME`,
+  the proxy mode, the handle server…) get a list with the labels and help of
+  the web version. When `.env` has no `FRONTEND`, the editor says on start that
+  the installation runs Angular and that dspace-plain is available. `u` removes it from `.env` so the default applies: the line is
   commented out, not deleted, and reused if you set it again. `Ctrl+S` saves; the
   previous file is kept as `.env.bak` (same permissions). `q` quits and asks about
   unsaved changes.

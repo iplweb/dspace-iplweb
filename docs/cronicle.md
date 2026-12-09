@@ -34,6 +34,10 @@ login, not the DSpace one. Taking someone's administrator rights away in DSpace
 takes effect at their next panel login, at the latest after
 `CRON_SSO_SESSION_HOURS`.
 
+With the dspace-plain frontend (`FRONTEND=plain`) this login does not work:
+it recognises the Angular UI's session only. Use the emergency access below,
+or switch to Angular for the task ([Web interface](frontend.md)).
+
 **Emergency access: `127.0.0.1:3012`** (`CRON_BIND`, `CRON_PORT`), with Cronicle's
 own login: user `admin`, password `CRON_ADMIN_PASSWORD` from `.env`. It does not
 depend on DSpace or Caddy, and is reachable from the host only (SSH tunnel:
