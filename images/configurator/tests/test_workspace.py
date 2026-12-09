@@ -62,7 +62,8 @@ def test_repository_compose_parses():
     if path.exists():
         compose = Compose.load([path])
         assert "backend" in compose.default_services
-        assert affected_services(["dspace__P__name"], compose) == ["backend", "cron"]
+        # plain shows the name too (SITE_NAME); it is recreated with no replica when Angular runs.
+        assert affected_services(["dspace__P__name"], compose) == ["backend", "plain", "cron"]
         assert "db" not in compose.env_file_services  # db reads postgres/postgresql*.env only
 
 

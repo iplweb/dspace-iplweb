@@ -72,6 +72,7 @@ SITE_GROUPS = (
 # The start page: sections of essential settings (labels come from the groups' featured settings).
 ESSENTIALS = (
     ("repo", (("backend", "dspace.name"), (STACK, "DSPACE_PUBLIC_URL"))),
+    ("frontend", ((STACK, "FRONTEND"),)),
     ("admin", ((STACK, "ADMIN_EMAIL"), ("backend", "mail.admin"))),
     (
         "mail",

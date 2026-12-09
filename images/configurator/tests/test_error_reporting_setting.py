@@ -107,6 +107,7 @@ def test_own_group_featured_with_texts_in_every_language(settings):
 def test_restarts_the_services_that_read_it():
     compose = Compose.load([REPO / "docker-compose.yml"])
     assert affected_services(["SENTRY_DSN_BACKEND"], compose) == ["backend", "cron"]
-    assert affected_services(["SENTRY_DSN_FRONTEND"], compose) == ["frontend"]
+    # frontend and plain: the two web interfaces (only the one chosen with FRONTEND runs).
+    assert affected_services(["SENTRY_DSN_FRONTEND"], compose) == ["frontend", "plain"]
     for key in ("SENTRY_DSN", "SENTRY_ENVIRONMENT", "SENTRY_TRACES_SAMPLE_RATE", "SENTRY_RELEASE"):
-        assert affected_services([key], compose) == ["backend", "frontend", "cron"], key
+        assert affected_services([key], compose) == ["backend", "frontend", "plain", "cron"], key

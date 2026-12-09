@@ -193,9 +193,11 @@ _PREFIX_RULES = (
     # Error reporting (docs/error-reporting.md): the REST API and the CLI (cron)
     # read the backend DSN, the UI (browser + SSR) the frontend one, both the rest.
     (("SENTRY_DSN_BACKEND",), ("backend", "cron")),
-    (("SENTRY_DSN_FRONTEND",), ("frontend",)),
-    (("SENTRY_",), ("backend", "cron", "frontend")),
-    (("DSPACE_", "UI_"), ("frontend",)),
+    # frontend and plain are the two web interfaces (FRONTEND picks the one that
+    # runs; recreating the other is a no-op, it has no replica).
+    (("SENTRY_DSN_FRONTEND",), ("frontend", "plain")),
+    (("SENTRY_",), ("backend", "cron", "frontend", "plain")),
+    (("DSPACE_", "UI_"), ("frontend", "plain")),
 )
 
 

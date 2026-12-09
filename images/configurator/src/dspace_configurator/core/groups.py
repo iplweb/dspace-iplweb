@@ -51,6 +51,9 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "dspace.name"),
             F(BACKEND, "dspace.shortname"),
             F(STACK, "TZ"),
+            # The web interface (docs/frontend.md); unset = angular (compose default).
+            F(STACK, "FRONTEND", choices=("plain", "angular")),
+            F(STACK, "PLAIN_THEME", choices=("iplweb", "dspace", "plain")),
         ),
     ),
     Group(
@@ -314,6 +317,12 @@ GROUPS: tuple[Group, ...] = (
 )
 
 GROUPS_BY_ID = {g.id: g for g in GROUPS}
+_FEATURED = {(f.scope, f.key): f for g in GROUPS for f in g.featured}
+
+
+def featured_for(scope: str, key: str) -> Featured | None:
+    """The featured entry of a setting (its label, help and choices), if it has one."""
+    return _FEATURED.get((scope, key))
 
 # --- classification ------------------------------------------------------------------
 
@@ -438,7 +447,7 @@ _STACK_RULES = (
         ),
         "address",
     ),
-    (re.compile(r"^TZ$"), "general"),
+    (re.compile(r"^(TZ|FRONTEND|PLAIN_\w+)$"), "general"),
     (re.compile(r"^HANDLE_\w+$"), "identifiers"),
     (re.compile(r"^SITE_DIR$"), "appearance"),
     (re.compile(r"^ADMIN_\w+$"), "accounts"),

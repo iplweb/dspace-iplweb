@@ -12,7 +12,7 @@ from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Sel
 
 from . import i18n
 from .core.catalog import Catalog
-from .core.groups import group_label
+from .core.groups import featured_for, group_label
 from .core.model import BACKEND, FRONTEND, STACK, Setting
 from .core.workspace import CHANGED, DEFAULT, SAME, Workspace
 
@@ -58,12 +58,25 @@ class EditScreen(ModalScreen):
             "fraction": "number from 0 to 1",
         }
         default = "(none)" if s.default is None else (repr(s.default) if s.default == "" else s.default)
+        featured = featured_for(s.scope, s.key)
         with Vertical(id="dialog"):
             yield Label(Text.assemble((s.key, "bold"), "  ", (s.env, "dim")))
             yield Label(f"Default: {default}" + (" (commented-out example)" if s.example else ""))
-            if hint.get(s.type):
-                yield Label(f"Expected: {hint[s.type]}", classes="hint")
-            yield Input(value=current if current is not None else (s.default or ""), id="value")
+            value = current if current is not None else (s.default or "")
+            if featured is not None and featured.choices:
+                # A choice (e.g. FRONTEND): the values with their labels and help, as on the web.
+                t = i18n.Translator("en")
+                yield Label(Text(t.featured_label(featured), style="bold"))
+                if t.featured_help(featured):
+                    yield Static(t.featured_help(featured), classes="hint")
+                options = [(t.choice_label(featured, c) or repr(c), c) for c in featured.choices]
+                if value not in featured.choices:
+                    options.insert(0, (f"Other value: {value}" if value else "(not set)", value))
+                yield Select(options, value=value, allow_blank=False, id="choice")
+            else:
+                if hint.get(s.type):
+                    yield Label(f"Expected: {hint[s.type]}", classes="hint")
+                yield Input(value=value, id="value")
             yield Static("", id="error")
             with Horizontal(id="buttons"):
                 yield Button("Set", variant="primary", id="set")
@@ -73,7 +86,8 @@ class EditScreen(ModalScreen):
     @on(Input.Submitted)
     @on(Button.Pressed, "#set")
     def do_set(self) -> None:
-        value = self.query_one("#value", Input).value
+        choice = self.query(Select)
+        value = str(choice.first().value) if choice else self.query_one("#value", Input).value
         error = self.workspace.set(self.setting, value)
         if error:
             self.query_one("#error", Static).update(error)
@@ -167,6 +181,14 @@ class ConfiguratorApp(App):
         table.add_column("Topic", key="group")
         self.refresh_table()
         table.focus()
+        frontend = next((s for s in self.workspace.settings[STACK] if s.key == "FRONTEND"), None)
+        if frontend is not None and self.workspace.current(frontend) is None:
+            # An installation from before the choice runs Angular: say that dspace-plain exists.
+            self.notify(
+                "FRONTEND is not set: this installation runs the Angular frontend. "
+                "For dspace-plain, edit FRONTEND (Stack tab), save, then make up.",
+                timeout=15,
+            )
 
     # --- table -----------------------------------------------------------------
 
