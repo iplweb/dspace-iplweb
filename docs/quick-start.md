@@ -11,10 +11,10 @@ computer see [Local test without a domain](installation.md#local-test-without-a-
 
 ## 1. Download
 
-    git clone --branch v0.2.0 https://github.com/iplweb/dspace-iplweb.git
+    git clone --branch v0.3.0 https://github.com/iplweb/dspace-iplweb.git
     cd dspace-iplweb
 
-`v0.2.0` is a release tag (see [Releases](https://github.com/iplweb/dspace-iplweb/releases));
+`v0.3.0` is a release tag (see [Releases](https://github.com/iplweb/dspace-iplweb/releases));
 every release fixes the versions of all images.
 
 ## 2. Configure in the browser
