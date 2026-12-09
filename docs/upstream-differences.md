@@ -37,11 +37,14 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `13130-doi-lookup-memory-leak.patch` | DOI lookups no longer keep every looked-up item in memory | issue [#13130](https://github.com/DSpace/DSpace/issues/13130), [PR 13466](https://github.com/DSpace/DSpace/pull/13466) (backport to `dspace-10_x`) | none |
 | `13469-authn-login-auth-cookie.patch` | `POST /api/authn/login` can also return the auth token in the `Authorization-cookie` ([below](#login-token-in-the-authorization-cookie)) | issue [#13469](https://github.com/DSpace/DSpace/issues/13469), [PR 13470](https://github.com/DSpace/DSpace/pull/13470) | `rest.authn.login.allow-auth-cookie` (`false`) |
 | `11521-fold-diacritics-facet-prefix.patch` | facet search and browse "starts with" ignore diacritics, including letters such as `ł`, `ø`, `đ`, `ß`: *lodz* finds *Łódź* ([below](#diacritics-folded-in-facet-search-and-browse)) | issue [#11521](https://github.com/DSpace/DSpace/issues/11521); not yet proposed upstream (no PR) | `discovery.fold-diacritics` (`true`; **differs from upstream**, needs a reindex) |
+| `bitstream-inline-mime-case.patch` | the bitstream `Content-Disposition` deny-list (formats never served inline, such as HTML/XML/JavaScript) is matched case-insensitively, so a mixed-case MIME Type cannot bypass it ([below](#bitstream-inline-mime-type-matched-case-insensitively)) | security hardening; not yet proposed upstream (no PR) | none (behaviour only, more restrictive) |
 
 The integration tests of the pull requests stay upstream; the patches carry
 only the main code and configuration. The exception is
 `11521-fold-diacritics-facet-prefix.patch`, which is not upstream yet and
 carries its unit and integration tests, so it can be proposed as it is.
+`bitstream-inline-mime-case.patch` is a one-line hardening without its own test
+(see the section below).
 
 ### Login token in the Authorization cookie
 
@@ -157,6 +160,37 @@ lower-cased and browse keeps `ł` and the like, as in standard DSpace.
 [#11521](https://github.com/DSpace/DSpace/issues/11521) in the same way. If
 upstream takes it under another setting name or default, update `.env`
 documentation and the changelog of that release.
+
+### Bitstream inline MIME type matched case-insensitively
+
+**What.** When a bitstream is downloaded, the REST API decides between
+`Content-Disposition: inline` (the browser may render it in place) and
+`attachment` (it is saved). Formats that are dangerous to render inline —
+`text/html`, `text/javascript`, `text/xml`, `application/xml` and anything
+ending in `+xml` — are on a deny-list and always sent as an attachment, because
+inline HTML, SVG or XML served from the repository's own origin can run scripts
+(stored XSS). Upstream compares that deny-list against the format's MIME Type
+case-sensitively (`String.contains`).
+
+**Why it matters.** MIME types are case-insensitive (RFC 2045) and browsers
+treat `Text/Html` as `text/html`. A repository administrator who registers or
+edits a bitstream format with a mixed-case MIME Type such as `Text/Html` (and an
+extension that is on `webui.content_disposition_inline`, for a file under
+`webui.content_disposition_threshold`) slips past the deny-list, and the file is
+served inline and executed on the UI origin. It needs an administrator, but it
+turns a deliberate anti-XSS control into one that a single capital letter
+disables.
+
+**How.** The patch lower-cases the MIME Type once (null-safe) before the
+deny-list check, so the comparison is case-insensitive. The change can only move
+a format from inline to attachment, never the other way, so it adds no new
+inline formats and needs no setting. It is reinforced in the stack by the web
+interface's Content-Security-Policy, which blocks inline scripts on the UI
+origin, but the REST `/server` responses the bitstream is served from are
+outside that policy, so the deny-list is the control that matters here.
+
+**When to remove it:** once a DSpace release matches the inline deny-list
+case-insensitively (to be reported upstream).
 
 ## 2. Edits made during the build
 
