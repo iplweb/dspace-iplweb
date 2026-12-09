@@ -17,6 +17,25 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   `/mcp` (its own policy). Extra allowed origins are added per directive with
   `CADDY_CSP_{CONNECT,SCRIPT,STYLE,FONT,IMG,MEDIA,FRAME}_EXTRA` in `.env`
   (e.g. `CADDY_CSP_CONNECT_EXTRA` for an off-site GlitchTip/Sentry).
+- Configurator: the OIDC settings Microsoft 365 (Entra ID) needs — the
+  authorize, token and userinfo addresses (DSpace builds them in Keycloak's
+  layout from `authentication-oidc.auth-server-url`), creating accounts at
+  first login and a group for OIDC users — and the login method
+  "OpenID Connect + password + ORCID". Not yet tried against a live tenant.
+
+### Changed
+
+- dspace-plain-frontend 0.1.3 (`PLAIN_VERSION`, `PLAIN_IMAGE`): security
+  fixes — redirects only within the site (`next=`, language and no-JS
+  switches), request-a-copy, feedback and statistics beacons only from the
+  site's own pages, no page cache for addresses taken from the request's
+  `Host` when `PUBLIC_URL` is unset, links from metadata only with a safe
+  scheme, Creative Commons licence recognised by host, a limit on the
+  multipart preamble, and `/submit?collection=` asks before it creates a
+  submission.
+- The proxy's Content-Security-Policy is set only when the UI sends none:
+  dspace-plain-frontend sends its own with the hashes of its inline scripts,
+  and with both policies the browser blocked them.
 
 ### Fixed
 

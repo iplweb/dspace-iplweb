@@ -22,9 +22,14 @@
 # a deployment adds: CONNECT for an external GlitchTip/Sentry (SENTRY_DSN_*),
 # SCRIPT/STYLE/FONT for a CDN (e.g. MathJax when markdown.mathjax is on),
 # IMG/FRAME for embedded third-party media. Set them in .env.
+#
+# "?" sets the policy only when the UI sent none: dspace-plain-frontend sends
+# its own, with the SHA-256 hashes of its inline scripts and styles. Without
+# "?" both policies would reach the browser, which enforces each of them, so
+# plain's inline scripts would be blocked by this one.
 (ui_security_headers) {
 	header {
-		Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https: {$CADDY_CSP_IMG_EXTRA:}; media-src 'self' https: {$CADDY_CSP_MEDIA_EXTRA:}; font-src 'self' {$CADDY_CSP_FONT_EXTRA:}; style-src 'self' 'unsafe-inline' {$CADDY_CSP_STYLE_EXTRA:}; script-src 'self' {$CADDY_CSP_SCRIPT_EXTRA:}; script-src-attr 'unsafe-inline'; connect-src 'self' {$CADDY_CSP_CONNECT_EXTRA:}; frame-src 'self' {$CADDY_CSP_FRAME_EXTRA:}; worker-src 'self' blob:; manifest-src 'self'"
+		?Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https: {$CADDY_CSP_IMG_EXTRA:}; media-src 'self' https: {$CADDY_CSP_MEDIA_EXTRA:}; font-src 'self' {$CADDY_CSP_FONT_EXTRA:}; style-src 'self' 'unsafe-inline' {$CADDY_CSP_STYLE_EXTRA:}; script-src 'self' {$CADDY_CSP_SCRIPT_EXTRA:}; script-src-attr 'unsafe-inline'; connect-src 'self' {$CADDY_CSP_CONNECT_EXTRA:}; frame-src 'self' {$CADDY_CSP_FRAME_EXTRA:}; worker-src 'self' blob:; manifest-src 'self'"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"

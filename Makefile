@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.1
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 # Release of dspace-plain-frontend (FRONTEND=plain) this stack is tested with:
 # the default of PLAIN_IMAGE in docker-compose.yml (make check-version).
-PLAIN_VERSION := 0.1.2
+PLAIN_VERSION := 0.1.3
 COMPOSE := docker compose
 
 .PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
