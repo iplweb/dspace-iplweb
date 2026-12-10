@@ -25,6 +25,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- Backend patch `metadata-security-once-per-item.patch`: the check of hidden
+  metadata fields (such as `dc.description.provenance`) runs once per field and
+  the item edit permission once per item, instead of once per value. Search and
+  browse lists are up to 2× faster (70% fewer resource policy queries); the
+  fields returned are the same. See [docs/upstream-differences.md](docs/upstream-differences.md#hidden-metadata-checked-once-per-item).
 - PostgreSQL runs with `jit = off` by default (`postgres/entrypoint.sh`).
   DSpace's queries are short; once a Hibernate query's estimated cost crosses
   `jit_above_cost` (e.g. the item-mapper count of a collection on a repository
