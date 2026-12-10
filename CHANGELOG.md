@@ -25,6 +25,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- PostgreSQL runs with `jit = off` by default (`postgres/entrypoint.sh`).
+  DSpace's queries are short; once a Hibernate query's estimated cost crosses
+  `jit_above_cost` (e.g. the item-mapper count of a collection on a repository
+  of a few tens of thousands of items), JIT compilation would add tens of
+  milliseconds to it. `POSTGRESQL_CONF_jit=on` in
+  `postgres/postgresql.local.env` restores it.
+
 - dspace-plain-frontend 0.1.4 (`PLAIN_VERSION`, `PLAIN_IMAGE`): closer to
   dspace-angular after a side-by-side comparison — saving a collection no longer
   sets an entity type and submission form it did not have; selections survive

@@ -15,9 +15,14 @@
 # postgresql.conf < POSTGRESQL_CONF_* < ALTER SYSTEM (postgresql.auto.conf)
 # < -c options on the command line.
 #
-# With no non-empty POSTGRESQL_CONF_* variables (or when the command is not
-# the server, e.g. `docker compose run db psql`) it execs the stock
-# docker-entrypoint.sh with the arguments unchanged - exactly as without it.
+# Built-in default: jit = off (POSTGRESQL_CONF_jit, overridable in either env
+# file). DSpace sends short OLTP queries; a wide Hibernate query whose estimated
+# cost crosses jit_above_cost (100000, reached on a repository of a few tens of
+# thousands of items, e.g. the collection item-mapper count) would spend tens
+# of milliseconds compiling code for a query that runs in a few.
+#
+# When the command is not the server (e.g. `docker compose run db psql`) it
+# execs the stock docker-entrypoint.sh with the arguments unchanged.
 #
 # Name: letters, digits, '_' and '.' only (e.g. auto_explain.log_min_duration),
 # otherwise the variable is skipped with a warning - names go into the file
@@ -64,6 +69,10 @@ render() {
         }
     '
 }
+
+# Defaults, unless set (even to an empty value) in postgres/postgresql*.env.
+: "${POSTGRESQL_CONF_jit=off}"
+export POSTGRESQL_CONF_jit
 
 # The server is started as `postgres ...` or with bare options (`-c ...`).
 if [ "${1:-}" = "postgres" ] || [ "${1:0:1}" = "-" ]; then
