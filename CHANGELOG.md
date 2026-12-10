@@ -25,7 +25,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
-- dspace-plain-frontend 0.1.3 (`PLAIN_VERSION`, `PLAIN_IMAGE`): security
+- dspace-plain-frontend 0.1.4 (`PLAIN_VERSION`, `PLAIN_IMAGE`): closer to
+  dspace-angular after a side-by-side comparison — saving a collection no longer
+  sets an entity type and submission form it did not have; selections survive
+  paging (registries, processes, mappers, relationships, bulk access); Item
+  Mapper as a tab of the collection editor; relationship name variants and a
+  pager on the Relationships tab; vocabulary lookup in group fields of the
+  submission form; the system-wide alert switch saves at once; item editing
+  breadcrumbs with community and collection. Includes 0.1.3: security
   fixes — redirects only within the site (`next=`, language and no-JS
   switches), request-a-copy, feedback and statistics beacons only from the
   site's own pages, no page cache for addresses taken from the request's
