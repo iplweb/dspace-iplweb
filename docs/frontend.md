@@ -101,7 +101,7 @@ as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line 
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.2`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.3`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
