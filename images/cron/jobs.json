@@ -80,6 +80,14 @@
     "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace healthcheck\n"}
   },
   {
+    "id": "dspace_geoip_update",
+    "title": "geoip-update (baza geolokalizacji IP do statystyk)",
+    "enabled": 1,
+    "timing": {"days": [3], "hours": [4], "minutes": [45]},
+    "notes": "Downloads the IP geolocation database (DB-IP City Lite, or MaxMind GeoLite2 City with MAXMIND_* in .env) that puts a country and city on usage statistics. Monthly, on the 3rd; the REST API uses the new file from its next start. Does nothing with GEOIP_SOURCE=off or an own usage-statistics.dbfile.",
+    "params": {"script": "#!/bin/sh\nif [ \"${DSPACE_IPLWEB_GEOIP_MANAGED:-}\" != 1 ]; then echo 'GeoIP is not managed by the stack (GEOIP_SOURCE=off or own usage-statistics.dbfile)'; exit 0; fi\nexec dspace-geoip-update\n"}
+  },
+  {
     "id": "dspace_index_discovery_rebuild",
     "title": "index-discovery -b (pełna przebudowa wyszukiwarki, RĘCZNIE)",
     "enabled": 0,

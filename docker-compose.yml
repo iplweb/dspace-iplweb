@@ -93,6 +93,8 @@ services:
       JAVA_OPTS: ${BACKEND_JAVA_OPTS:--Xmx2g}
     volumes:
       - assetstore:/dspace/assetstore
+      # IP geolocation database of usage statistics (dspace-geoip-update).
+      - geoip:/dspace/geoip
       - ${SITE_DIR:-./site}:/site:ro
     depends_on:
       db: {condition: service_healthy}
@@ -287,6 +289,7 @@ services:
       CRONICLE_User__external_user_api: http://cron-auth:8090/cronicle/_auth/user
     volumes:
       - assetstore:/dspace/assetstore
+      - geoip:/dspace/geoip
       - cronicle_data:/opt/cronicle/data
       - cronicle_logs:/opt/cronicle/logs
       - ${SITE_DIR:-./site}:/site:ro
@@ -418,6 +421,7 @@ volumes:
   pgdata:
   solr_data:
   assetstore:
+  geoip:
   cronicle_data:
   cronicle_logs:
   caddy_data:

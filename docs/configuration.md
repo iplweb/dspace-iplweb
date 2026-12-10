@@ -105,6 +105,54 @@ Also worth setting for a Polish installation, on the backend side:
 Test: `make dspace ARGS=test-email`. E-mail templates (e.g. Polish versions) go
 into `site/dspace-config/emails/`.
 
+## Usage statistics: country and city (GeoIP)
+
+DSpace puts a country and city on every view and download it records in the
+usage statistics (Solr core `statistics`) by looking up the visitor's IP
+address in a local MMDB database (`usage-statistics.dbfile`). Upstream ships
+no database, and without one the country and city reports stay empty. The
+stack downloads one to the `geoip` volume (`/dspace/geoip/city.mmdb`):
+
+- at backend start, when the file is missing or older than 40 days
+  (`dspace-geoip-update`, about 60 MB to download, 125 MB on disk); a failed
+  download (no Internet access) does not stop the backend, an older file stays
+  in use;
+- monthly, on the 3rd, by the Cronicle task *geoip-update*
+  ([Scheduled tasks](cronicle.md)). DSpace reads the file when the REST API
+  starts, so a refreshed database is used from the next backend restart.
+
+The lookup runs on the server: IP addresses are not sent anywhere.
+
+Sources (`GEOIP_SOURCE` in `.env`):
+
+- `dbip` (the default): [DB-IP](https://db-ip.com) *IP to City Lite*, free,
+  no account. Its licence, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+  requires attribution: the privacy statement template
+  (`site.example/texts/privacy.*.html`, *Recipients*) has a paragraph with the
+  link; keep it in your `site/texts/` (installations made before this release:
+  copy it there).
+- `maxmind`: MaxMind GeoLite2 City, with a free MaxMind account; chosen
+  automatically when `MAXMIND_LICENSE_KEY` is set:
+
+        MAXMIND_ACCOUNT_ID=123456
+        MAXMIND_LICENSE_KEY=...
+
+- `off`: nothing is downloaded and `usage-statistics.dbfile` is not set
+  (statistics without country and city).
+
+An own database (e.g. a commercial GeoIP2 City file kept up to date by
+MaxMind's `geoipupdate`): mount it into `backend` and `cron` and set
+`usage__D__statistics__P__dbfile=/path/in/the/container.mmdb`; the stack then
+downloads nothing.
+
+Refresh by hand: `docker compose exec backend dspace-geoip-update`, then
+`docker compose restart backend`. Check that the database is in use: the
+backend log has no `GeoLite Database file is missing` error, and new records
+in the `statistics` core have `countryCode` and `city`.
+
+Records made before the database was installed keep no country or city (the
+IP address is looked up only when the view is recorded).
+
 ## Public URL and the proxy
 
 `DSPACE_PUBLIC_URL` is the address users see (UI at `/`, REST API at `/server`,
