@@ -11,7 +11,9 @@ On its first start Cronicle is set up with the usual DSpace tasks
 (`images/cron/jobs.json`): filter-media (thumbnails, text extraction), OAI import,
 subscription e-mails (daily, weekly, monthly; visitors subscribe with *Follow*, see
 [Follow and RSS](follow.md)), cleanup, process-cleaner, checksum
-checker. Tasks that need mail (checker-emailer, healthcheck) and the full search
+checker, and the monthly refresh of the IP geolocation database of usage
+statistics (*geoip-update*, see
+[Configuration](configuration.md#usage-statistics-country-and-city-geoip)). Tasks that need mail (checker-emailer, healthcheck) and the full search
 reindex (`index-discovery -b`, run by hand) start disabled.
 
 Changes made in the panel persist in the `cronicle_data` volume; `jobs.json` is

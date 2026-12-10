@@ -8,6 +8,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Usage statistics get a country and city again: the backend downloads an IP
+  geolocation database to the new `geoip` volume (at start when it is missing
+  or older than 40 days, and monthly by the new Cronicle task *geoip-update*)
+  and sets `usage-statistics.dbfile` to it. Upstream ships none, so the
+  country and city reports were silently empty. Default source: DB-IP
+  *IP to City Lite* (no account, CC BY 4.0, attribution in the privacy
+  statement template); MaxMind GeoLite2 City with `MAXMIND_ACCOUNT_ID` and
+  `MAXMIND_LICENSE_KEY`; `GEOIP_SOURCE=off` switches it off; an own
+  `usage__D__statistics__P__dbfile` is left alone. Lookups run on the server.
+  See [docs/configuration.md](docs/configuration.md#usage-statistics-country-and-city-geoip).
 - Security headers on the web interface (`proxy/Caddyfile`): a
   Content-Security-Policy that keeps the UI's scripts, styles, fonts and
   connections on its own origin — a backstop that stops injected markup or a
@@ -74,6 +84,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   (as the feature tour already promised). It previously missed both the
   minified `@import"…"` string form and the hashed `…-theme.<hash>.css`
   filename that the page actually loads, and reported "nothing to replace".
+
+### Upgrade notes
+
+- GeoIP: the backend downloads about 60 MB from download.db-ip.com at its
+  first start after the upgrade (allow outgoing HTTPS, or set
+  `GEOIP_SOURCE=off`). The Cronicle task *geoip-update* is added only to new
+  installations (`jobs.json` is read on Cronicle's first start); existing ones
+  still refresh the database at every backend start once it is older than 40
+  days, or add the task by hand (script: `exec dspace-geoip-update`, monthly).
+  Copy the DB-IP paragraph of `site.example/texts/privacy.*.html`
+  (*Recipients*) into your `site/texts/` (CC BY 4.0 attribution).
 
 ## [0.3.0] - 2026-12-09
 

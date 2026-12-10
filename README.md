@@ -223,6 +223,10 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
   per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.
+- **Usage statistics with countries and cities.** The stack downloads and
+  refreshes an IP geolocation database (DB-IP City Lite, or MaxMind GeoLite2
+  with a key), which upstream leaves to the administrator, so the country and
+  city reports are not empty. Lookups stay on the server.
 - **Backups** with `make backup`.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
