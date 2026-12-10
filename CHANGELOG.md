@@ -25,6 +25,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- Proxy: pages of the web interface asked for under a host name other than
+  the one of `DSPACE_PUBLIC_URL` (an alias, the server's IP address) are
+  redirected with 301 to `DSPACE_PUBLIC_URL`. The Angular UI renders on the
+  server only for its own host and fell back to the bare client-side page for
+  any other, so robots (Google Scholar too) got no content and no
+  `citation_*` meta tags there. New `CADDY_HOST_ALIASES` in `.env` adds host
+  names (with certificates) to the site. `/server`, `/mcp` and `/cronicle` are
+  not redirected. Behind another reverse proxy, it must pass the `Host` header
+  (`proxy_set_header Host $host`, as documented) or the UI redirects to
+  itself. See [docs/configuration.md](docs/configuration.md#host-name-aliases).
 - PostgreSQL runs with `jit = off` by default (`postgres/entrypoint.sh`).
   DSpace's queries are short; once a Hibernate query's estimated cost crosses
   `jit_above_cost` (e.g. the item-mapper count of a collection on a repository
@@ -63,6 +73,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   metadata field into one issue per item page and a missing assetstore file
   into one issue per file, which could also use up the event quota. See
   [docs/error-reporting.md](docs/error-reporting.md#grouping).
+- The web interface's Content-Security-Policy (`proxy/Caddyfile`) no longer
+  allows inline event handlers wholesale: `script-src-attr 'unsafe-inline'` is
+  replaced by `'unsafe-hashes'` and the hash of the one handler the Angular UI
+  needs, the `onload="this.media='all'"` of its async-loaded stylesheet. An
+  injected `<img src=x onerror=...>` that reached the page is now blocked by
+  the browser instead of running. The frontend image build fails if the built
+  UI gains any other inline handler (`images/frontend/csp/`); tested in headless
+  Chromium. dspace-plain-frontend sends its own policy and is not affected.
 - Visual HTML editor (*Site texts*, *End user agreement*, *News*): stored
   HTML is now parsed in an inert document. The editor compared and cleaned
   the stored value in an element of the page's own document, where markup
