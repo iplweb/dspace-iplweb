@@ -1,0 +1,4 @@
+{
+  "comment": "Inline event-handler attributes the built UI may contain (dist/browser/*.html). proxy/Caddyfile allows exactly these in script-src-attr with 'unsafe-hashes' and their SHA-256 hashes; check-inline-handlers.js fails the image build on any other, and tests/test_proxy_csp.py checks the Caddyfile against this list. onload=\"this.media='all'\": the Angular build's async loading of styles.css (critical CSS inlined, the full stylesheet loaded with media=print and switched on load).",
+  "allowed": ["this.media='all'"]
+}

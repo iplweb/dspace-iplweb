@@ -14,9 +14,17 @@
 # blocks injected <script> and javascript: navigation; frame-ancestors 'self'
 # stops click-jacking while still letting the appearance designer preview the
 # site in an iframe. style-src keeps 'unsafe-inline' (the appearance engine
-# writes inline <style> and style="" custom properties) and script-src-attr
-# keeps 'unsafe-inline' for the one inline onload="this.media='all'" that
-# DSpace's async-CSS <link> uses; neither lets an injected <script> run.
+# writes inline <style> and style="" custom properties); it does not let an
+# injected <script> run.
+#
+# script-src-attr allows inline event-handler attributes by hash only
+# ('unsafe-hashes'): the one handler the Angular UI needs, the
+# onload="this.media='all'" of its async-loaded stylesheet <link>
+# (sha256-MhtPZ...). Any other handler, such as an injected
+# <img src=x onerror=...>, is blocked. The list is
+# images/frontend/csp/inline-handlers.json; the frontend image build fails on
+# a handler that is not in it, and tests/test_proxy_csp.py keeps the hashes
+# here in step with it.
 #
 # Each directive has a {$CADDY_CSP_*_EXTRA} slot (empty by default) for origins
 # a deployment adds: CONNECT for an external GlitchTip/Sentry (SENTRY_DSN_*),
@@ -29,7 +37,7 @@
 # plain's inline scripts would be blocked by this one.
 (ui_security_headers) {
 	header {
-		?Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https: {$CADDY_CSP_IMG_EXTRA:}; media-src 'self' https: {$CADDY_CSP_MEDIA_EXTRA:}; font-src 'self' {$CADDY_CSP_FONT_EXTRA:}; style-src 'self' 'unsafe-inline' {$CADDY_CSP_STYLE_EXTRA:}; script-src 'self' {$CADDY_CSP_SCRIPT_EXTRA:}; script-src-attr 'unsafe-inline'; connect-src 'self' {$CADDY_CSP_CONNECT_EXTRA:}; frame-src 'self' {$CADDY_CSP_FRAME_EXTRA:}; worker-src 'self' blob:; manifest-src 'self'"
+		?Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https: {$CADDY_CSP_IMG_EXTRA:}; media-src 'self' https: {$CADDY_CSP_MEDIA_EXTRA:}; font-src 'self' {$CADDY_CSP_FONT_EXTRA:}; style-src 'self' 'unsafe-inline' {$CADDY_CSP_STYLE_EXTRA:}; script-src 'self' {$CADDY_CSP_SCRIPT_EXTRA:}; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='; connect-src 'self' {$CADDY_CSP_CONNECT_EXTRA:}; frame-src 'self' {$CADDY_CSP_FRAME_EXTRA:}; worker-src 'self' blob:; manifest-src 'self'"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
