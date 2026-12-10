@@ -218,8 +218,8 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **HTTPS out of the box** (Caddy) or behind your own proxy.
 - **Security headers on the web interface.** The proxy sends a
   Content-Security-Policy that keeps the interface's scripts, styles, fonts and
-  connections on its own origin (so injected markup or a `javascript:` link
-  cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
+  connections on its own origin (so injected markup, an inline event handler
+  such as `onerror=` or a `javascript:` link cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
   per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.
@@ -227,6 +227,12 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   refreshes an IP geolocation database (DB-IP City Lite, or MaxMind GeoLite2
   with a key), which upstream leaves to the administrator, so the country and
   city reports are not empty. Lookups stay on the server.
+- **One address for the web interface.** Pages asked for under another host
+  name (an alias in `CADDY_HOST_ALIASES`, the server's IP address) are
+  redirected with 301 to `DSPACE_PUBLIC_URL`. Upstream renders pages on the
+  server only for its configured host, so robots (Google Scholar too) would
+  otherwise get an empty page without `citation_*` tags. The REST API and
+  OAI-PMH answer under any host name, as upstream.
 - **Backups** with `make backup`.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
@@ -234,7 +240,8 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **Optional error reporting** to GlitchTip or Sentry for the REST API,
   scheduled tasks, the browser and server-side rendering. It stays off until a
   DSN is pasted in the configurator, and personal data is removed
-  ([docs/error-reporting.md](docs/error-reporting.md)).
+  ([docs/error-reporting.md](docs/error-reporting.md)). Backend errors are
+  grouped by where they come from, not by the object or URL they hit.
 - **MCP server** for AI clients, acting as the logged-in DSpace user.
 - **Takeover of an existing DSpace 7/8/9** (`make adopt`): it finds the old
   installation and proposes the configuration. Then it moves the database,

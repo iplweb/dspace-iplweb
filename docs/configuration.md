@@ -196,7 +196,45 @@ location / {
 }
 ```
 
-`DSPACE_PUBLIC_URL` stays the public `https://` address.
+`DSPACE_PUBLIC_URL` stays the public `https://` address. `proxy_set_header
+Host $host` is required: Caddy redirects web interface pages asked for under
+any other host name to `DSPACE_PUBLIC_URL` (see below), so without it every
+page would redirect to itself.
+
+### Host name aliases
+
+The web interface has one address, the host of `DSPACE_PUBLIC_URL`. A page
+(GET/HEAD of the UI) asked for under any other host name — an alias, the
+server's IP address, a second domain pointed at the server — is redirected by
+Caddy with `301 Moved Permanently` to the same path under `DSPACE_PUBLIC_URL`
+(`proxy/Caddyfile`, matcher `@noncanonical_host`; the port is not compared).
+
+Why: the Angular UI renders pages on the server (SSR) only for the host of its
+base URL (upstream's `allowedHosts`, set from `DSPACE_PUBLIC_URL`). Under any
+other host it falls back to the bare client-side page, so robots, Google
+Scholar included, would see no content and no `citation_*` meta tags, and
+search engines would index the same pages under two addresses.
+
+The REST API and OAI-PMH (`/server`), `/mcp` and `/cronicle` are not
+redirected: they answer under any host name that reaches the proxy, as
+upstream does, so a service calling the REST API by an internal name keeps
+working.
+
+To add an alias with a real domain (Caddy serving HTTPS itself), point the
+name's DNS at the server and list it in `.env`, space-separated:
+
+    CADDY_HOST_ALIASES=www.repozytorium.example.edu.pl repo.example.edu.pl
+
+then `make up` (Caddy gets certificates for the aliases too). Behind another
+reverse proxy (`CADDY_SITE_ADDRESS=:80`) leave `CADDY_HOST_ALIASES` empty: add
+the names to the upstream virtual host (`server_name` in nginx) and Caddy
+redirects them anyway, as any host other than the canonical one.
+
+Check (the alias should get a 301 to the canonical address, the canonical host
+the full page with `citation_title` on an item page):
+
+    curl -sI -H 'Host: www.repozytorium.example.edu.pl' http://localhost:8088/items/<uuid>
+    curl -s https://repozytorium.example.edu.pl/items/<uuid> | grep -c citation_title
 
 ## Resources
 

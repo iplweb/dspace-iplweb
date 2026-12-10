@@ -383,6 +383,12 @@ services:
       # Caddy site address: the public URL (automatic HTTPS for a real domain).
       # For a local test use e.g. CADDY_SITE_ADDRESS=:80 with HTTP_PORT=8088.
       CADDY_SITE_ADDRESS: ${CADDY_SITE_ADDRESS:-${DSPACE_PUBLIC_URL}}
+      # More host names of the repository (e.g. www.repozytorium.example.edu.pl),
+      # space-separated; their UI pages are redirected to DSPACE_PUBLIC_URL with
+      # 301 (proxy/Caddyfile, docs/configuration.md#host-name-aliases).
+      CADDY_HOST_ALIASES: ${CADDY_HOST_ALIASES:-}
+      # The canonical address: UI pages asked for under another host go there.
+      DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL:?set DSPACE_PUBLIC_URL in .env}
       # Extra origins for the UI Content-Security-Policy (proxy/Caddyfile),
       # empty by default. Set CADDY_CSP_CONNECT_EXTRA to an external
       # GlitchTip/Sentry host when SENTRY_DSN_FRONTEND points off-site, and the
