@@ -1,0 +1,18 @@
+{
+  "name": "dspace-iplweb-html-editor-test",
+  "private": true,
+  "description": "Tests of the visual HTML editor helpers in a real browser (headless Chromium): stored HTML must not run",
+  "license": "BSD-3-Clause",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2",
+    "tsx": "4.23.15"
+  }
+}

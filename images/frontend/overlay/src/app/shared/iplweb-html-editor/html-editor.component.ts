@@ -10,6 +10,9 @@
 // The value is HTML. A text with markup the editor cannot represent (CSS
 // classes, <div>, tables, Markdown, ...) would lose it in the visual editor,
 // so such a text opens in HTML source mode instead.
+//
+// The stored HTML is parsed only in an inert document (html-editor.util.ts):
+// it may hold anything an administrator saved, e.g. <img onerror=...>.
 import { isPlatformBrowser } from '@angular/common';
 import {
   AfterViewInit,
@@ -33,51 +36,11 @@ import {
 } from '@ngx-translate/core';
 import type { Editor } from '@tiptap/core';
 
-/**
- * Unwraps the <p> the editor puts around the text of every list item and
- * quote (extra spacing on the pages, and not what people write by hand).
- */
-function unwrapParagraphs(div: HTMLElement): void {
-  div.querySelectorAll('li > p:only-child, blockquote > p:only-child').forEach((p) => {
-    const otherText = Array.from(p.parentElement.childNodes)
-      .some((n) => n !== p && n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '');
-    if (!otherText) {
-      p.replaceWith(...Array.from(p.childNodes));
-    }
-  });
-}
-
-/** The editor's HTML as stored: paragraphs in lists unwrapped, no empty paragraphs at the ends. */
-function cleanHtml(html: string): string {
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  unwrapParagraphs(div);
-  return div.innerHTML.replace(/^(<p><\/p>)+|(<p><\/p>)+$/g, '');
-}
-
-/** Serialised HTML in a comparable form: what the editor changes without changing the content is ignored. */
-function normaliseHtml(html: string): string {
-  const div = document.createElement('div');
-  div.innerHTML = html || '';
-  unwrapParagraphs(div);
-  // Attribute order does not matter.
-  div.querySelectorAll('*').forEach((el) => {
-    const attrs = Array.from(el.attributes).map((a) => [a.name, a.value])
-      .sort(([a], [b]) => a.localeCompare(b));
-    attrs.forEach(([name]) => el.removeAttribute(name));
-    attrs.forEach(([name, value]) => el.setAttribute(name, value));
-  });
-  return div.innerHTML
-    .replace(/>\s+</g, '><')
-    .replace(/\s+/g, ' ')
-    .replace(/<p><\/p>/g, '')
-    .trim();
-}
-
-/** Plain text without markup or Markdown syntax: the editor only wraps it in a paragraph. */
-function isPlainText(text: string): boolean {
-  return !/[<>]/.test(text) && !/(^|\n)\s*([#>*+-]|\d+\.)\s|[*_`]|\]\(/.test(text);
-}
+import {
+  cleanHtml,
+  isPlainText,
+  normaliseHtml,
+} from './html-editor.util';
 
 interface ToolbarButton {
   /** translation key of the tooltip */
