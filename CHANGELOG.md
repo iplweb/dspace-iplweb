@@ -53,6 +53,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
 
+- Visual HTML editor (*Site texts*, *End user agreement*, *News*): stored
+  HTML is now parsed in an inert document. The editor compared and cleaned
+  the stored value in an element of the page's own document, where markup
+  such as `<img src=x onerror=...>` saved in a Site text (by an administrator
+  or through the REST API) ran its handler in the browser of the
+  administrator opening the editor (stored XSS in the administration pages).
+  Public pages were not affected: they show these texts through Angular's
+  sanitizer. Tested in headless Chromium (`images/frontend/html-editor`).
 - Backend patch `bitstream-inline-mime-case.patch`: the REST bitstream
   `Content-Disposition` deny-list (formats never served inline, such as HTML,
   SVG and XML) is now matched case-insensitively. A bitstream format registered

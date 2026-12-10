@@ -195,6 +195,9 @@ Home page texts and the footer have no files and are not touched.
   `javascript:` links. A text with markup the visual editor does not support
   (CSS classes, `<div>`, tables, Markdown) opens in HTML source mode, so it is
   not altered by accident; switching it to the visual editor asks first.
+  The editor reads the stored HTML only in an inert document (no scripts,
+  no event handlers, no image loads), so markup saved through the REST API,
+  e.g. `<img onerror=...>`, does not run in the administrator's browser either.
 - Markdown: with `DSPACE_MARKDOWN_ENABLED=true` the texts are also run through
   Markdown, which leaves HTML as it is, so texts from the visual editor look
   the same either way. Markdown syntax is only interpreted with that setting
