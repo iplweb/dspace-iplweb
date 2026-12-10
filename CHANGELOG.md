@@ -53,6 +53,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
 
+- Error reporting (backend): one error logged for many objects is now one
+  issue in GlitchTip/Sentry instead of one per object. Every report carries a
+  fingerprint made of the logger, the log message template (before its
+  parameters are filled in), the exception classes and the place in DSpace
+  code where it was thrown; UUIDs, numbers, file paths and quoted values in
+  messages built by string concatenation are replaced by placeholders. The
+  default grouping (title and request URL) split, for example, a missing
+  metadata field into one issue per item page and a missing assetstore file
+  into one issue per file, which could also use up the event quota. See
+  [docs/error-reporting.md](docs/error-reporting.md#grouping).
 - Visual HTML editor (*Site texts*, *End user agreement*, *News*): stored
   HTML is now parsed in an inert document. The editor compared and cleaned
   the stored value in an element of the page's own document, where markup

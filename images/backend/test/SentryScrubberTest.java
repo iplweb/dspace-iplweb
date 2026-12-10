@@ -32,6 +32,7 @@ public class SentryScrubberTest {
         scrubQueryAndUrl();
         noise();
         scrubWholeEvent();
+        grouping();
         settings();
         System.out.println("SentryScrubberTest: " + checks + " checks passed");
     }
@@ -143,6 +144,94 @@ public class SentryScrubberTest {
         eq(result.getBreadcrumbs().get(0).getData("url"), "https://x/server/api?password=[redacted]",
            "breadcrumb url");
         eq(result.getExtra("thread_name"), "http-nio-8080-exec-1 by [email]", "extra");
+    }
+
+    static SentryEvent logged(String logger, String template, String formatted, Throwable throwable) {
+        SentryEvent event = eventWith(throwable, formatted);
+        event.getMessage().setMessage(template);
+        event.setLogger(logger);
+        return event;
+    }
+
+    static Throwable thrownAt(Throwable throwable, String className, String method) {
+        throwable.setStackTrace(new StackTraceElement[] {
+            new StackTraceElement("java.io.FileInputStream", "open0", "FileInputStream.java", -2),
+            new StackTraceElement(className, method, "X.java", 79)});
+        return throwable;
+    }
+
+    static void grouping() {
+        eq(SentryScrubber.normalize("items/0b7e7c1e-1b2a-4c3d-9e8f-0a1b2c3d4e5f/bundles/12"),
+           "items/{uuid}/bundles/{n}", "normalize uuid and number");
+        eq(SentryScrubber.normalize("/dspace/assetstore/95/57/31/9557312067 (No such file or directory)"),
+           "{path} (No such file or directory)", "normalize file path");
+        eq(SentryScrubber.normalize("Cannot parse 'dateIssued:[\"><img src=x> TO *]': Encountered at line 1"),
+           "Cannot parse '{str}': Encountered at line {n}", "normalize quoted value");
+        eq(SentryScrubber.normalize("Error from server at http://solr:8983/solr/search"),
+           "Error from server at http://solr:{n}/solr/search", "URL host kept");
+        eq(SentryScrubber.normalize("checksum d41d8cd98f00b204e9800998ecf8427e"), "checksum {hex}", "hex");
+
+        // Concatenated messages with different UUIDs: one group.
+        String logger = "org.dspace.content.ItemServiceImpl";
+        List<String> a = SentryScrubber.fingerprint(logged(logger,
+            "Item 0b7e7c1e-1b2a-4c3d-9e8f-0a1b2c3d4e5f has no owning collection",
+            "Item 0b7e7c1e-1b2a-4c3d-9e8f-0a1b2c3d4e5f has no owning collection", null));
+        List<String> b = SentryScrubber.fingerprint(logged(logger,
+            "Item 9f8e7d6c-5b4a-4321-8fed-cba987654321 has no owning collection",
+            "Item 9f8e7d6c-5b4a-4321-8fed-cba987654321 has no owning collection", null));
+        eq(a, b, "different UUIDs, same fingerprint");
+        eq(a, List.of(logger, "Item {uuid} has no owning collection"), "message fingerprint");
+
+        // A log4j template: its parameters never reach the fingerprint.
+        String template = "A MetadataValue was attempted to construct with MetadataField for parameters: "
+            + "metadataschema: {}, metadataelement: {}, metadataqualifier: {}";
+        List<String> c = SentryScrubber.fingerprint(logged("org.dspace.content.MetadataValueServiceImpl", template,
+            "... metadataschema: relation, metadataelement: isParentOrgUnitOf, metadataqualifier: latest", null));
+        List<String> d = SentryScrubber.fingerprint(logged("org.dspace.content.MetadataValueServiceImpl", template,
+            "... metadataschema: relation, metadataelement: isChildOrgUnitOf, metadataqualifier: x", null));
+        eq(c, d, "template, not the formatted message");
+        check(!a.equals(c), "different messages, different fingerprints");
+
+        // A missing assetstore file, logged as "get(" + id + ")": one group for every file.
+        String store = "org.dspace.storage.bitstore.DSBitStoreService";
+        List<String> e = SentryScrubber.fingerprint(logged(store, "get(95573120670657977013865923336617643081)",
+            "get(95573120670657977013865923336617643081)", thrownAt(new java.io.FileNotFoundException(
+                "/dspace/assetstore/95/57/31/95573120670657977013865923336617643081 (No such file or directory)"),
+                store, "get")));
+        List<String> f = SentryScrubber.fingerprint(logged(store, "get(64681197293964128862107042925917957586)",
+            "get(64681197293964128862107042925917957586)", thrownAt(new java.io.FileNotFoundException(
+                "/dspace/assetstore/64/68/11/64681197293964128862107042925917957586 (No such file or directory)"),
+                store, "get")));
+        eq(e, f, "different assetstore files, same fingerprint");
+        eq(e, List.of(store, "get({hex})", "java.io.FileNotFoundException", store + ".get"),
+           "exception fingerprint");
+
+        // Same log line, different exception or different place: different groups.
+        List<String> g = SentryScrubber.fingerprint(logged(store, "get(1)", "get(1)",
+            thrownAt(new IllegalStateException("x"), store, "get")));
+        check(!e.equals(g), "different exception class, different fingerprint");
+        List<String> h = SentryScrubber.fingerprint(logged(store, "get(1)", "get(1)",
+            thrownAt(new java.io.FileNotFoundException("x"), store, "put")));
+        check(!e.equals(h), "thrown elsewhere, different fingerprint");
+        List<String> wrapped = SentryScrubber.fingerprint(logged(store, "get(1)", "get(1)",
+            new RuntimeException("wrapped", thrownAt(new java.io.FileNotFoundException("x"), store, "get"))));
+        eq(wrapped, List.of(store, "get({n})", "java.lang.RuntimeException", "java.io.FileNotFoundException",
+                            store + ".get"), "cause chain and the innermost location");
+
+        // No message: the normalised exception message stands in for the template.
+        SentryEvent bare = new SentryEvent(thrownAt(new IllegalArgumentException(
+            "No item 0b7e7c1e-1b2a-4c3d-9e8f-0a1b2c3d4e5f for jan@example.org"), "org.dspace.Foo", "bar"));
+        eq(SentryScrubber.fingerprint(bare), List.of("", "No item {uuid} for [email]",
+            "java.lang.IllegalArgumentException", "org.dspace.Foo.bar"), "exception only, scrubbed");
+        eq(SentryScrubber.fingerprint(new SentryEvent()), null, "nothing to group by");
+
+        // scrubEvent sets it, from scrubbed text, and keeps one set elsewhere.
+        SentryEvent sent = SentryScrubber.scrubEvent(logged(logger, "Failed for ola@example.org in 12 ms",
+                                                            "Failed for ola@example.org in 12 ms", null));
+        eq(sent.getFingerprints(), List.of(logger, "Failed for [email] in {n} ms"), "set by scrubEvent");
+        SentryEvent own = logged(logger, "x", "x", null);
+        own.setFingerprints(List.of("mine"));
+        eq(SentryScrubber.scrubEvent(own).getFingerprints(), List.of("mine"), "explicit fingerprint kept");
     }
 
     static void settings() {
