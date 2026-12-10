@@ -38,8 +38,27 @@
 	}
 }
 
-{$CADDY_SITE_ADDRESS} {
+# The site: the public address plus optional aliases (CADDY_HOST_ALIASES, more
+# host names of the same repository; with a real domain Caddy gets their
+# certificates too).
+{$CADDY_SITE_ADDRESS} {$CADDY_HOST_ALIASES} {
 	encode zstd gzip
+
+	# Pages of the web interface asked for under any host name other than the
+	# one of DSPACE_PUBLIC_URL (an alias, the server's IP address, a second
+	# domain) are redirected there with 301. The Angular UI renders on the
+	# server (SSR) only for the host of its base URL (upstream's allowedHosts);
+	# for any other host it sends the bare client-side page, so robots, Google
+	# Scholar included, would get no content and no citation_* meta tags, and
+	# the same page would be indexed under two addresses. Only GET/HEAD of the
+	# UI: /server (REST, OAI-PMH), /mcp and /cronicle are served under any host
+	# name, so services that call the REST API by an internal name keep working.
+	# The host is compared without the port. "{http.request.host}" never holds
+	# a quote, so it is safe inside the expression.
+	@noncanonical_host {
+		method GET HEAD
+		expression `!("{$DSPACE_PUBLIC_URL}" == "http://" + {http.request.host} || "{$DSPACE_PUBLIC_URL}".startsWith("http://" + {http.request.host} + ":") || "{$DSPACE_PUBLIC_URL}".startsWith("http://" + {http.request.host} + "/") || "{$DSPACE_PUBLIC_URL}" == "https://" + {http.request.host} || "{$DSPACE_PUBLIC_URL}".startsWith("https://" + {http.request.host} + ":") || "{$DSPACE_PUBLIC_URL}".startsWith("https://" + {http.request.host} + "/"))`
+	}
 
 	# REST API, OAI-PMH, sitemaps, signposting
 	handle /server* {
@@ -87,6 +106,7 @@
 	# them instead of caching them for a week. Plain has no such paths.
 	@site_assets path /assets/i18n/* /assets/images/dspace-logo.svg /assets/dspace/images/*
 	handle @site_assets {
+		redir @noncanonical_host {$DSPACE_PUBLIC_URL}{uri} 301
 		import ui_security_headers
 		reverse_proxy ui:4000 {
 			header_down Cache-Control "no-cache"
@@ -95,6 +115,7 @@
 
 	# The web interface (server-side rendering)
 	handle {
+		redir @noncanonical_host {$DSPACE_PUBLIC_URL}{uri} 301
 		import ui_security_headers
 		reverse_proxy ui:4000
 	}

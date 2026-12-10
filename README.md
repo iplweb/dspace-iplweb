@@ -223,6 +223,12 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
   per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.
+- **One address for the web interface.** Pages asked for under another host
+  name (an alias in `CADDY_HOST_ALIASES`, the server's IP address) are
+  redirected with 301 to `DSPACE_PUBLIC_URL`. Upstream renders pages on the
+  server only for its configured host, so robots (Google Scholar too) would
+  otherwise get an empty page without `citation_*` tags. The REST API and
+  OAI-PMH answer under any host name, as upstream.
 - **Backups** with `make backup`.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
