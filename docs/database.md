@@ -10,7 +10,10 @@ They come from two optional, git-ignored files that only the db service reads:
 | `postgres/postgresql.env` | `make db-autotune` | rewritten **whole** on every run |
 | `postgres/postgresql.local.env` | you | never touched by the tooling; wins |
 
-Without them PostgreSQL runs with its defaults. The db service does **not** read
+Without them PostgreSQL runs with its defaults, except `jit = off`, which the
+wrapper sets unless one of the files sets `POSTGRESQL_CONF_jit` (JIT compilation
+costs tens of milliseconds and pays off only for long analytical queries, not for
+DSpace's short ones). The db service does **not** read
 `.env` (it gets only `POSTGRES_PASSWORD` and the resource limits from it), so it
 does not see the other secrets and is not recreated when unrelated `.env`
 settings change. `POSTGRESQL_CONF_*` lines in `.env` have no effect.
