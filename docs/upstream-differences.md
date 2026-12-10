@@ -38,6 +38,7 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `13469-authn-login-auth-cookie.patch` | `POST /api/authn/login` can also return the auth token in the `Authorization-cookie` ([below](#login-token-in-the-authorization-cookie)) | issue [#13469](https://github.com/DSpace/DSpace/issues/13469), [PR 13470](https://github.com/DSpace/DSpace/pull/13470) | `rest.authn.login.allow-auth-cookie` (`false`) |
 | `11521-fold-diacritics-facet-prefix.patch` | facet search and browse "starts with" ignore diacritics, including letters such as `ł`, `ø`, `đ`, `ß`: *lodz* finds *Łódź* ([below](#diacritics-folded-in-facet-search-and-browse)) | issue [#11521](https://github.com/DSpace/DSpace/issues/11521); not yet proposed upstream (no PR) | `discovery.fold-diacritics` (`true`; **differs from upstream**, needs a reindex) |
 | `bitstream-inline-mime-case.patch` | the bitstream `Content-Disposition` deny-list (formats never served inline, such as HTML/XML/JavaScript) is matched case-insensitively, so a mixed-case MIME Type cannot bypass it ([below](#bitstream-inline-mime-type-matched-case-insensitively)) | security hardening; not yet proposed upstream (no PR) | none (behaviour only, more restrictive) |
+| `metadata-security-once-per-item.patch` | hidden metadata fields (such as `dc.description.provenance`) are checked once per field and the item edit permission once per item, instead of once per value ([below](#hidden-metadata-checked-once-per-item)) | performance fix; not proposed upstream | none (same output, faster) |
 
 The integration tests of the pull requests stay upstream; the patches carry
 only the main code and configuration. The exception is
@@ -191,6 +192,32 @@ outside that policy, so the deny-list is the control that matters here.
 
 **When to remove it:** once a DSpace release matches the inline deny-list
 case-insensitively (to be reported upstream).
+
+### Hidden metadata checked once per item
+
+**What.** Before the REST API returns an item's metadata, it filters out fields
+hidden by `metadata.hide.*` (in the default configuration
+`dc.description.provenance`). A hidden field stays visible to administrators and
+to users who can edit the item. Upstream asks both questions again for every
+value of a hidden field: an item has several provenance values, and the edit
+check alone walks the item, its collection and every parent community, with a
+resource policy query at each step. The answer cannot change while one item's
+metadata is filtered.
+
+**How.** The patch remembers, for one filtering call, the answer per field and
+computes the edit permission at most once, only when a hidden field is present.
+Who sees which field does not change.
+
+**Effect.** Measured on a copy of a real repository (about 3.7 provenance
+values per item): 70% fewer resource policy queries (an anonymous search page
+of 40 items: 208 instead of 672), anonymous search of 40 items about 2× faster
+(170 → 83 ms), browse of 20 items about a third faster; administrators gain
+too (search of 40 items −42%). Every list of items gains, and so do OAI-PMH,
+RDF and IIIF, which filter metadata the same way. The fields returned to a guest
+and to an administrator were compared before and after and are identical.
+
+**When to remove it:** if a DSpace release caches this check itself (the build
+then fails, because the patch no longer applies).
 
 ## 2. Edits made during the build
 
