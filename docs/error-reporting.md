@@ -132,6 +132,29 @@ still send junk to the project, so:
   limit*); with GlitchTip, keep the event retention short
   (`GLITCHTIP_MAX_EVENT_LIFE_DAYS`) and watch the organization's event quota.
 
+## Grouping
+
+GlitchTip and Sentry group events into issues. By default they group by the
+title and the URL, so an error logged with an item's UUID, a file path or a
+request URL in it became a separate issue for every item, file or page. The
+backend therefore sets a *fingerprint* on every report
+(`SentryScrubber.fingerprint`):
+
+- the logger name;
+- the message template: log4j's format before its parameters are filled in
+  (`... metadataschema: {}, metadataelement: {}`). Messages built by string
+  concatenation are normalised instead: UUIDs become `{uuid}`, absolute file
+  paths `{path}`, long hex strings `{hex}`, numbers `{n}` and quoted values
+  `'{str}'`;
+- the exception classes (the cause chain) and the class and method in
+  `org.dspace`/`pl.iplweb` code where the innermost exception was thrown
+  (without line numbers, so a new release keeps the same issues).
+
+Without a log message the normalised exception message stands in for the
+template. The fingerprint is built from scrubbed text and contains no
+personal data. An issue's title still shows the first event's message; the
+individual events keep their full (scrubbed) messages.
+
 ## How it is built
 
 - **Backend** (`images/backend`): the Sentry Java SDK with its log4j2
