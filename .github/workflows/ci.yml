@@ -75,6 +75,12 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright-core install --with-deps chromium
           npm test
+      - name: UI Content-Security-Policy (injected inline handlers blocked, the stylesheet's onload allowed, in headless Chromium)
+        working-directory: images/frontend/csp
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+          npm test
 
   compose:
     runs-on: ubuntu-24.04

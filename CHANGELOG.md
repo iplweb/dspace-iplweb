@@ -53,6 +53,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
 
+- The web interface's Content-Security-Policy (`proxy/Caddyfile`) no longer
+  allows inline event handlers wholesale: `script-src-attr 'unsafe-inline'` is
+  replaced by `'unsafe-hashes'` and the hash of the one handler the Angular UI
+  needs, the `onload="this.media='all'"` of its async-loaded stylesheet. An
+  injected `<img src=x onerror=...>` that reached the page is now blocked by
+  the browser instead of running. The frontend image build fails if the built
+  UI gains any other inline handler (`images/frontend/csp/`); tested in headless
+  Chromium. dspace-plain-frontend sends its own policy and is not affected.
 - Visual HTML editor (*Site texts*, *End user agreement*, *News*): stored
   HTML is now parsed in an inert document. The editor compared and cleaned
   the stored value in an element of the page's own document, where markup

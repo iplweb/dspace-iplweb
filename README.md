@@ -218,8 +218,8 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **HTTPS out of the box** (Caddy) or behind your own proxy.
 - **Security headers on the web interface.** The proxy sends a
   Content-Security-Policy that keeps the interface's scripts, styles, fonts and
-  connections on its own origin (so injected markup or a `javascript:` link
-  cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
+  connections on its own origin (so injected markup, an inline event handler
+  such as `onerror=` or a `javascript:` link cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
   per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.

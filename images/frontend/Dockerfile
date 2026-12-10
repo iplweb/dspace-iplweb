@@ -105,6 +105,11 @@ RUN node /tmp/error-reporting/build.js /app
 ENV NODE_OPTIONS="--max_old_space_size=4096"
 RUN npm run build:prod \
     && node /tmp/appearance/post-build.js /app
+# The proxy's Content-Security-Policy allows only the inline event handlers
+# listed in csp/inline-handlers.json (script-src-attr in proxy/Caddyfile); fail
+# here rather than ship a UI whose handler the browser would block.
+COPY csp/check-inline-handlers.js csp/inline-handlers.json /tmp/csp/
+RUN node /tmp/csp/check-inline-handlers.js /app/dist/browser
 
 FROM docker.io/node:${NODE_VERSION}-alpine
 ARG DSPACE_VERSION
