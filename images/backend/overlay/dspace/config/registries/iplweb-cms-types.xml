@@ -40,6 +40,13 @@
     <dc-type>
         <schema>dspace</schema>
         <element>cms</element>
+        <qualifier>robots</qualifier>
+        <scope_note>Text of /robots.txt served by dspace-plain-frontend, one value without a language; {sitemap} stands for the sitemap index address; empty: the standard rules (dspace-iplweb, docs/site.md)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
         <qualifier>seeded</qualifier>
         <scope_note>Texts copied once from site/ into the Site metadata, one value "field:language" each (dspace-iplweb, SeedSiteTexts); not shown anywhere</scope_note>
     </dc-type>
