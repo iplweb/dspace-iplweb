@@ -259,6 +259,9 @@ services:
       - ANGULAR_URL
       - ACCESS_LOG
       - TZ
+      # 0 = no appearance designer for administrators (the site keeps the look
+      # from site/appearance); plain's iplweb theme, default on.
+      - APPEARANCE_DESIGNER
     # The same site/ directory as the Angular frontend (logo, favicon, texts,
     # translations, appearance seed).
     volumes:
