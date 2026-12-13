@@ -196,7 +196,7 @@ services:
     extends:
       file: frontend-choice.yml
       service: plain-${FRONTEND:-angular}
-    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.4}
+    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.6}
     restart: unless-stopped
     stop_grace_period: 20s
     environment:

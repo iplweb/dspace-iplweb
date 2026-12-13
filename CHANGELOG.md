@@ -14,7 +14,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   in the bar that *Site texts → Insert the standard bar* fills in. The plain
   service gets `CREDIT_DSPACE_IPLWEB=1`, so dspace-plain says "with
   dspace-iplweb improvements and the dspace-plain front end" once its image
-  has the setting (dspace-plain-frontend after 0.1.4). A custom bottom bar
+  has the setting (dspace-plain-frontend 0.1.6). A custom bottom bar
   (`dspace.cms.footer-bottom`) still replaces the whole line.
 - The stock submission form in Polish: every label, hint and "required"
   message of the forms of the default submission (`traditionalpageone`,
@@ -64,6 +64,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- dspace-plain-frontend 0.1.6 (`PLAIN_VERSION`, `PLAIN_IMAGE`): submission form
+  labels, hints and list entries in the interface language; portal plugin
+  `iplweb-portal` (home page like a repository portal: top bar, banner with
+  search, counters, collection cards, recent items, browse and authors boxes,
+  footer columns), collapsed admin sidebar as an icon rail, header search kept
+  usable on narrow screens, footer credit (`CREDIT_DSPACE_IPLWEB`).
 - Faster image builds, same images (the `/dspace` tree of the backend and the
   `/app` tree of the UI are identical file for file): the UI's npm installs
   depend only on the package files, so a change to the overlay or a build
