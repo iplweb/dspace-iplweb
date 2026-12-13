@@ -64,6 +64,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- Backend patch `metadata-security-once-per-item.patch`: the check of hidden
+  metadata fields (such as `dc.description.provenance`) runs once per field and
+  the item edit permission once per item, instead of once per value. Search and
+  browse lists are up to 2× faster (70% fewer resource policy queries); the
+  fields returned are the same. See [docs/upstream-differences.md](docs/upstream-differences.md#hidden-metadata-checked-once-per-item).
 - Faster image builds, same images (the `/dspace` tree of the backend and the
   `/app` tree of the UI are identical file for file): the UI's npm installs
   depend only on the package files, so a change to the overlay or a build
