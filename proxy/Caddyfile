@@ -68,6 +68,27 @@
 		expression `!("{$DSPACE_PUBLIC_URL}" == "http://" + {http.request.host} || "{$DSPACE_PUBLIC_URL}".startsWith("http://" + {http.request.host} + ":") || "{$DSPACE_PUBLIC_URL}".startsWith("http://" + {http.request.host} + "/") || "{$DSPACE_PUBLIC_URL}" == "https://" + {http.request.host} || "{$DSPACE_PUBLIC_URL}".startsWith("https://" + {http.request.host} + ":") || "{$DSPACE_PUBLIC_URL}".startsWith("https://" + {http.request.host} + "/"))`
 	}
 
+	# robots.txt comes from the web interface (dspace-plain-frontend: the text
+	# administrators edit in Site texts, else its standard rules). While the
+	# interface does not answer (not started yet, restarting, down), robots
+	# get these standard rules instead of a 502, so a short outage never reads
+	# as "crawl nothing" or as a broken file. Only robots.txt: other requests
+	# keep Caddy's own error.
+	handle_errors 502 503 504 {
+		@robots_fallback path /robots.txt
+		handle @robots_fallback {
+			header Content-Type "text/plain; charset=utf-8"
+			header Cache-Control "max-age=60"
+			respond `User-agent: *
+Disallow: /search
+Disallow: /_plain/
+Disallow: /statistics/
+
+Sitemap: {$DSPACE_PUBLIC_URL}/server/sitemaps/sitemap_index.xml
+` 200
+		}
+	}
+
 	# REST API, OAI-PMH, sitemaps, signposting
 	handle /server* {
 		reverse_proxy backend:8080

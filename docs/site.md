@@ -123,6 +123,7 @@ it appears, which languages are filled in, and a *View on site* link:
 | Privacy statement | `/info/privacy` | `dspace.cms.privacy-statement` | visual |
 | End user agreement | `/info/end-user-agreement` (accepted when creating an account) | `dc.rights` | visual |
 | Deposit licence | licence step of a new submission (collections without their own licence) | `dspace.cms.deposit-license` | plain text |
+| robots.txt (rules for search engines) | `/robots.txt`; `FRONTEND=plain` only | `dspace.cms.robots` | plain text, one for all languages |
 
 Each text has one value per UI language (`UI_LANGUAGES`), one tab per language
 in the editor. Which value is used: the one in the reader's UI language, else
@@ -223,7 +224,7 @@ When does a change show up:
 The values are stored on the DSpace *Site* object (`/server/api/core/sites`), so
 they are kept in database backups and are public, like the pages they feed.
 The stack defines the `dspace.cms.privacy-statement`, `dspace.cms.deposit-license`,
-`dspace.cms.footer-bottom` and `dspace.cms.seeded` fields (backend image, registry file
+`dspace.cms.footer-bottom`, `dspace.cms.robots` and `dspace.cms.seeded` fields (backend image, registry file
 `iplweb-cms-types.xml`, loaded at every start).
 
 How it works: the *Site texts* page and its editor are a frontend overlay

@@ -8,6 +8,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- robots.txt edited by administrators: the new Site field `dspace.cms.robots`
+  (registry `iplweb-cms-types.xml`), shown by dspace-plain as *Site texts →
+  robots.txt* once its image has it (dspace-plain-frontend after 0.1.6);
+  `{sitemap}` stands for the sitemap index address, empty means the standard
+  rules. The Angular UI keeps its own robots.txt.
+- The proxy answers `/robots.txt` with the standard rules (search, plain's
+  own pages and statistics closed, the sitemap) while the web interface does
+  not answer (502/503/504), so robots never get an error for it during a start
+  or restart; every other request keeps the proxy's error.
 - Usage statistics get a country and city again: the backend downloads an IP
   geolocation database to the new `geoip` volume (at start when it is missing
   or older than 40 days, and monthly by the new Cronicle task *geoip-update*)

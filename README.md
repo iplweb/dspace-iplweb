@@ -128,6 +128,13 @@ the unmodified upstream release tags, and everything below is added on top.
   the "DSpace software copyright" bar), privacy statement, end user agreement and
   deposit licence are edited in a WYSIWYG editor, under human-readable names.
   The texts are prefilled in Polish and English.
+- **robots.txt edited in the UI** (dspace-plain): *Site texts → robots.txt*
+  replaces the standard rules, e.g. with `Disallow: /` on a test or temporary
+  server, without touching files; `{sitemap}` stands for the sitemap address.
+  Empty: the standard rules. While the interface does not answer, the proxy
+  serves the standard rules itself instead of a 502. Needs a dspace-plain
+  image after 0.1.6 (field `dspace.cms.robots`, see
+  [docs/site.md](docs/site.md#texts-administrators-edit-in-the-ui)).
 - **Statistics pages readable in every theme.** Standard DSpace paints white
   table rows under dark themes; here they follow the theme.
 - **Quick search** from any page: press `/` or click the magnifier. A dialog
