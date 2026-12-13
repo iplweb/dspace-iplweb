@@ -8,6 +8,10 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- `APPEARANCE_DESIGNER=0` reaches the plain frontend: a site whose look is
+  fixed by `site/appearance` can hide the appearance designer from
+  administrators.
+
 - Submission form: *Polish* (`pl`) in the *Language* list (upstream has
   none), so Polish works can be described and imported with
   `dc.language.iso = pl`.

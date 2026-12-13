@@ -474,6 +474,15 @@ and dark mode:
 Always look at `/statistics` and an item's statistics too: the tables there
 show a palette leak first. A palette with a contrast warning is not shipped.
 
+## Turning the designer off
+
+A site whose look is fixed by `site/appearance` (a look made for one customer,
+for example) can hide the designer: `APPEARANCE_DESIGNER=0` in `.env`, then
+`make up`. With the plain frontend (`FRONTEND=plain`) the *Appearance* page
+and its menu entry disappear for administrators; the site keeps the seed look,
+or the theme published earlier, if any. Remove the setting to bring the
+designer back.
+
 ## TODO
 
 - Per-preset sample images for the gallery look (the gallery and card results
