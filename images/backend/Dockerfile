@@ -96,12 +96,13 @@ RUN for line in 'filter.plugins = JPEG Thumbnail' 'filter.plugins = PDFBox JPEG 
         -e 's|^filter.plugins = PDFBox JPEG Thumbnail$|filter.plugins = ImageMagick PDF Thumbnail|' \
         -e 's|^thumbnail.maxwidth  = 175$|thumbnail.maxwidth  = 600|' \
         -e 's|^thumbnail.maxheight = 175$|thumbnail.maxheight = 800|' \
-        -e 's|^# \(org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/bin\)$|\1|' \
+        -e 's|^# org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/bin$|org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/local/lib/dspace-imagemagick|' \
         -e 's|^# \(org.dspace.app.mediafilter.ImageMagickThumbnailFilter.flatten = true\)$|\1|' \
         -e 's|^# \(org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144\)$|\1|' \
         dspace.cfg \
     && grep -qx 'filter.plugins = ImageMagick PDF Thumbnail' dspace.cfg \
     && grep -qx 'thumbnail.maxheight = 800' dspace.cfg \
+    && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/local/lib/dspace-imagemagick' dspace.cfg \
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144' dspace.cfg
 # dspace-iplweb: fields for published works in the stock submission form
 # (docs/site.md#submission-forms-fields-for-published-works); xmllint checks
@@ -128,10 +129,19 @@ FROM docker.io/eclipse-temurin:${JDK_VERSION}
 # host: needed by bin/make-handle-config; curl: healthcheck;
 # imagemagick + ghostscript: thumbnails of PDFs and images (filter-media, see
 # the thumbnail settings below; ImageMagick 7's default policy reads PDF).
+# DSpace (im4java) runs "magick" with -auto-orient before the input file,
+# which ImageMagick 7's magick refuses ("no images found"); its search path is
+# a directory where magick and convert run convert, which still takes the
+# ImageMagick 6 argument order.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends host curl imagemagick ghostscript \
     && rm -rf /var/lib/apt/lists/* \
-    && convert -version >/dev/null && gs --version >/dev/null
+    && convert -version >/dev/null && gs --version >/dev/null \
+    && mkdir /usr/local/lib/dspace-imagemagick \
+    && for n in convert magick; do \
+        printf '#!/bin/sh\nexec /usr/bin/convert "$@"\n' > /usr/local/lib/dspace-imagemagick/$n; \
+        chmod 755 /usr/local/lib/dspace-imagemagick/$n; \
+    done
 ARG DSPACE_VERSION
 ARG STACK_VERSION
 LABEL org.opencontainers.image.title="dspace-iplweb backend" \
