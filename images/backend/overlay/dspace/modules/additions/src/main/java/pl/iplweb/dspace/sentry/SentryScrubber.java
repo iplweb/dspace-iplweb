@@ -32,6 +32,11 @@ import io.sentry.protocol.SentryTransaction;
  * authorization and forwarding headers, the user. Dropped: client errors
  * DSpace logs at ERROR (HTTP 4xx, e.g. 422), authorization failures and
  * clients that went away mid-response.
+ * <p>
+ * Grouping: every event gets a fingerprint ({@link #fingerprint}) built from
+ * the logger, the log message template and the exception, with identifiers
+ * (UUIDs, numbers, file paths, quoted values) replaced by placeholders, so one
+ * error logged for many objects or URLs is one issue, not one per object.
  */
 public final class SentryScrubber {
 
@@ -86,6 +91,15 @@ public final class SentryScrubber {
      */
     private static final Pattern IGNORED_MESSAGES =
         Pattern.compile("^Cannot retrieve ORCID access token: missing required parameters");
+    /** Identifiers in messages, replaced in fingerprints (see {@link #normalize}). */
+    private static final Pattern QUOTED_SINGLE = Pattern.compile("'[^'\\n]{1,500}'");
+    private static final Pattern QUOTED_DOUBLE = Pattern.compile("\"[^\"\\n]{1,500}\"");
+    private static final Pattern FILE_PATH =
+        Pattern.compile("(?<![\\w:/.{}])/(?:[\\w.@+-]+/)+[\\w.@+-]*");
+    private static final Pattern HEX = Pattern.compile("\\b[0-9a-fA-F]{16,}\\b");
+    private static final Pattern DIGITS = Pattern.compile("\\d+");
+    /** Packages whose stack frames are our code, for the location part of a fingerprint. */
+    private static final String[] IN_APP_PREFIXES = {"org.dspace.", "pl.iplweb."};
     /** DSpace logs some client errors at ERROR: "... (status:422)". */
     private static final Pattern CLIENT_ERROR_STATUS = Pattern.compile("\\(status:4\\d\\d\\)");
 
@@ -199,7 +213,89 @@ public final class SentryScrubber {
             }
         }
         scrubCommon(event);
+        if (event.getFingerprints() == null || event.getFingerprints().isEmpty()) {
+            event.setFingerprints(fingerprint(event));
+        }
         return event;
+    }
+
+    /**
+     * Text with what varies between occurrences of the same error replaced:
+     * quoted values ({str}), UUIDs ({uuid}), absolute file paths ({path}, e.g.
+     * assetstore files), long hex strings ({hex}) and numbers ({n}).
+     */
+    public static String normalize(String text) {
+        if (text == null) {
+            return null;
+        }
+        String result = QUOTED_SINGLE.matcher(text).replaceAll("'{str}'");
+        result = QUOTED_DOUBLE.matcher(result).replaceAll("\"{str}\"");
+        result = UUID.matcher(result).replaceAll("{uuid}");
+        result = FILE_PATH.matcher(result).replaceAll("{path}");
+        result = HEX.matcher(result).replaceAll("{hex}");
+        return DIGITS.matcher(result).replaceAll("{n}");
+    }
+
+    /**
+     * The grouping key of an event (Sentry/GlitchTip "fingerprint"; it replaces
+     * the default grouping by title and URL, which splits an error into one
+     * issue per object): the logger, the message template (log4j's format
+     * before its parameters are filled in, normalised in case the message was
+     * built by string concatenation), the exception classes and the place in
+     * our code where the innermost exception was thrown. Without a message,
+     * the normalised exception message stands in for the template. Built from
+     * scrubbed text, so it carries no personal data. Null when the event has
+     * neither a message nor an exception (default grouping).
+     */
+    public static List<String> fingerprint(SentryEvent event) {
+        Message message = event.getMessage();
+        String template = null;
+        if (message != null) {
+            template = message.getMessage() != null ? message.getMessage() : message.getFormatted();
+        }
+        List<String> parts = new ArrayList<>();
+        parts.add(event.getLogger() == null ? "" : event.getLogger());
+        Throwable throwable = event.getThrowable();
+        if (throwable != null) {
+            Throwable innermost = throwable;
+            int depth = 0;
+            for (Throwable t = throwable; t != null && depth++ < 20; t = t.getCause() == t ? null : t.getCause()) {
+                parts.add(t.getClass().getName());
+                innermost = t;
+            }
+            if (template == null) {
+                template = scrub(throwable.getMessage());
+            }
+            parts.add(location(innermost));
+        } else if (event.getExceptions() != null && !event.getExceptions().isEmpty()) {
+            for (SentryException exception : event.getExceptions()) {
+                parts.add(exception.getModule() == null ? String.valueOf(exception.getType())
+                              : exception.getModule() + "." + exception.getType());
+            }
+            if (template == null) {
+                template = event.getExceptions().get(event.getExceptions().size() - 1).getValue();
+            }
+        } else if (template == null) {
+            return null;
+        }
+        parts.add(1, template == null ? "" : normalize(template));
+        return parts;
+    }
+
+    /** "class.method" of the first frame in our code (else the top frame), without line numbers. */
+    private static String location(Throwable throwable) {
+        StackTraceElement[] frames = throwable.getStackTrace();
+        if (frames == null || frames.length == 0) {
+            return "";
+        }
+        for (StackTraceElement frame : frames) {
+            for (String prefix : IN_APP_PREFIXES) {
+                if (frame.getClassName().startsWith(prefix)) {
+                    return frame.getClassName() + "." + frame.getMethodName();
+                }
+            }
+        }
+        return frames[0].getClassName() + "." + frames[0].getMethodName();
     }
 
     /** beforeSendTransaction: the transaction without personal data. */

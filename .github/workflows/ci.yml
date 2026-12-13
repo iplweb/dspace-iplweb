@@ -75,6 +75,12 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright-core install --with-deps chromium
           npm test
+      - name: UI Content-Security-Policy (injected inline handlers blocked, the stylesheet's onload allowed, in headless Chromium)
+        working-directory: images/frontend/csp
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+          npm test
 
   compose:
     runs-on: ubuntu-24.04
@@ -156,3 +162,7 @@ jobs:
           files: docker-compose.yml
           targets: solr,backend,cron,configurator
           set: ${{ steps.set.outputs.set }}
+      # What the builds used, for the threshold of free-disk.sh.
+      - name: Disk usage after the builds
+        if: always()
+        run: df -h /

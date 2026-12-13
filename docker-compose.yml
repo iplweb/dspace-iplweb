@@ -24,6 +24,10 @@ x-dspace-env: &dspace-env
   proxies__P__trusted__P__ipranges: ${DSPACE_NET_SUBNET:-172.31.250.0/24}
   LOGGING_CONFIG: /dspace/config/log4j2-container.xml
   TZ: ${TZ:-Europe/Warsaw}
+  # Vocabulary of the stock form's subject keywords and of the hierarchical
+  # browse (docs/site.md#subject-vocabulary). Unset = srsc (upstream's, and an
+  # installation from before the setting); .env.example: dyscypliny.
+  SUBJECT_VOCABULARY: ${SUBJECT_VOCABULARY:-srsc}
 
 services:
   db:
@@ -171,6 +175,9 @@ services:
       # Server-side rendering talks to the API inside the network.
       DSPACE_REST_SSRBASEURL: http://backend:8080/server
       UI_INSTANCES: ${UI_INSTANCES:-2}
+      # The "browse tree" of the Subject search filter follows the backend's
+      # subject vocabulary (SUBJECT_VOCABULARY, docs/site.md#subject-vocabulary).
+      DSPACE_VOCABULARIES_0_VOCABULARY: ${DSPACE_VOCABULARIES_0_VOCABULARY:-${SUBJECT_VOCABULARY:-srsc}}
     # Per-installation content (logo, texts, CSS, ...), applied at every start.
     volumes:
       - ${SITE_DIR:-./site}:/site:ro
@@ -208,6 +215,9 @@ services:
       - WORKERS=${UI_INSTANCES:-2}
       # X-Forwarded-* come from Caddy, on the stack's network.
       - TRUST_PROXY=private
+      # Footer: "... LYRASIS with dspace-iplweb improvements and the
+      # dspace-plain front end" (plain's README, "Configuration").
+      - CREDIT_DSPACE_IPLWEB=1
       # The UI settings of the Angular frontend that plain reads under another
       # name (empty = plain's default).
       - PAGE_SIZE=${DSPACE_SEARCH_PAGESIZE:-}
@@ -380,6 +390,12 @@ services:
       # Caddy site address: the public URL (automatic HTTPS for a real domain).
       # For a local test use e.g. CADDY_SITE_ADDRESS=:80 with HTTP_PORT=8088.
       CADDY_SITE_ADDRESS: ${CADDY_SITE_ADDRESS:-${DSPACE_PUBLIC_URL}}
+      # More host names of the repository (e.g. www.repozytorium.example.edu.pl),
+      # space-separated; their UI pages are redirected to DSPACE_PUBLIC_URL with
+      # 301 (proxy/Caddyfile, docs/configuration.md#host-name-aliases).
+      CADDY_HOST_ALIASES: ${CADDY_HOST_ALIASES:-}
+      # The canonical address: UI pages asked for under another host go there.
+      DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL:?set DSPACE_PUBLIC_URL in .env}
       # Extra origins for the UI Content-Security-Policy (proxy/Caddyfile),
       # empty by default. Set CADDY_CSP_CONNECT_EXTRA to an external
       # GlitchTip/Sentry host when SENTRY_DSN_FRONTEND points off-site, and the

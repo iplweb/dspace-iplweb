@@ -1,0 +1,12 @@
+{
+  "name": "dspace-iplweb-csp-test",
+  "private": true,
+  "description": "Tests of the web interface's Content-Security-Policy (proxy/Caddyfile) in a real browser (headless Chromium): inline handlers other than the allowed ones are blocked",
+  "license": "BSD-3-Clause",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

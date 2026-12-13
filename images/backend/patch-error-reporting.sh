@@ -1,21 +1,22 @@
 #!/bin/bash
-# Error reporting to Sentry/GlitchTip (docs/error-reporting.md), wired into the
-# upstream source tree before the Maven build. Each step checks the text it
-# expects and fails the build if upstream changed.
+# Error reporting to Sentry/GlitchTip (docs/error-reporting.md), wired into
+# DSpace in two steps. Each step checks the text it expects and fails the build
+# if upstream changed.
 #
-#   dspace/modules/additions/pom.xml  io.sentry:sentry-log4j2 (with the Sentry
-#                                     SDK) and log4j's plugin annotation
-#                                     processor for our IplwebSentry appender
-#   dspace/config/log4j2-container.xml (REST API) and log4j2-cli.xml (dspace
-#                                     CLI, Cronicle jobs): the appender, on the
-#                                     org.dspace and root loggers
+#   pom     dspace/modules/additions/pom.xml of the source tree, before the
+#           Maven build: io.sentry:sentry-log4j2 (with the Sentry SDK) and
+#           log4j's plugin annotation processor for our IplwebSentry appender
+#   config  log4j2-container.xml (REST API) and log4j2-cli.xml (dspace CLI,
+#           Cronicle jobs) of the installer's configuration, after the Maven
+#           build (which copies dspace/config there unchanged): the appender,
+#           on the org.dspace and root loggers
 #
 # The appender does nothing without SENTRY_DSN_BACKEND / SENTRY_DSN.
-# Usage: patch-error-reporting.sh <DSpace source dir> <sentry-java version>
+# Usage: patch-error-reporting.sh pom <DSpace source dir> <sentry-java version>
+#        patch-error-reporting.sh config <config dir>
 set -euo pipefail
 
-src="${1:?usage: patch-error-reporting.sh <source dir> <sentry version>}"
-sentry_version="${2:?sentry-java version}"
+usage='usage: patch-error-reporting.sh pom <source dir> <sentry version> | config <config dir>'
 mark='dspace-iplweb: error reporting'
 
 expect() {  # expect <file> <whole line, regular expression> <count>
@@ -27,6 +28,8 @@ expect() {  # expect <file> <whole line, regular expression> <count>
     fi
 }
 
+pom() {  # pom <source dir> <sentry-java version>
+local src="$1" sentry_version="$2" pom
 pom="$src/dspace/modules/additions/pom.xml"
 expect "$pom" '   </dependencies>' 1
 expect "$pom" '      <plugins>' 1
@@ -63,9 +66,13 @@ sed -i "s|^      <plugins>\$|\
          </plugin>|" "$pom"
 expect "$pom" ' *<artifactId>sentry-log4j2</artifactId>' 1
 expect "$pom" " *<!-- $mark: log4j plugin descriptor .*" 1
+echo "patch-error-reporting: additions pom patched (sentry-java $sentry_version)"
+}
 
+config() {  # config <config dir>
+local config="$1" xml f
 for xml in log4j2-container.xml log4j2-cli.xml; do
-    f="$src/dspace/config/$xml"
+    f="$config/$xml"
     expect "$f" '    </Appenders>' 1
     expect "$f" " *<AppenderRef ref='A1'/>" 2
     sed -i "s|^    </Appenders>\$|\
@@ -78,4 +85,11 @@ for xml in log4j2-container.xml log4j2-cli.xml; do
     expect "$f" " *<AppenderRef ref='Sentry'/>" 2
     expect "$f" " *<Appender name='Sentry' type='IplwebSentry'" 1
 done
-echo "patch-error-reporting: additions pom, log4j2-container.xml, log4j2-cli.xml patched (sentry-java $sentry_version)"
+echo "patch-error-reporting: log4j2-container.xml, log4j2-cli.xml patched"
+}
+
+case "${1:-}" in
+    pom) pom "${2:?$usage}" "${3:?$usage}" ;;
+    config) config "${2:?$usage}" ;;
+    *) echo "$usage" >&2; exit 1 ;;
+esac

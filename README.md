@@ -90,7 +90,9 @@ the unmodified upstream release tags, and everything below is added on top.
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
   *Ł* among the *L*s; the values themselves and filters on them are unchanged
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
-  reindex).
+  reindex). The Polish subject vocabulary (below) uses DSpace's own mechanism
+  on the same field as upstream's srsc (`dc.subject`), so it changes the values
+  new items get, not the schema or the interfaces.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
   10.1; our extra metadata is simply unused there.
 - **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
@@ -139,6 +141,15 @@ the unmodified upstream release tags, and everything below is added on top.
   subject "starts with" *L* lists *Łukasz* among the *L*s. Names are still
   shown as written. Needs a search reindex after upgrading (see
   [docs/upstream-differences.md](docs/upstream-differences.md#diacritics-folded-in-facet-search-and-browse)).
+- **Polish fields and disciplines instead of the Swedish subject categories.**
+  A new installation browses and describes works by the classification of the
+  regulation of 11 October 2022 (Dz.U. 2022 poz. 2202, 10 fields, 55
+  disciplines), as POL-on and BPP do: *Browse → By field and discipline*, the
+  *Subject* filter's tree and suggestions in the subject keywords of the stock
+  form. Official Polish names, the English one shown on hover. Upstream's
+  English srsc stays one setting away (`SUBJECT_VOCABULARY=srsc`, also what an
+  installation from before the setting keeps); see
+  [docs/site.md](docs/site.md#subject-vocabulary).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 
@@ -153,12 +164,27 @@ the unmodified upstream release tags, and everything below is added on top.
   hidden by default while the feeds and their autodiscovery tags stay, also in
   the server-rendered HTML (see [docs/follow.md](docs/follow.md)).
 - **Submission form for published works:** the stock form also takes the
-  DOI and a link to the work's record in BPP (two more types in the
-  *Identifiers* list: `dc.identifier.doi`, `dc.identifier.bpp`) and the
-  journal (`dc.relation.ispartof`, *Czasopismo* in Polish). They show in
-  OAI-PMH `oai_dc` as `dc:identifier` / `dc:relation` without configuration.
-  Installations with their own form add them with a few lines of XML (see
-  [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp)).
+  editors (`dc.contributor.editor`, *Redaktor*), the journal or book the work
+  appeared in (`dc.relation.ispartof`, *Czasopismo lub książka*), its volume,
+  issue and first and last page (`oaire.citation.volume`, `.issue`,
+  `.startPage`, `.endPage`), and the DOI and a link to the work's record in
+  BPP (two more types in the *Identifiers* list: `dc.identifier.doi`,
+  `dc.identifier.bpp`). The whole stock form is in Polish for Polish users:
+  labels, hints, "required" messages, and the entries of the type, language and
+  identifier lists (upstream has no Polish texts for it). All are fields of
+  DSpace's default registries except `dc.identifier.bpp` (added by the image);
+  no field is hidden by type. Citation export, OAI-PMH (`oai_dc`,
+  `oai_openaire`) and ORCID read them without configuration. Installations
+  with their own form keep it and add them with a few lines of XML (see
+  [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- **Credit in the footer.** The upstream line "DSpace software copyright ©
+  2002-… LYRASIS" (kept as it is, the BSD licence attribution) goes on with
+  "with [dspace-iplweb](https://dspace.iplweb.pl) improvements" in the Angular
+  UI, and "with dspace-iplweb improvements and the
+  [dspace-plain](https://github.com/iplweb/dspace-plain-frontend) front end"
+  in dspace-plain (`CREDIT_DSPACE_IPLWEB=1`, set in `docker-compose.yml`),
+  in Polish and English. "Insert the standard bar" in *Site texts* includes it;
+  a custom bottom bar replaces the whole line, as before.
 - **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
   with hover, focus and the current page marked. Header menus (language,
   login) open where there is room in every layout, browse lists by subject or
@@ -222,11 +248,17 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **HTTPS out of the box** (Caddy) or behind your own proxy.
 - **Security headers on the web interface.** The proxy sends a
   Content-Security-Policy that keeps the interface's scripts, styles, fonts and
-  connections on its own origin (so injected markup or a `javascript:` link
-  cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
+  connections on its own origin (so injected markup, an inline event handler
+  such as `onerror=` or a `javascript:` link cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
   per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.
+- **One address for the web interface.** Pages asked for under another host
+  name (an alias in `CADDY_HOST_ALIASES`, the server's IP address) are
+  redirected with 301 to `DSPACE_PUBLIC_URL`. Upstream renders pages on the
+  server only for its configured host, so robots (Google Scholar too) would
+  otherwise get an empty page without `citation_*` tags. The REST API and
+  OAI-PMH answer under any host name, as upstream.
 - **Backups** with `make backup`.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
@@ -234,7 +266,8 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **Optional error reporting** to GlitchTip or Sentry for the REST API,
   scheduled tasks, the browser and server-side rendering. It stays off until a
   DSN is pasted in the configurator, and personal data is removed
-  ([docs/error-reporting.md](docs/error-reporting.md)).
+  ([docs/error-reporting.md](docs/error-reporting.md)). Backend errors are
+  grouped by where they come from, not by the object or URL they hit.
 - **MCP server** for AI clients, acting as the logged-in DSpace user.
 - **Takeover of an existing DSpace 7/8/9** (`make adopt`): it finds the old
   installation and proposes the configuration. Then it moves the database,

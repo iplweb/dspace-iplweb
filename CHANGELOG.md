@@ -8,6 +8,45 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Footer credit: after the upstream "DSpace software copyright © 2002-…
+  LYRASIS" (unchanged), the Angular UI says "with dspace-iplweb improvements"
+  ("wraz z poprawkami dspace-iplweb", link to https://dspace.iplweb.pl), also
+  in the bar that *Site texts → Insert the standard bar* fills in. The plain
+  service gets `CREDIT_DSPACE_IPLWEB=1`, so dspace-plain says "with
+  dspace-iplweb improvements and the dspace-plain front end" once its image
+  has the setting (dspace-plain-frontend after 0.1.4). A custom bottom bar
+  (`dspace.cms.footer-bottom`) still replaces the whole line.
+- The stock submission form in Polish: every label, hint and "required"
+  message of the forms of the default submission (`traditionalpageone`,
+  `traditionalpagetwo`, the upload step's `bitstream-metadata`) and the
+  displayed values of their value pairs (types, languages, identifier types,
+  audio/video types) have Polish translations in
+  `images/frontend/i18n/pl.overrides.json5`, with the English text as the key
+  as the UIs look them up. Upstream DSpace has none. The Angular UI translates
+  the labels, hints and messages; dspace-plain also the list entries. Stored
+  values (`dc.type`, `dc.language.iso`) do not change; no schema change, no
+  reindex ([docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- The stock submission form (`traditionalpageone`) takes the editors
+  (`dc.contributor.editor`, repeatable, right after *Author*) and the volume,
+  issue and first and last page of the work (`oaire.citation.volume`,
+  `.issue`, `.startPage`, `.endPage`, after the journal), with Polish labels in
+  the Angular UI. The journal field (`dc.relation.ispartof`) is now *Journal or
+  book* (*Czasopismo lub książka*), as it is also the book of a chapter. No
+  field is hidden by type. All are fields of DSpace's default registries; no
+  schema change, no reindex. Installations without their own
+  `submission-forms.xml` get them with the new backend image; those with their
+  own keep it unchanged (the XML to add is in
+  [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- Polish fields and disciplines of science and the arts (regulation of
+  11 October 2022, Dz.U. 2022 poz. 2202, consolidated Dz.U. 2025 poz. 211) as a
+  controlled vocabulary, `dyscypliny`: Polish names with the English ones as
+  notes, POL-on codes as ids. New setting `SUBJECT_VOCABULARY` (`.env`): the
+  vocabulary of the stock form's subject keywords (`dc.subject`) and of the
+  hierarchical browse. `.env.example` sets `dyscypliny` for new installations;
+  unset means upstream's `srsc`, so existing installations (and `make adopt`)
+  keep it. Translations for Angular (built in) and dspace-plain
+  (`site.example/i18n/{pl,en}.json`). No schema change, no reindex
+  ([docs/site.md](docs/site.md#subject-vocabulary)).
 - Security headers on the web interface (`proxy/Caddyfile`): a
   Content-Security-Policy that keeps the UI's scripts, styles, fonts and
   connections on its own origin — a backstop that stops injected markup or a
@@ -30,6 +69,25 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   the item edit permission once per item, instead of once per value. Search and
   browse lists are up to 2× faster (70% fewer resource policy queries); the
   fields returned are the same. See [docs/upstream-differences.md](docs/upstream-differences.md#hidden-metadata-checked-once-per-item).
+- Faster image builds, same images (the `/dspace` tree of the backend and the
+  `/app` tree of the UI are identical file for file): the UI's npm installs
+  depend only on the package files, so a change to the overlay or a build
+  script no longer re-runs `npm ci`; Angular's build cache is kept between
+  builds; the backend's configuration edits and the overlay's `dspace/config`
+  are applied to the Maven build's installer after the build, so a
+  configuration change no longer recompiles DSpace; package installs (ant,
+  xmllint, curl, PM2) come before the layers that change. CI skips deleting
+  preinstalled SDKs when the runner has enough free disk.
+- Proxy: pages of the web interface asked for under a host name other than
+  the one of `DSPACE_PUBLIC_URL` (an alias, the server's IP address) are
+  redirected with 301 to `DSPACE_PUBLIC_URL`. The Angular UI renders on the
+  server only for its own host and fell back to the bare client-side page for
+  any other, so robots (Google Scholar too) got no content and no
+  `citation_*` meta tags there. New `CADDY_HOST_ALIASES` in `.env` adds host
+  names (with certificates) to the site. `/server`, `/mcp` and `/cronicle` are
+  not redirected. Behind another reverse proxy, it must pass the `Host` header
+  (`proxy_set_header Host $host`, as documented) or the UI redirects to
+  itself. See [docs/configuration.md](docs/configuration.md#host-name-aliases).
 - PostgreSQL runs with `jit = off` by default (`postgres/entrypoint.sh`).
   DSpace's queries are short; once a Hibernate query's estimated cost crosses
   `jit_above_cost` (e.g. the item-mapper count of a collection on a repository
@@ -58,6 +116,24 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
 
+- Error reporting (backend): one error logged for many objects is now one
+  issue in GlitchTip/Sentry instead of one per object. Every report carries a
+  fingerprint made of the logger, the log message template (before its
+  parameters are filled in), the exception classes and the place in DSpace
+  code where it was thrown; UUIDs, numbers, file paths and quoted values in
+  messages built by string concatenation are replaced by placeholders. The
+  default grouping (title and request URL) split, for example, a missing
+  metadata field into one issue per item page and a missing assetstore file
+  into one issue per file, which could also use up the event quota. See
+  [docs/error-reporting.md](docs/error-reporting.md#grouping).
+- The web interface's Content-Security-Policy (`proxy/Caddyfile`) no longer
+  allows inline event handlers wholesale: `script-src-attr 'unsafe-inline'` is
+  replaced by `'unsafe-hashes'` and the hash of the one handler the Angular UI
+  needs, the `onload="this.media='all'"` of its async-loaded stylesheet. An
+  injected `<img src=x onerror=...>` that reached the page is now blocked by
+  the browser instead of running. The frontend image build fails if the built
+  UI gains any other inline handler (`images/frontend/csp/`); tested in headless
+  Chromium. dspace-plain-frontend sends its own policy and is not affected.
 - Visual HTML editor (*Site texts*, *End user agreement*, *News*): stored
   HTML is now parsed in an inert document. The editor compared and cleaned
   the stored value in an element of the page's own document, where markup
@@ -155,7 +231,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   New metadata field `dc.identifier.bpp` (registry file `iplweb-types.xml`,
   loaded at every start). Installations with their own
   `site/dspace-config/submission-forms.xml` keep it unchanged; the XML to add
-  is in [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp).
+  is in [docs/site.md](docs/site.md#submission-forms-fields-for-published-works).
 - Facet value search and browse "starts with" ignore diacritics, including
   letters that Unicode does not decompose (`ł`, `ø`, `đ`, `ß`...): *lodz* finds
   *Łódź* in `GET /server/api/discover/facets/<facet>?prefix=` (a facet's search

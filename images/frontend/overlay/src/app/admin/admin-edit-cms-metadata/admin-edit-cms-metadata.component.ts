@@ -152,9 +152,13 @@ export class AdminEditCmsMetadataComponent implements OnInit {
         ...(info.enableEndUserAgreement ? [['/info/end-user-agreement', 'footer.link.end-user-agreement']] as [string, string][] : []),
         ...(feedback ? [['/info/feedback', 'footer.link.feedback']] as [string, string][] : []),
       ];
+      // the credit after LYRASIS, as in the footer template (patch-templates.js)
+      const word = (key: string) => (t?.[key] ? escapeHtml(String(t[key])) : '');
+      const credit = [word('iplweb.footer.credit.before'), '<a href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>',
+        word('iplweb.footer.credit.after')].filter(Boolean).join(' ');
       const html = `<p><a href="https://www.dspace.org/">${text('footer.link.dspace')}</a> ` +
         `${text('footer.copyright').replace(/\{\{\s*year\s*\}\}/g, '{year}')} ` +
-        `<a href="https://www.lyrasis.org/">${text('footer.link.lyrasis')}</a></p>` +
+        `<a href="https://www.lyrasis.org/">${text('footer.link.lyrasis')}</a> ${credit}</p>` +
         `<ul>${links.map(([href, key]) => `<li><a href="${href}">${text(key)}</a></li>`).join('')}</ul>`;
       this.selectedMetadataValues.set(language, html);
     });
