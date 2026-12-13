@@ -93,6 +93,22 @@ patch(FOOTER, (src) => {
     '  @if (showTopFooter || footerText) {\n    <div class="top-footer">\n' +
     '      @if (footerText; as footerMetadataValue) {\n' +
     '        <div class="container py-3"><ds-markdown-viewer [value]="footerMetadataValue"></ds-markdown-viewer></div>\n');
+  // Credit after the LYRASIS link (which stays, BSD licence attribution):
+  // "with dspace-iplweb improvements" / "wraz z poprawkami dspace-iplweb",
+  // the words around the link from iplweb.footer.credit.before/.after (an
+  // unset one is left out). The span starts with a space: Angular drops the
+  // whitespace-only text between the LYRASIS link and it.
+  const lyrasis = "{{ 'footer.link.lyrasis' | translate}}</a>\n      </p>\n";
+  if (out.split(lyrasis).length !== 2) {
+    throw new Error(`${FOOTER}: expected one LYRASIS link closing the copyright paragraph`);
+  }
+  out = out.replace(lyrasis, "{{ 'footer.link.lyrasis' | translate}}</a>\n" +
+    "        @let creditBefore = 'iplweb.footer.credit.before' | translate;\n" +
+    "        @let creditAfter = 'iplweb.footer.credit.after' | translate;\n" +
+    "        <span class=\"iplweb-credit\"> {{ creditBefore === 'iplweb.footer.credit.before' ? '' : creditBefore }}\n" +
+    '          <a class="text-white" href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>\n' +
+    "          {{ creditAfter === 'iplweb.footer.credit.after' ? '' : creditAfter }}</span>\n" +
+    '      </p>\n');
   // Bottom bar: Site "dspace.cms.footer-bottom" (footerBottomText$ from the
   // overlay component) replaces the copyright line and the links when set.
   const start = '    <div class="content-container align-self-center">\n';

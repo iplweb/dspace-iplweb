@@ -18,6 +18,45 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   `MAXMIND_LICENSE_KEY`; `GEOIP_SOURCE=off` switches it off; an own
   `usage__D__statistics__P__dbfile` is left alone. Lookups run on the server.
   See [docs/configuration.md](docs/configuration.md#usage-statistics-country-and-city-geoip).
+- Footer credit: after the upstream "DSpace software copyright © 2002-…
+  LYRASIS" (unchanged), the Angular UI says "with dspace-iplweb improvements"
+  ("wraz z poprawkami dspace-iplweb", link to https://dspace.iplweb.pl), also
+  in the bar that *Site texts → Insert the standard bar* fills in. The plain
+  service gets `CREDIT_DSPACE_IPLWEB=1`, so dspace-plain says "with
+  dspace-iplweb improvements and the dspace-plain front end" once its image
+  has the setting (dspace-plain-frontend after 0.1.4). A custom bottom bar
+  (`dspace.cms.footer-bottom`) still replaces the whole line.
+- The stock submission form in Polish: every label, hint and "required"
+  message of the forms of the default submission (`traditionalpageone`,
+  `traditionalpagetwo`, the upload step's `bitstream-metadata`) and the
+  displayed values of their value pairs (types, languages, identifier types,
+  audio/video types) have Polish translations in
+  `images/frontend/i18n/pl.overrides.json5`, with the English text as the key
+  as the UIs look them up. Upstream DSpace has none. The Angular UI translates
+  the labels, hints and messages; dspace-plain also the list entries. Stored
+  values (`dc.type`, `dc.language.iso`) do not change; no schema change, no
+  reindex ([docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- The stock submission form (`traditionalpageone`) takes the editors
+  (`dc.contributor.editor`, repeatable, right after *Author*) and the volume,
+  issue and first and last page of the work (`oaire.citation.volume`,
+  `.issue`, `.startPage`, `.endPage`, after the journal), with Polish labels in
+  the Angular UI. The journal field (`dc.relation.ispartof`) is now *Journal or
+  book* (*Czasopismo lub książka*), as it is also the book of a chapter. No
+  field is hidden by type. All are fields of DSpace's default registries; no
+  schema change, no reindex. Installations without their own
+  `submission-forms.xml` get them with the new backend image; those with their
+  own keep it unchanged (the XML to add is in
+  [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- Polish fields and disciplines of science and the arts (regulation of
+  11 October 2022, Dz.U. 2022 poz. 2202, consolidated Dz.U. 2025 poz. 211) as a
+  controlled vocabulary, `dyscypliny`: Polish names with the English ones as
+  notes, POL-on codes as ids. New setting `SUBJECT_VOCABULARY` (`.env`): the
+  vocabulary of the stock form's subject keywords (`dc.subject`) and of the
+  hierarchical browse. `.env.example` sets `dyscypliny` for new installations;
+  unset means upstream's `srsc`, so existing installations (and `make adopt`)
+  keep it. Translations for Angular (built in) and dspace-plain
+  (`site.example/i18n/{pl,en}.json`). No schema change, no reindex
+  ([docs/site.md](docs/site.md#subject-vocabulary)).
 - Security headers on the web interface (`proxy/Caddyfile`): a
   Content-Security-Policy that keeps the UI's scripts, styles, fonts and
   connections on its own origin — a backstop that stops injected markup or a
@@ -35,6 +74,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- Faster image builds, same images (the `/dspace` tree of the backend and the
+  `/app` tree of the UI are identical file for file): the UI's npm installs
+  depend only on the package files, so a change to the overlay or a build
+  script no longer re-runs `npm ci`; Angular's build cache is kept between
+  builds; the backend's configuration edits and the overlay's `dspace/config`
+  are applied to the Maven build's installer after the build, so a
+  configuration change no longer recompiles DSpace; package installs (ant,
+  xmllint, curl, PM2) come before the layers that change. CI skips deleting
+  preinstalled SDKs when the runner has enough free disk.
 - Proxy: pages of the web interface asked for under a host name other than
   the one of `DSPACE_PUBLIC_URL` (an alias, the server's IP address) are
   redirected with 301 to `DSPACE_PUBLIC_URL`. The Angular UI renders on the
@@ -199,7 +247,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   New metadata field `dc.identifier.bpp` (registry file `iplweb-types.xml`,
   loaded at every start). Installations with their own
   `site/dspace-config/submission-forms.xml` keep it unchanged; the XML to add
-  is in [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp).
+  is in [docs/site.md](docs/site.md#submission-forms-fields-for-published-works).
 - Facet value search and browse "starts with" ignore diacritics, including
   letters that Unicode does not decompose (`ł`, `ø`, `đ`, `ß`...): *lodz* finds
   *Łódź* in `GET /server/api/discover/facets/<facet>?prefix=` (a facet's search

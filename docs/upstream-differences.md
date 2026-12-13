@@ -10,9 +10,15 @@ How the image is built (`images/backend/Dockerfile`):
 
 1. the source of the upstream tag is fetched as is (no fork);
 2. the [patch files](#1-patches-of-upstream-code) are applied with `git apply`;
-3. `overlay/` is copied over the source tree ([new files](#3-new-files-overlay));
-4. a few configuration files are [edited in place](#2-edits-made-during-the-build);
-5. Maven builds the runnable jar, then a few checks run on the result.
+3. `overlay/` is copied over the source tree ([new files](#3-new-files-overlay)),
+   except its `dspace/config`;
+4. the additions `pom.xml` is [edited](#2-edits-made-during-the-build);
+5. Maven builds the runnable jar and the installer, then a few checks run on
+   the result;
+6. the overlay's `dspace/config` is copied over the installer's configuration
+   (Maven copies `dspace/config` there unchanged), and a few configuration
+   files are [edited in place](#2-edits-made-during-the-build) there. Done after
+   the build, so a change to the configuration does not recompile the code.
 
 Every step checks the text it expects and stops the build if upstream changed
 it, so nothing drifts silently when the stack moves to a new DSpace release.
@@ -201,7 +207,7 @@ that the line it replaces exists exactly once.
 |---|---|---|
 | `config/spring/api/core-services.xml` | `org.dspace.core.LicenseServiceImpl` replaced by `pl.iplweb.dspace.license.SiteLicenseServiceImpl` | default deposit licence editable in the UI ([Site content](site.md#deposit-licence)) |
 | `config/dspace.cfg` | `registry.metadata.load = iplweb-cms-types.xml` and `= iplweb-types.xml` added after `journal-types.xml` | loads the `dspace.cms.*` fields and `dc.identifier.bpp` below together with the upstream registries |
-| `config/submission-forms.xml` | `common_identifiers` (the *Identifiers* drop-down) gets the types `DOI` (`dc.identifier.doi`) and `BPP` (`dc.identifier.bpp`) after `ISBN`; form `traditionalpageone` gets a *Journal* field (`dc.relation.ispartof`, onebox, not repeatable) right before *Series/Report No.* (`patch-submission-forms.sh`; checks with `xmllint` that the edits add no error against `submission-forms.dtd`, which upstream's file already breaks in three places) | DOI, journal and BPP record of published works in the stock form ([Site content](site.md#submission-forms-doi-journal-bpp)); a `site/dspace-config/submission-forms.xml` replaces the edited file |
+| `config/submission-forms.xml` | `common_identifiers` (the *Identifiers* drop-down) gets the types `DOI` (`dc.identifier.doi`) and `BPP` (`dc.identifier.bpp`) after `ISBN`; form `traditionalpageone` gets an *Editor* field (`dc.contributor.editor`, onebox, repeatable) right after *Author*, and *Journal or book* (`dc.relation.ispartof`), *Volume* + *Issue* and *First page* + *Last page* (`oaire.citation.volume`, `.issue`, `.startPage`, `.endPage`; oneboxes, not repeatable, no `type-bind`) right before *Series/Report No.* (`patch-submission-forms.sh`; checks that the fields are in the default registries and checks with `xmllint` that the edits add no error against `submission-forms.dtd`, which upstream's file already breaks in three places) | editors, journal or book, volume, issue, pages, DOI and BPP record of published works in the stock form ([Site content](site.md#submission-forms-fields-for-published-works)); a `site/dspace-config/submission-forms.xml` replaces the edited file |
 | `modules/additions/pom.xml` | dependency `io.sentry:sentry-log4j2` and log4j's annotation processor (`patch-error-reporting.sh`) | [error reporting](error-reporting.md) |
 | `config/log4j2-container.xml`, `config/log4j2-cli.xml` | appender `IplwebSentry`, referenced from the `org.dspace` and root loggers (`patch-error-reporting.sh`) | [error reporting](error-reporting.md); does nothing without a DSN |
 
@@ -212,7 +218,8 @@ it replaces no upstream file.
 
 | File | What |
 |---|---|
-| `config/registries/iplweb-types.xml` | item field `dc.identifier.bpp`: the URL of the work's record in the BPP bibliography system ([Site content](site.md#submission-forms-doi-journal-bpp)) |
+| `config/registries/iplweb-types.xml` | item field `dc.identifier.bpp`: the URL of the work's record in the BPP bibliography system ([Site content](site.md#submission-forms-fields-for-published-works)) |
+| `config/controlled-vocabularies/dyscypliny.xml` | the Polish fields and disciplines of science and the arts (Dz.U. 2022 poz. 2202, as amended), a vocabulary like upstream's `srsc.xml`; used only with `SUBJECT_VOCABULARY=dyscypliny` ([Site content](site.md#subject-vocabulary)) |
 | `config/registries/iplweb-cms-types.xml` | metadata fields `dspace.cms.privacy-statement`, `deposit-license`, `footer-bottom`, `seeded`, `theme`, `theme-history`, `news`: settings and texts of the stack stored as metadata of the Site object |
 | `modules/additions/.../pl/iplweb/dspace/license/SiteLicenseServiceImpl.java` | the default deposit licence from the Site metadata (per language), falling back to the upstream `default.license` files |
 | `modules/additions/.../pl/iplweb/dspace/cms/SeedSiteTexts.java` | copies the initial texts from `site/` into the Site metadata once, so the UI editor shows the text in use |
@@ -225,6 +232,10 @@ it replaces no upstream file.
 
 - `site/dspace-config/*` and `site/license/*` are copied into `/dspace/config`
   (originals saved and restored, see [Site content](site.md#dspace-configuration-files));
+- with `SUBJECT_VOCABULARY` set to another vocabulary than `srsc`, the image's
+  `submission-forms.xml` gets it instead of `srsc` on `dc.subject` (two fields;
+  the original is saved and restored the same way; an installation's own form
+  is left alone), see [Site content](site.md#subject-vocabulary);
 - `webui.supported.locales` and `default.locale` are derived from
   `UI_LANGUAGES` / `UI_DEFAULT_LANGUAGE` unless set explicitly (otherwise DSpace
   knows only English and sends English licences and e-mails);
@@ -242,8 +253,9 @@ environment variables: `dspace.dir`, `dspace.server.url` and `dspace.ui.url` (fr
 network), `db.url`, `db.username`,
 `db.password`, `solr.server`, `proxies.trusted.ipranges` (the stack's network,
 so the proxy's `X-Forwarded-For` is trusted) and the logging configuration
-`log4j2-container.xml`. No upstream default in the configuration files is
-changed. The settings added by the patches default to the upstream behaviour,
+`log4j2-container.xml`, plus `SUBJECT_VOCABULARY` (unset = `srsc`, upstream's
+form; a new `.env` has `dyscypliny`, [Site content](site.md#subject-vocabulary)).
+No upstream default in the configuration files is changed. The settings added by the patches default to the upstream behaviour,
 except `discovery.fold-diacritics` (`true`, see
 [above](#diacritics-folded-in-facet-search-and-browse)), which only changes how
 facet prefixes and browse "starts with" match and sort.
@@ -255,6 +267,6 @@ The UI image has its own patch directory, `images/frontend/patches/`
 and its additions in `images/frontend/overlay/`; they are described with each
 feature in this documentation and in the README. Polish translation fixes and
 additions are merged into upstream `pl.json5` at build time
-(`images/frontend/i18n/pl.overrides.json5`), among them the Polish label of
-the *Journal* field above (`"Journal": "Czasopismo"`: the UI translates form
-labels with the label text as the key).
+(`images/frontend/i18n/pl.overrides.json5`), among them the Polish labels and hints of
+the submission form fields above (e.g. `"Journal or book": "Czasopismo lub
+książka"`: the UI translates form labels with the label text as the key).
