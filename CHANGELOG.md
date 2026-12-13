@@ -56,6 +56,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- Faster image builds, same images (the `/dspace` tree of the backend and the
+  `/app` tree of the UI are identical file for file): the UI's npm installs
+  depend only on the package files, so a change to the overlay or a build
+  script no longer re-runs `npm ci`; Angular's build cache is kept between
+  builds; the backend's configuration edits and the overlay's `dspace/config`
+  are applied to the Maven build's installer after the build, so a
+  configuration change no longer recompiles DSpace; package installs (ant,
+  xmllint, curl, PM2) come before the layers that change. CI skips deleting
+  preinstalled SDKs when the runner has enough free disk.
 - Proxy: pages of the web interface asked for under a host name other than
   the one of `DSPACE_PUBLIC_URL` (an alias, the server's IP address) are
   redirected with 301 to `DSPACE_PUBLIC_URL`. The Angular UI renders on the

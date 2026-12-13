@@ -10,9 +10,15 @@ How the image is built (`images/backend/Dockerfile`):
 
 1. the source of the upstream tag is fetched as is (no fork);
 2. the [patch files](#1-patches-of-upstream-code) are applied with `git apply`;
-3. `overlay/` is copied over the source tree ([new files](#3-new-files-overlay));
-4. a few configuration files are [edited in place](#2-edits-made-during-the-build);
-5. Maven builds the runnable jar, then a few checks run on the result.
+3. `overlay/` is copied over the source tree ([new files](#3-new-files-overlay)),
+   except its `dspace/config`;
+4. the additions `pom.xml` is [edited](#2-edits-made-during-the-build);
+5. Maven builds the runnable jar and the installer, then a few checks run on
+   the result;
+6. the overlay's `dspace/config` is copied over the installer's configuration
+   (Maven copies `dspace/config` there unchanged), and a few configuration
+   files are [edited in place](#2-edits-made-during-the-build) there. Done after
+   the build, so a change to the configuration does not recompile the code.
 
 Every step checks the text it expects and stops the build if upstream changed
 it, so nothing drifts silently when the stack moves to a new DSpace release.

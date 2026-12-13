@@ -11,15 +11,10 @@ ARG DSPACE_VERSION
 RUN apk --no-cache add python3 make g++ git
 ADD https://github.com/DSpace/dspace-angular.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
-# dspace-iplweb: fixes sent upstream but not in this release yet
-# (patches/*.patch, see the header of each file), applied to the pristine
-# upstream tree. git apply refuses a patch whose context does not match
-# exactly, so the build fails instead of drifting when upstream changes.
-COPY patches/ /tmp/patches/
-RUN for p in /tmp/patches/*.patch; do \
-        git apply --check "$p" && git apply --verbose "$p" || exit 1; \
-    done
-COPY overlay/ /app/
+# Dependencies first, from upstream's package.json and package-lock.json alone
+# (neither patches/ nor overlay/ touch them; npm's postinstall only builds
+# upstream's lint/ plugins), so a change to the patches, the overlay or any
+# build script below reuses the installed node_modules.
 RUN --mount=type=cache,target=/root/.npm npm ci
 # Packages the overlay adds, in ONE install (a later "npm install --no-save"
 # would prune the packages an earlier one added):
@@ -36,6 +31,23 @@ RUN --mount=type=cache,target=/root/.npm \
         @tiptap/core@3.35.1 @tiptap/pm@3.35.1 @tiptap/starter-kit@3.35.1 @tiptap/extension-image@3.35.1 \
         @citation-js/core@0.9.0 @citation-js/plugin-csl@0.9.0 @citation-js/plugin-bibtex@0.9.0 @citation-js/plugin-ris@0.9.0 \
         @sentry/angular@${SENTRY_JS_VERSION}
+# The own dependencies of the appearance designer and of error reporting
+# (their package.json, separate from the app's node_modules; used below).
+COPY appearance/package.json appearance/package-lock.json /tmp/appearance/
+RUN --mount=type=cache,target=/root/.npm \
+    cd /tmp/appearance && npm ci --omit=dev --no-audit --no-fund
+COPY error-reporting/package.json error-reporting/package-lock.json /tmp/error-reporting/
+RUN --mount=type=cache,target=/root/.npm \
+    cd /tmp/error-reporting && npm ci --omit=dev --no-audit --no-fund
+# dspace-iplweb: fixes sent upstream but not in this release yet
+# (patches/*.patch, see the header of each file), applied to the pristine
+# upstream tree. git apply refuses a patch whose context does not match
+# exactly, so the build fails instead of drifting when upstream changes.
+COPY patches/ /tmp/patches/
+RUN for p in /tmp/patches/*.patch; do \
+        git apply --check "$p" && git apply --verbose "$p" || exit 1; \
+    done
+COPY overlay/ /app/
 # Translation fixes (i18n/<lang>.overrides.json5) on top of upstream files.
 COPY i18n/ /tmp/i18n/
 RUN node /tmp/i18n/merge-i18n.js /tmp/i18n src/assets/i18n
@@ -51,10 +63,7 @@ RUN node /tmp/settings/patch-settings.js /app
 # Appearance designer (docs/appearance.md; code in overlay src/app/appearance
 # and src/appearance-server): registers itself in upstream files, adds its
 # translations, the self-hosted fonts and the CSS editor bundle (own
-# package.json, separate from the app's node_modules).
-COPY appearance/package.json appearance/package-lock.json /tmp/appearance/
-RUN --mount=type=cache,target=/root/.npm \
-    cd /tmp/appearance && npm ci --omit=dev --no-audit --no-fund
+# package.json, installed above).
 COPY appearance/ /tmp/appearance/
 RUN node /tmp/appearance/build.js /app
 # News pages (docs/news.md; code in overlay src/app/iplweb-news):
@@ -95,15 +104,16 @@ RUN node /tmp/citation/build.js /app
 # Optional error reporting to Sentry/GlitchTip (docs/error-reporting.md; code in
 # overlay src/app/iplweb-error-reporting; @sentry/angular is installed above):
 # the error handler and SSR hooks in upstream files, and the SSR instrumentation
-# bundle (error-reporting/build.js, @sentry/node-core light mode, preloaded by PM2).
-COPY error-reporting/package.json error-reporting/package-lock.json /tmp/error-reporting/
-RUN --mount=type=cache,target=/root/.npm \
-    cd /tmp/error-reporting && npm ci --omit=dev --no-audit --no-fund
+# bundle (error-reporting/build.js, @sentry/node-core light mode, preloaded by PM2;
+# its dependencies are installed above).
 COPY error-reporting/ /tmp/error-reporting/
 RUN node /tmp/error-reporting/build.js /app
-# Around 4 GB of memory is needed for the production build.
+# Around 4 GB of memory is needed for the production build. Angular's build
+# cache (.angular/cache) is kept between builds in a cache mount, so a rebuild
+# after a small change compiles only what changed.
 ENV NODE_OPTIONS="--max_old_space_size=4096"
-RUN npm run build:prod \
+RUN --mount=type=cache,target=/app/.angular/cache \
+    npm run build:prod \
     && node /tmp/appearance/post-build.js /app
 # The proxy's Content-Security-Policy allows only the inline event handlers
 # listed in csp/inline-handlers.json (script-src-attr in proxy/Caddyfile); fail
@@ -112,13 +122,14 @@ COPY csp/check-inline-handlers.js csp/inline-handlers.json /tmp/csp/
 RUN node /tmp/csp/check-inline-handlers.js /app/dist/browser
 
 FROM docker.io/node:${NODE_VERSION}-alpine
+# Before the version arguments, so a new release reuses this layer.
+ARG PM2_VERSION=6
+RUN npm install --global pm2@${PM2_VERSION}
 ARG DSPACE_VERSION
 ARG STACK_VERSION
-ARG PM2_VERSION=6
 LABEL org.opencontainers.image.title="dspace-iplweb frontend" \
       org.opencontainers.image.version="${STACK_VERSION}-dspace${DSPACE_VERSION}" \
       pl.iplweb.dspace.version="${DSPACE_VERSION}"
-RUN npm install --global pm2@${PM2_VERSION}
 COPY --chown=node:node --from=build /app/dist /app/dist
 COPY --chown=node:node --from=build /app/config /app/config
 COPY --from=build /tmp/site/apply-site.js /tmp/site/defaults.json /app/site-tools/
