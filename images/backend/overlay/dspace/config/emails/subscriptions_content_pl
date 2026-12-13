@@ -1,0 +1,16 @@
+## Polish version of the upstream template subscriptions_content (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to designated address about updates on subscribed items
+##
+## Parameters: {0} Main intro
+##             {1} New items section
+##             {2} Modified items section
+#set($subject = "${config.get('dspace.name')}: subskrypcje")
+Ta wiadomość została wysłana z serwisu ${config.get('dspace.name')} zgodnie z wybranymi ustawieniami subskrypcji.
+
+#if( not( "$params[0]" == "" ))
+${params[0]}
+#end
+
+#if( not( "$params[1]" == "" ))
+${params[1]}
+#end

@@ -16,6 +16,16 @@
 #                                         (/browse/<name>); unset or srsc =
 #                                         upstream's form
 #
+# Then the language of the e-mails (docs/configuration.md#e-mails):
+#
+#   MAIL_LANGUAGE=<code>                  config/emails/<name>_<code> becomes
+#                                         config/emails/<name> (unless site/
+#                                         has its own <name>); unset = the
+#                                         language of default.locale (derived
+#                                         from UI_DEFAULT_LANGUAGE by
+#                                         site-env.sh, sourced before this
+#                                         script); en = upstream's templates
+#
 # Idempotent: originals are saved to /dspace/.site-orig and restored first, so
 # removing a file from site/ (or the setting) and restarting brings back the
 # upstream file.
@@ -102,5 +112,56 @@ if [ "$vocabulary" != srsc ]; then
         sed "s|<vocabulary>srsc</vocabulary>|<vocabulary>$vocabulary</vocabulary>|" "$forms" > "$tmp"
         install_file "$tmp" config/submission-forms.xml "SUBJECT_VOCABULARY=$vocabulary ($n field(s))"
         rm -f "$tmp"
+    fi
+fi
+
+# E-mail language (docs/configuration.md#e-mails). DSpace picks
+# config/emails/<name>_<lang> only for the locale of the request or of the
+# recipient, and some e-mails (healthcheck, harvesting, DOI and internal-error
+# alerts) with the JVM's locale or none, so on a site whose default is not
+# English the translation also becomes the template DSpace falls back to.
+# A site without the setting and with an English default keeps upstream's.
+mail_language="${MAIL_LANGUAGE:-${default__P__locale:-}}"
+mail_language="$(printf '%s' "$mail_language" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+mail_language="${mail_language%%[_.-]*}"
+if [ -n "$mail_language" ] && [ "$mail_language" != en ]; then
+    if [[ ! "$mail_language" =~ ^[a-z]{2,3}$ ]]; then
+        echo "site: MAIL_LANGUAGE='$mail_language' is not a language code (pl, de, ...), e-mails stay as they are" >&2
+    else
+        installed=0
+        kept=()
+        for f in "$DSPACE/config/emails/"*_"$mail_language"; do
+            [ -f "$f" ] || continue
+            name="${f##*/}"
+            base="${name%_"$mail_language"}"
+            if [ -f "$SITE/dspace-config/emails/$base" ]; then
+                kept+=("$base")
+                continue
+            fi
+            install_file "$f" "config/emails/$base" >/dev/null
+            installed=$((installed + 1))
+        done
+        if [ "$installed" = 0 ] && [ "${#kept[@]}" = 0 ]; then
+            echo "site: WARNING: no e-mail templates in language '$mail_language' (config/emails/*_$mail_language)," \
+                "e-mails stay in English" >&2
+        else
+            echo "site: e-mails in language '$mail_language': $installed template(s) from config/emails/*_$mail_language${kept[*]:+, site/dspace-config/emails/ kept for: ${kept[*]}}"
+        fi
+        # The field labels of subscription e-mails (Title, Author(s)) are in a
+        # Spring file, not in a template.
+        subs=config/spring/api/subscriptions_email_configuration.xml
+        if [ "$mail_language" = pl ] && [ ! -f "$SITE/dspace-config/spring/api/subscriptions_email_configuration.xml" ] \
+            && [ -f "$DSPACE/$subs" ]; then
+            if grep -qF '<constructor-arg value="Author(s)"/>' "$DSPACE/$subs"; then
+                tmp=$(mktemp)
+                sed -e 's|<constructor-arg value="Title"/>|<constructor-arg value="Tytuł"/>|' \
+                    -e 's|<constructor-arg value="Author(s)"/>|<constructor-arg value="Autor(zy)"/>|' \
+                    "$DSPACE/$subs" > "$tmp"
+                install_file "$tmp" "$subs" "MAIL_LANGUAGE=pl (labels of subscription e-mails)"
+                rm -f "$tmp"
+            else
+                echo "site: WARNING: $subs has no Author(s) label, labels of subscription e-mails stay as they are" >&2
+            fi
+        fi
     fi
 fi

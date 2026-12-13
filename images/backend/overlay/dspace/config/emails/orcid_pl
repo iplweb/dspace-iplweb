@@ -1,0 +1,23 @@
+## Polish version of the upstream template orcid (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to DSpace users when they try to register with an ORCID account
+##
+## Parameters: {0} is expanded to a special registration URL
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: rejestracja konta")
+#set($phone = ${config.get('mail.message.helpdesk.telephone')})
+Aby dokończyć rejestrację konta w DSpace, prosimy kliknąć poniższy
+link:
+
+  ${params[0]}
+
+Jeśli potrzebna jest pomoc dotycząca konta, prosimy napisać na adres
+
+  ${config.get("mail.helpdesk")}
+#if( $phone )
+
+lub zadzwonić pod numer ${phone}.
+#end
+
+Zespół ${config.get("dspace.name")}

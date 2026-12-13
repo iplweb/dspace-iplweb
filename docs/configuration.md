@@ -86,10 +86,13 @@ language. At start the frontend writes `config/config.prod.yml` (read after
 are read after it. (The variable is not called `DSPACE_UI_LANGUAGES` because
 `DSPACE_UI_*` is the UI's own namespace for its `ui:` section.)
 
-Also worth setting for a Polish installation, on the backend side:
-
-    default__P__language=pl                       # e.g. e-mail templates, new accounts
-    webui__P__supported__P__locales=pl, en        # languages users can choose in their profile
+On the backend side the stack derives `webui.supported.locales` (the
+languages users can choose in their profile) from `UI_LANGUAGES` and
+`default.locale` (the language of licences and e-mails when a request asks for
+none) from `UI_DEFAULT_LANGUAGE`, else the first of `UI_LANGUAGES`;
+`webui__P__supported__P__locales` / `default__P__locale` in `.env` win.
+`default__P__language` is something else: the language code given to new
+metadata values.
 
 ## Mail
 
@@ -102,8 +105,61 @@ Also worth setting for a Polish installation, on the backend side:
     mail__P__admin=admin@example.edu.pl
     feedback__P__recipient=admin@example.edu.pl
 
-Test: `make dspace ARGS=test-email`. E-mail templates (e.g. Polish versions) go
-into `site/dspace-config/emails/`.
+Test: `make dspace ARGS=test-email`.
+
+## E-mails
+
+The backend image has a Polish version of every DSpace e-mail template
+(`/dspace/config/emails/<name>_pl`, 32 of them: new workflow task, submission
+approved or rejected, registration, password change, request for a copy, export
+and import, subscriptions, COAR Notify, and the alerts for administrators). The
+language of the e-mails is set with
+
+    MAIL_LANGUAGE=pl            # optional; default = the default UI language
+
+- **Unset**: the language of `default.locale`, i.e. `UI_DEFAULT_LANGUAGE`, else
+  the first of `UI_LANGUAGES`. With `UI_LANGUAGES=pl,en` every e-mail is
+  Polish; with `en` first, or without `UI_LANGUAGES`, nothing changes.
+- **`pl`**: at every start of `backend` and `cron` the Polish versions become
+  the templates DSpace falls back to (`<name>_pl` copied over `<name>`; the
+  originals are saved and restored when the setting changes), and the field
+  labels of subscription e-mails (*Title*, *Author(s)*) become *Tytuł*,
+  *Autor(zy)*. Every e-mail is then Polish, whoever triggers it, including
+  English-speaking users of a bilingual site.
+- **`en`**: upstream's behaviour: English, Polish only when DSpace picks the
+  locale `pl` for that e-mail (below).
+
+Upstream DSpace chooses `<name>_<lang>` by a locale that depends on the e-mail;
+without the setting above, an English template is sent whenever that locale is
+not Polish:
+
+| Locale | E-mails (templates) |
+|---|---|
+| The request: `Accept-Language` of the browser or client, if it is one of `webui.supported.locales`, else the logged-in user's language, else `default.locale` | `submit_task` (to the reviewers, in the language of the person whose action started the task), `register`, `change_password`, `orcid`, `validation_orcid`, `welcome`, `registration_notify`, `feedback`, `request_item.author`, `request_item.admin`, `request_item.granted`, `request_item.granted_token`, `request_item.rejected`, `internal_error` (workflow) |
+| The recipient's language (profile), if it is one of `webui.supported.locales`, else `default.locale` | `submit_archive`, `submit_reject`, `flowtask_notify`, `subscriptions_content`, `export_success`, `export_error`, `batch_import_success`, `batch_import_error` |
+| The current user's language, else `default.locale` (LDN processing) | `coar_notify_accepted`, `coar_notify_endorsed`, `coar_notify_rejected`, `coar_notify_rejected_resubmission`, `coar_notify_relationship`, `coar_notify_reviewed` |
+| The JVM's locale (`en_US` in the image), not `default.locale` | `harvesting_error`, `doi_maintenance_error`, `qaevent_admin_notification`, `internal_error` (search index) |
+| None: always the base file | `healthcheck` |
+
+That is why the setting replaces the base files instead of relying on
+`default.locale` alone: a REST client without `Accept-Language`, a reviewer
+whose submitter used the English interface and the alerts of the scheduled
+tasks would otherwise still get English.
+
+A few texts come from DSpace's code, not from a template; the Polish templates
+translate the known ones: the task description `New task available.`
+(`submit_task`), the DOI actions `Register`/`Reserve`/`Update`
+(`doi_maintenance_error`), and the subscription headings (*New items*, ...,
+`Messages_pl.properties` in the additions module). Values such as a curation
+task's result or a QA topic stay as DSpace writes them.
+
+Own templates: a file in `site/dspace-config/emails/` replaces the image's
+(see [Site content](site.md#dspace-configuration-files)), and an own
+`<name>` there is kept as it is with `MAIL_LANGUAGE=pl` too; put an own
+Polish text in `<name>_pl` to have it used in both roles. Copy the image's
+version first: `docker compose cp backend:/dspace/config/emails/submit_task_pl
+site/dspace-config/emails/`. Apply with `make up` (recreates `backend` and
+`cron`).
 
 ## Usage statistics: country and city (GeoIP)
 

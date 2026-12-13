@@ -8,6 +8,18 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- E-mails in Polish: a Polish version (`<name>_pl`) of each of the 32 DSpace
+  e-mail templates, and Polish headings of subscription e-mails. The new
+  `MAIL_LANGUAGE` (unset = the default UI language) makes the translations the
+  templates DSpace falls back to, so on a site with `UI_LANGUAGES=pl,...` every
+  e-mail is Polish, also those DSpace picks by the request's
+  `Accept-Language` (a new workflow task sent in the submitter's interface
+  language, REST clients without the header) or the server's locale
+  (harvesting, DOI and QA alerts, healthcheck). English sites and
+  `MAIL_LANGUAGE=en` keep upstream's templates; own templates in
+  `site/dspace-config/emails/` still win. Upgrading a Polish site needs only
+  the new images (`make up`). See docs/configuration.md#e-mails.
+
 - `APPEARANCE_DESIGNER=0` reaches the plain frontend: a site whose look is
   fixed by `site/appearance` can hide the appearance designer from
   administrators.

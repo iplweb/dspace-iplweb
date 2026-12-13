@@ -1,0 +1,31 @@
+## Polish version of the upstream template doi_maintenance_error (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to designated address when a metadata update, registration
+## or reservation of a DOI fails.
+##
+## Parameters: {0} action (updating metadata of, registering or reserving)
+##             {1} Date & Time
+##             {2} resource type text
+##             {3} resource id
+##             {4} DOI
+##             {5} reason
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+## {0} comes from DOIOrganiser in English (Register, Reserve, Update): translated here.
+#if( "$params[0]" == "Register" )
+#set($operation = 'rejestracja')
+#elseif( "$params[0]" == "Reserve" )
+#set($operation = 'rezerwacja')
+#elseif( "$params[0]" == "Update" )
+#set($operation = 'aktualizacja metadanych')
+#else
+#set($operation = "$params[0]")
+#end
+#set($subject = "${config.get('dspace.name')}: błąd DOI ${params[3]} (${operation})")
+
+Data:    ${params[1]}
+
+Nie powiodła się operacja „${operation}” dla DOI ${params[4]} (${params[2]} o identyfikatorze ${params[3]}):
+${params[5]}
+
+Zespół ${config.get('dspace.name')}

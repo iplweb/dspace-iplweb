@@ -155,6 +155,12 @@ ENV dspace__P__dir=/dspace \
     DSPACE_IPLWEB_VERSION=${STACK_VERSION}-dspace${DSPACE_VERSION}
 COPY --from=ant_build /dspace /dspace
 WORKDIR /dspace
+# dspace-iplweb: Polish e-mail templates (overlay dspace/config/emails/*_pl,
+# docs/configuration.md#e-mails): one for every upstream template, each
+# rendered with DSpace's own Velocity (test/EmailTemplatesTest.java).
+COPY test/EmailTemplatesTest.java /tmp/test/
+RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
+    && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh
 COPY seed-site-texts.sh /usr/local/bin/dspace-seed-site-texts

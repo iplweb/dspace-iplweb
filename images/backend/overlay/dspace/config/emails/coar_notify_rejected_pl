@@ -1,0 +1,28 @@
+## Polish version of the upstream template coar_notify_rejected (dspace-iplweb, docs/configuration.md#e-mails).
+## Notification email sent when a request to review an item has been rejected by the service
+##
+## Parameters: {0} Service Name
+##             {1} Item Name
+##             {2} Service URL
+##             {3} Item URL
+##             {4} Submitter's Name
+##             {5} Date of the received LDN notification
+##
+##
+#set($subject = "DSpace: serwis ${params[0]} odmówił recenzji pozycji „${params[1]}”")
+
+Serwis ${params[0]} przesłał powiadomienie o odrzuceniu prośby o recenzję
+pozycji: ${params[1]}
+
+Szczegółowy raport:
+Pozycja: ${params[1]}
+Adres pozycji: ${params[3]}
+Zgłoszona przez: ${params[4]}
+
+Nowa informacja: ODRZUCONA PROŚBA O RECENZJĘ
+
+Serwis: ${params[0]}
+Adres serwisu: ${params[2]}
+Data: ${params[5]}
+
+Zespół ${config.get('dspace.name')}

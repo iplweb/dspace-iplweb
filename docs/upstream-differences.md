@@ -247,6 +247,8 @@ it replaces no upstream file.
 | File | What |
 |---|---|
 | `config/registries/iplweb-types.xml` | item field `dc.identifier.bpp`: the URL of the work's record in the BPP bibliography system ([Site content](site.md#submission-forms-fields-for-published-works)) |
+| `config/emails/<name>_pl` (32 files) | Polish versions of all upstream e-mail templates, with the same parameters; DSpace picks them for the locale `pl`, and `MAIL_LANGUAGE` makes them the fallback ([Configuration](configuration.md#e-mails)); the build renders each with DSpace's Velocity (`test/EmailTemplatesTest.java`) |
+| `modules/additions/src/main/resources/Messages_pl.properties` | Polish texts of the subscription e-mail headings (`org.dspace.subscriptions.ContentGenerator.*`); other keys fall back to upstream's English `Messages.properties` |
 | `config/controlled-vocabularies/dyscypliny.xml` | the Polish fields and disciplines of science and the arts (Dz.U. 2022 poz. 2202, as amended), a vocabulary like upstream's `srsc.xml`; used only with `SUBJECT_VOCABULARY=dyscypliny` ([Site content](site.md#subject-vocabulary)) |
 | `config/registries/iplweb-cms-types.xml` | metadata fields `dspace.cms.privacy-statement`, `deposit-license`, `footer-bottom`, `seeded`, `theme`, `theme-history`, `news`: settings and texts of the stack stored as metadata of the Site object |
 | `modules/additions/.../pl/iplweb/dspace/license/SiteLicenseServiceImpl.java` | the default deposit licence from the Site metadata (per language), falling back to the upstream `default.license` files |
@@ -266,7 +268,15 @@ it replaces no upstream file.
   is left alone), see [Site content](site.md#subject-vocabulary);
 - `webui.supported.locales` and `default.locale` are derived from
   `UI_LANGUAGES` / `UI_DEFAULT_LANGUAGE` unless set explicitly (otherwise DSpace
-  knows only English and sends English licences and e-mails);
+  knows only English and sends English licences and e-mails); this now runs
+  before the site files are applied, as the e-mail language depends on it;
+- with `MAIL_LANGUAGE` (unset: the language of `default.locale`) other than
+  `en`, `config/emails/<name>_<lang>` is copied over `config/emails/<name>` for
+  every template with a translation (an installation's own
+  `site/dspace-config/emails/<name>` is kept), and for `pl` the labels *Title*
+  and *Author(s)* of `spring/api/subscriptions_email_configuration.xml` become
+  *Tytuł* and *Autor(zy)*; originals saved and restored as for the site files,
+  see [Configuration](configuration.md#e-mails);
 - `dspace database migrate` runs at every start;
 - `iplweb-cms-types.xml` and `iplweb-types.xml` are loaded at every start
   (DSpace loads registries only after a migration);

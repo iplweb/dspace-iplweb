@@ -1,0 +1,23 @@
+## Polish version of the upstream template harvesting_error (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to designated address when a harvest process fails
+##
+## Parameters: {0} Collection id
+##             {1} Date & time
+##             {2} Status flag
+##             {3} Exception message
+##             {4} Exception stack trace
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: błąd pobierania metadanych (harvesting)")
+Pobieranie metadanych do kolekcji ${params[0]} nie powiodło się:
+
+Data:       	${params[1]}
+Status:     	${params[2]}
+
+${params[3]}
+
+Wyjątek:
+${params[4]}
+
+Zespół ${config.get('dspace.name')}

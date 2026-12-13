@@ -1,0 +1,25 @@
+## Polish version of the upstream template internal_error (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to designated address when an internal server error occurs
+##
+## Parameters: {0} DSpace server URL
+##             {1} Date & time
+##             {2} Session ID
+##             {3} URL + HTTP parameters, if any
+##             {4} Exception stack trace
+##             {5} User details
+##             {6} IP address
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: wewnętrzny błąd serwera")
+W serwisie ${params[0]} wystąpił wewnętrzny błąd serwera:
+
+Data:          ${params[1]}
+ID sesji:      ${params[2]}
+Użytkownik:    ${params[5]}
+Adres IP:      ${params[6]}
+
+${params[3]}
+
+Wyjątek:
+${params[4]}

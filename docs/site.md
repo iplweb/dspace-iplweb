@@ -307,7 +307,8 @@ Any file under `dspace-config/` replaces the file with the same path under
 
 - `dspace-config/local.cfg` — DSpace settings (environment variables from `.env`
   still win over it); handy for long or multi-line values;
-- `dspace-config/emails/*` — e-mail templates (e.g. Polish versions);
+- `dspace-config/emails/*` — e-mail templates (the image has Polish versions of
+  all of them, see [Configuration](configuration.md#e-mails));
 - `dspace-config/submission-forms.xml`, `item-submission.xml` — submission forms.
 
 Copy the upstream file out of the image first and edit it, e.g.

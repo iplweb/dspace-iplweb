@@ -1,0 +1,21 @@
+## Polish version of the upstream template request_item.admin (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent when someone approving an item request, requests that the Item
+## or Bitstream be made public.
+##
+## Parameters: {0} the Handle of the requested bitstream, or "all"
+##             {1} the Handle of the item
+##             {2} the unique token which identifies the item request
+##             {3} the name of the approver
+##             {4} the approver's email address
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: prośba o otwarty dostęp")
+
+${params[3]} (adres e-mail: ${params[4]})
+prosi o udostępnienie w otwartym dostępie następującego dokumentu/pliku:
+
+Handle dokumentu: ${params[1]}
+ID pliku: ${params[0]}
+Token: ${params[2]}
+
+Zespół ${config.get('dspace.name')}

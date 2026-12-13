@@ -4,10 +4,11 @@
 # runnable jar.
 set -euo pipefail
 
-dspace-apply-site
-# webui.supported.locales / default.locale from UI_LANGUAGES (see the file).
+# webui.supported.locales / default.locale from UI_LANGUAGES (see the file),
+# before dspace-apply-site: the e-mail language follows default.locale.
 # shellcheck source=images/backend/site-env.sh
 . /usr/local/lib/dspace-site-env.sh
+dspace-apply-site
 
 # IP geolocation database for usage statistics (country, city), on the
 # "geoip" volume: downloaded when missing or older than 40 days (the Cronicle

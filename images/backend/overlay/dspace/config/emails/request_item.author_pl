@@ -1,0 +1,33 @@
+## Polish version of the upstream template request_item.author (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to a restricted Item's author when a user requests a copy.
+##
+## Parameters: 0 requester's name
+##             1 requester's address
+##             2 name of a single bitstream, or "all"
+##             3 item Handle
+##             4 item title
+##             5 message from requester
+##             6 link back to DSpace for action
+##             7 corresponding author name
+##             8 corresponding author email
+##             9 configuration property "dspace.name"
+##             10 configuration property "mail.helpdesk"
+#set($subject = "${config.get('dspace.name')}: prośba o kopię dokumentu")
+
+Szanowna Pani / Szanowny Panie (${params[7]}),
+
+użytkownik serwisu ${params[9]}, ${params[0]} (adres e-mail: ${params[1]}), prosi o kopię plików dokumentu „${params[4]}” (${params[3]}), który Pani/Pan zgłosiła/zgłosił.
+
+Do prośby dołączono następującą wiadomość:
+
+„${params[5]}”
+
+Aby odpowiedzieć, prosimy otworzyć link: ${params[6]}. Niezależnie od tego, czy prośba zostanie spełniona, czy odrzucona, prosimy o odpowiedź.
+
+JEŚLI NIE JEST PANI/PAN AUTOREM TEGO DOKUMENTU, a jedynie zgłosiła/zgłosił go Pani/Pan w imieniu autora, PROSIMY PRZEKAZAĆ TĘ WIADOMOŚĆ AUTOROWI (AUTOROM). Na prośbę o przesłanie kopii powinien odpowiedzieć wyłącznie autor (autorzy).
+
+JEŚLI JEST PANI/PAN AUTOREM TEGO DOKUMENTU, dziękujemy za współpracę!
+
+W razie pytań dotyczących tej prośby prosimy o kontakt: ${params[10]}.
+
+Zespół ${config.get('dspace.name')}
