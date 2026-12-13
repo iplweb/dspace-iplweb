@@ -8,6 +8,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Footer credit: after the upstream "DSpace software copyright © 2002-…
+  LYRASIS" (unchanged), the Angular UI says "with dspace-iplweb improvements"
+  ("wraz z poprawkami dspace-iplweb", link to https://dspace.iplweb.pl), also
+  in the bar that *Site texts → Insert the standard bar* fills in. The plain
+  service gets `CREDIT_DSPACE_IPLWEB=1`, so dspace-plain says "with
+  dspace-iplweb improvements and the dspace-plain front end" once its image
+  has the setting (dspace-plain-frontend after 0.1.4). A custom bottom bar
+  (`dspace.cms.footer-bottom`) still replaces the whole line.
 - The stock submission form in Polish: every label, hint and "required"
   message of the forms of the default submission (`traditionalpageone`,
   `traditionalpagetwo`, the upload step's `bitstream-metadata`) and the

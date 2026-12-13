@@ -215,6 +215,9 @@ services:
       - WORKERS=${UI_INSTANCES:-2}
       # X-Forwarded-* come from Caddy, on the stack's network.
       - TRUST_PROXY=private
+      # Footer: "... LYRASIS with dspace-iplweb improvements and the
+      # dspace-plain front end" (plain's README, "Configuration").
+      - CREDIT_DSPACE_IPLWEB=1
       # The UI settings of the Angular frontend that plain reads under another
       # name (empty = plain's default).
       - PAGE_SIZE=${DSPACE_SEARCH_PAGESIZE:-}
