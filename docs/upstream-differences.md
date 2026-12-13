@@ -201,7 +201,7 @@ that the line it replaces exists exactly once.
 |---|---|---|
 | `config/spring/api/core-services.xml` | `org.dspace.core.LicenseServiceImpl` replaced by `pl.iplweb.dspace.license.SiteLicenseServiceImpl` | default deposit licence editable in the UI ([Site content](site.md#deposit-licence)) |
 | `config/dspace.cfg` | `registry.metadata.load = iplweb-cms-types.xml` and `= iplweb-types.xml` added after `journal-types.xml` | loads the `dspace.cms.*` fields and `dc.identifier.bpp` below together with the upstream registries |
-| `config/submission-forms.xml` | `common_identifiers` (the *Identifiers* drop-down) gets the types `DOI` (`dc.identifier.doi`) and `BPP` (`dc.identifier.bpp`) after `ISBN`; form `traditionalpageone` gets a *Journal* field (`dc.relation.ispartof`, onebox, not repeatable) right before *Series/Report No.* (`patch-submission-forms.sh`; checks with `xmllint` that the edits add no error against `submission-forms.dtd`, which upstream's file already breaks in three places) | DOI, journal and BPP record of published works in the stock form ([Site content](site.md#submission-forms-doi-journal-bpp)); a `site/dspace-config/submission-forms.xml` replaces the edited file |
+| `config/submission-forms.xml` | `common_identifiers` (the *Identifiers* drop-down) gets the types `DOI` (`dc.identifier.doi`) and `BPP` (`dc.identifier.bpp`) after `ISBN`; form `traditionalpageone` gets an *Editor* field (`dc.contributor.editor`, onebox, repeatable) right after *Author*, and *Journal or book* (`dc.relation.ispartof`), *Volume* + *Issue* and *First page* + *Last page* (`oaire.citation.volume`, `.issue`, `.startPage`, `.endPage`; oneboxes, not repeatable, no `type-bind`) right before *Series/Report No.* (`patch-submission-forms.sh`; checks that the fields are in the default registries and checks with `xmllint` that the edits add no error against `submission-forms.dtd`, which upstream's file already breaks in three places) | editors, journal or book, volume, issue, pages, DOI and BPP record of published works in the stock form ([Site content](site.md#submission-forms-fields-for-published-works)); a `site/dspace-config/submission-forms.xml` replaces the edited file |
 | `modules/additions/pom.xml` | dependency `io.sentry:sentry-log4j2` and log4j's annotation processor (`patch-error-reporting.sh`) | [error reporting](error-reporting.md) |
 | `config/log4j2-container.xml`, `config/log4j2-cli.xml` | appender `IplwebSentry`, referenced from the `org.dspace` and root loggers (`patch-error-reporting.sh`) | [error reporting](error-reporting.md); does nothing without a DSN |
 
@@ -212,7 +212,7 @@ it replaces no upstream file.
 
 | File | What |
 |---|---|
-| `config/registries/iplweb-types.xml` | item field `dc.identifier.bpp`: the URL of the work's record in the BPP bibliography system ([Site content](site.md#submission-forms-doi-journal-bpp)) |
+| `config/registries/iplweb-types.xml` | item field `dc.identifier.bpp`: the URL of the work's record in the BPP bibliography system ([Site content](site.md#submission-forms-fields-for-published-works)) |
 | `config/controlled-vocabularies/dyscypliny.xml` | the Polish fields and disciplines of science and the arts (Dz.U. 2022 poz. 2202, as amended), a vocabulary like upstream's `srsc.xml`; used only with `SUBJECT_VOCABULARY=dyscypliny` ([Site content](site.md#subject-vocabulary)) |
 | `config/registries/iplweb-cms-types.xml` | metadata fields `dspace.cms.privacy-statement`, `deposit-license`, `footer-bottom`, `seeded`, `theme`, `theme-history`, `news`: settings and texts of the stack stored as metadata of the Site object |
 | `modules/additions/.../pl/iplweb/dspace/license/SiteLicenseServiceImpl.java` | the default deposit licence from the Site metadata (per language), falling back to the upstream `default.license` files |
@@ -261,6 +261,6 @@ The UI image has its own patch directory, `images/frontend/patches/`
 and its additions in `images/frontend/overlay/`; they are described with each
 feature in this documentation and in the README. Polish translation fixes and
 additions are merged into upstream `pl.json5` at build time
-(`images/frontend/i18n/pl.overrides.json5`), among them the Polish label of
-the *Journal* field above (`"Journal": "Czasopismo"`: the UI translates form
-labels with the label text as the key).
+(`images/frontend/i18n/pl.overrides.json5`), among them the Polish labels and hints of
+the submission form fields above (e.g. `"Journal or book": "Czasopismo lub
+książka"`: the UI translates form labels with the label text as the key).

@@ -70,6 +70,10 @@ own.
 | URL | `dc.identifier.uri` (the handle), otherwise the item page |
 | abstract, keywords, language | `dc.description.abstract`, `dc.subject`, `dc.language.iso` (only in the BibTeX, RIS and CSL-JSON files; a language other than English also stops English styles from capitalising every word of the title) |
 
+The stock submission form of the backend image has a field for each of the
+editors, the journal or book, volume, issue, pages and DOI
+([Site content](site.md#submission-forms-fields-for-published-works)).
+
 Names are read as DSpace stores them, *Family, Given*. A name without a comma
 (an institution) is kept as written.
 

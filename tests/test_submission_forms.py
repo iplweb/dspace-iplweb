@@ -1,0 +1,159 @@
+"""Fields for published works in the stock submission form (docs/site.md#submission-forms-fields-for-published-works).
+
+images/backend/patch-submission-forms.sh edits upstream's submission-forms.xml
+at build time. These tests check, without the DSpace sources:
+
+- the rows the script inserts are well-formed, in the order of
+  submission-forms.dtd, without type-bind, and the same XML as in docs/site.md
+  (installations with their own form copy it from there);
+- every label and hint has its Polish translation (the Angular UI translates
+  form labels with the text as the key).
+
+With DSPACE_SOURCE set to a DSpace 10.1 source tree (git checkout of tag
+dspace-10.1), they also run the script on the real file:
+
+DSPACE_SOURCE=~/src/DSpace python3 -m unittest discover -s tests
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(REPO, "images", "backend", "patch-submission-forms.sh")
+
+# submission-forms.dtd: <!ELEMENT field (dc-schema, dc-element, dc-qualifier?, language?,
+# repeatable?, label, style?, type-bind?, input-type, hint, required?, regex?, ...)>
+FIELD_ORDER = ["dc-schema", "dc-element", "dc-qualifier", "language", "repeatable", "label", "style",
+               "type-bind", "input-type", "hint", "required", "regex", "vocabulary", "visibility", "readonly"]
+
+ADDED = ["dc.contributor.editor", "dc.relation.ispartof", "oaire.citation.volume", "oaire.citation.issue",
+         "oaire.citation.startPage", "oaire.citation.endPage"]
+
+# traditionalpageone after the script (upstream's 10.1 fields plus ours).
+PAGE_ONE = [
+    "dc.contributor.author", "dc.contributor.editor", "dc.title", "dc.title.alternative", "dc.date.issued",
+    "dc.publisher", "dc.identifier.citation", "dc.relation.ispartof", "oaire.citation.volume",
+    "oaire.citation.issue", "oaire.citation.startPage", "oaire.citation.endPage",
+    "dc.relation.ispartofseries", "dc.identifier", "dc.type", "dc.language.iso",
+]
+
+
+def read(*parts):
+    with open(os.path.join(REPO, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def inserted_blocks():
+    """The rows of each `cat > "$row" <<EOF` here-document, without its comment line."""
+    blocks = re.findall(r'cat > "\$row" <<EOF\n(.*?)\nEOF\n', read("images", "backend", "patch-submission-forms.sh"),
+                        re.S)
+    return ["\n".join(line for line in b.splitlines() if not line.lstrip().startswith("<!--")) for b in blocks]
+
+
+def key(field):
+    parts = [field.findtext("dc-schema"), field.findtext("dc-element"), field.findtext("dc-qualifier")]
+    return ".".join(p for p in parts if p)
+
+
+class InsertedRowsTest(unittest.TestCase):
+    def setUp(self):
+        self.blocks = inserted_blocks()
+        self.fields = [f for b in self.blocks for f in ET.fromstring("<rows>" + b + "</rows>").iter("field")]
+
+    def test_the_fields(self):
+        self.assertEqual(len(self.blocks), 2)
+        self.assertEqual([key(f) for f in self.fields], ADDED)
+
+    def test_dtd_order_no_type_bind(self):
+        for field in self.fields:
+            tags = [child.tag for child in field]
+            self.assertEqual(tags, sorted(tags, key=FIELD_ORDER.index), key(field))
+            self.assertIsNone(field.find("type-bind"), key(field))
+            self.assertFalse(field.findtext("required"), key(field))
+
+    def test_editor_like_author(self):
+        editor = self.fields[0]
+        self.assertEqual(editor.findtext("repeatable"), "true")
+        self.assertEqual(editor.findtext("input-type"), "onebox")
+        self.assertIn("grep -A3 -x '                    <dc-qualifier>author</dc-qualifier>'", read(
+            "images", "backend", "patch-submission-forms.sh"))
+
+    def test_same_xml_in_docs(self):
+        docs = read("docs", "site.md")
+        for block in self.blocks:
+            self.assertIn(block, docs)
+
+    def test_polish_labels_and_hints(self):
+        overrides = read("images", "frontend", "i18n", "pl.overrides.json5")
+        for field in self.fields:
+            for tag in ("label", "hint"):
+                text = field.findtext(tag)
+                self.assertTrue(text)
+                self.assertIn('  "{}": "'.format(text), overrides, "{} of {}".format(tag, key(field)))
+        # forms copied out of the 0.2.0 image
+        self.assertIn('"Journal": "Czasopismo"', overrides)
+
+
+@unittest.skipUnless(os.environ.get("DSPACE_SOURCE"), "DSPACE_SOURCE (DSpace 10.1 sources) not set")
+@unittest.skipUnless(shutil.which("bash") and shutil.which("xmllint"), "bash or xmllint not available")
+class RealFormTest(unittest.TestCase):
+    def setUp(self):
+        config = os.path.join(os.environ["DSPACE_SOURCE"], "dspace", "config")
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        target = os.path.join(self.tmp, "dspace", "config")
+        os.makedirs(target)
+        for name in ("submission-forms.xml", "submission-forms.dtd", "dspace.cfg"):
+            shutil.copy(os.path.join(config, name), target)
+        shutil.copytree(os.path.join(config, "registries"), os.path.join(target, "registries"))
+        self.forms = os.path.join(target, "submission-forms.xml")
+
+    def run_script(self):
+        return subprocess.run(["bash", SCRIPT, self.tmp], capture_output=True, text=True, timeout=60)
+
+    def test_patch(self):
+        with open(self.forms, encoding="utf-8") as fh:
+            before = fh.read()
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no new error against submission-forms.dtd", result.stdout)
+        root = ET.parse(self.forms).getroot()
+        page_one = root.find("form-definitions/form[@name='traditionalpageone']")
+        self.assertEqual([key(f) for f in page_one.iter("field")], PAGE_ONE)
+        rows = [[key(f) for f in row.findall("field")] for row in page_one.findall("row")]
+        self.assertIn(["oaire.citation.volume", "oaire.citation.issue"], rows)
+        self.assertIn(["oaire.citation.startPage", "oaire.citation.endPage"], rows)
+        pairs = [p.findtext("stored-value") for p in root.find(
+            "form-value-pairs/value-pairs[@value-pairs-name='common_identifiers']").findall("pair")]
+        self.assertEqual(pairs[-2:], ["doi", "bpp"])
+        # other forms untouched
+        original = ET.fromstring(before.encode("utf-8"))
+        for form in original.find("form-definitions"):
+            if form.get("name") != "traditionalpageone":
+                patched = root.find("form-definitions/form[@name='{}']".format(form.get("name")))
+                self.assertEqual(ET.tostring(patched), ET.tostring(form), form.get("name"))
+
+    def test_second_run_fails(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("patch-submission-forms:", result.stderr)
+
+    def test_missing_registry_field_fails(self):
+        path = os.path.join(self.tmp, "dspace", "config", "registries", "openaire4-types.xml")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("<qualifier>startPage</qualifier>", "<qualifier>firstPage</qualifier>"))
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("oaire.citation.startPage is defined 0 time(s)", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

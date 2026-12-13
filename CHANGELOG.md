@@ -8,6 +8,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- The stock submission form (`traditionalpageone`) takes the editors
+  (`dc.contributor.editor`, repeatable, right after *Author*) and the volume,
+  issue and first and last page of the work (`oaire.citation.volume`,
+  `.issue`, `.startPage`, `.endPage`, after the journal), with Polish labels in
+  the Angular UI. The journal field (`dc.relation.ispartof`) is now *Journal or
+  book* (*Czasopismo lub książka*), as it is also the book of a chapter. No
+  field is hidden by type. All are fields of DSpace's default registries; no
+  schema change, no reindex. Installations without their own
+  `submission-forms.xml` get them with the new backend image; those with their
+  own keep it unchanged (the XML to add is in
+  [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
 - Polish fields and disciplines of science and the arts (regulation of
   11 October 2022, Dz.U. 2022 poz. 2202, consolidated Dz.U. 2025 poz. 211) as a
   controlled vocabulary, `dyscypliny`: Polish names with the English ones as
@@ -188,7 +199,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   New metadata field `dc.identifier.bpp` (registry file `iplweb-types.xml`,
   loaded at every start). Installations with their own
   `site/dspace-config/submission-forms.xml` keep it unchanged; the XML to add
-  is in [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp).
+  is in [docs/site.md](docs/site.md#submission-forms-fields-for-published-works).
 - Facet value search and browse "starts with" ignore diacritics, including
   letters that Unicode does not decompose (`ł`, `ø`, `đ`, `ß`...): *lodz* finds
   *Łódź* in `GET /server/api/discover/facets/<facet>?prefix=` (a facet's search

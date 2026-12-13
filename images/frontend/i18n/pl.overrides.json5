@@ -2,9 +2,23 @@
 // Source: corrections made in an earlier DSpace 9 deployment,
 // without institution-specific strings. Merged at build time by merge-i18n.js.
 {
-  // The stock submission form's "Journal" field (dc.relation.ispartof), added
-  // by images/backend/patch-submission-forms.sh. The UI passes form labels and
-  // hints through the translations, so the English text is the key.
+  // The fields for published works in the stock submission form, added by
+  // images/backend/patch-submission-forms.sh (docs/site.md#submission-forms-fields-for-published-works).
+  // The UI passes form labels and hints through the translations, so the
+  // English text is the key: keep it identical to the script's.
+  "Editor": "Redaktor",
+  "Enter the editor's name (Family name, Given names). For a chapter: the editors of the book.": "Wpisz redaktora (Nazwisko, Imiona). Dla rozdziału: redaktorzy książki.",
+  "Journal or book": "Czasopismo lub książka",
+  "The journal, book or conference proceedings this work appeared in.": "Czasopismo, książka lub materiały konferencyjne, w których ukazała się ta praca.",
+  "Volume": "Tom",
+  "The volume of the journal or of a multi-volume book.": "Tom czasopisma lub wielotomowej książki.",
+  "Issue": "Numer (zeszyt)",
+  "The issue (number) of the journal.": "Numer (zeszyt) czasopisma.",
+  "First page": "Pierwsza strona",
+  "The page of the journal or book the work starts on.": "Strona czasopisma lub książki, na której zaczyna się praca.",
+  "Last page": "Ostatnia strona",
+  "The page the work ends on.": "Strona, na której praca się kończy.",
+  // The same field as added by 0.2.0, still in forms copied out of that image.
   "Journal": "Czasopismo",
   "The journal or other publication this work appeared in.": "Czasopismo lub inna publikacja, w której ukazała się ta praca.",
   "NOTIFY.incoming.involvedItems.search.results.head": "Pozycje zaangażowane w przychodzące LDN",
