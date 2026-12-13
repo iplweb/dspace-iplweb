@@ -1,0 +1,28 @@
+## Polish version of the upstream template feedback (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent with the information filled out in a feedback form.
+##
+## Parameters: {0} current date
+##             {1} email address that the user provided
+##             {2} logged in as
+##             {3} page that the user was on when they selected feedback
+##             {4} User-Agent HTTP Header
+##             {5} Session Id
+##             {6} The user's comments
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: wiadomość z formularza opinii")
+
+Komentarz:
+
+${params[6]}
+
+
+Data: ${params[0]}
+E-mail: ${params[1]}
+Zalogowany jako: ${params[2]}
+Strona, z której wysłano: ${params[3]}
+Przeglądarka (User-Agent): ${params[4]}
+Sesja: ${params[5]}
+
+Zespół ${config.get('dspace.name')}

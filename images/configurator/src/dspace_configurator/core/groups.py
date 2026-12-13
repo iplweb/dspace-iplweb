@@ -460,7 +460,7 @@ _STACK_RULES = (
     (re.compile(r"^SITE_DIR$"), "appearance"),
     (re.compile(r"^SUBJECT_VOCABULARY$"), "search"),
     (re.compile(r"^ADMIN_\w+$"), "accounts"),
-    (re.compile(r"^UI_(DEFAULT_)?LANGUAGES?$"), "languages"),
+    (re.compile(r"^(UI_(DEFAULT_)?LANGUAGES?|MAIL_LANGUAGE)$"), "languages"),
     (re.compile(r"^(\w+_JAVA_OPTS|UI_INSTANCES|\w+_MEM_LIMIT|\w+_CPU_LIMIT)$"), "resources"),
     (re.compile(r"^CRON_\w+$"), "tasks"),
     (re.compile(r"^MCP_\w+$"), "mcp"),

@@ -1,0 +1,22 @@
+## Polish version of the upstream template submit_archive (dspace-iplweb, docs/configuration.md#e-mails).
+## Item Archived email message
+##
+## {0}  Title of submission
+## {1}  Name of collection
+## {2}  handle
+##
+#set($subject = "${config.get('dspace.name')}: zgłoszenie zatwierdzone i zarchiwizowane")
+
+Zgłoszona pozycja: ${params[0]}
+
+Kolekcja: ${params[1]}
+
+Zgłoszenie zostało przyjęte i zarchiwizowane w serwisie ${config.get('dspace.name')}
+i otrzymało następujący identyfikator:
+${params[2]}
+
+Prosimy używać tego identyfikatora przy cytowaniu.
+
+Serdecznie dziękujemy!
+
+Zespół ${config.get('dspace.name')}

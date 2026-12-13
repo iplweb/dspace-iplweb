@@ -48,9 +48,9 @@ esac
 
 # The same DSpace configuration as the backend: site/dspace-config files,
 # languages (handle.prefix and friends normally come from .env).
-dspace-apply-site
 # shellcheck source=images/backend/site-env.sh
 . /usr/local/lib/dspace-site-env.sh
+dspace-apply-site
 
 prefix="${handle__P__prefix:-}"
 [ -n "$prefix" ] || prefix="$(dsprop handle.prefix)"

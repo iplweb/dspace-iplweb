@@ -5,10 +5,11 @@
 set -euo pipefail
 
 # Same site/ files (licence, config) as the backend; jobs run the DSpace CLI here.
-dspace-apply-site
-# webui.supported.locales / default.locale from UI_LANGUAGES (see the file).
+# webui.supported.locales / default.locale from UI_LANGUAGES (see the file),
+# before dspace-apply-site: the e-mail language follows default.locale.
 # shellcheck source=images/backend/site-env.sh
 . /usr/local/lib/dspace-site-env.sh
+dspace-apply-site
 
 cd /opt/cronicle
 if [ ! -e data/.dspace-iplweb-setup-done ]; then

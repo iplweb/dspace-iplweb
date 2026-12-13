@@ -1,0 +1,20 @@
+## Polish version of the upstream template registration_notify (dspace-iplweb, docs/configuration.md#e-mails).
+## Registration notification email
+##
+## Parameters: {0} The name of the DSpace instance
+##             {1} The URL of the DSpace instance
+##             {2} Name:
+##             {3} Email:
+##             {4} Registration Date:
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: powiadomienie o rejestracji")
+
+W serwisie ${params[0]} (${params[1]}) zarejestrował się nowy użytkownik:
+
+Imię i nazwisko:        ${params[2]}
+E-mail:                 ${params[3]}
+Data:                   ${params[4]}
+
+Zespół ${config.get('dspace.name')}

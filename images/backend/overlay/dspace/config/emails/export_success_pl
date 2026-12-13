@@ -1,0 +1,17 @@
+## Polish version of the upstream template export_success (dspace-iplweb, docs/configuration.md#e-mails).
+## Email sent to DSpace users when they successfully export an item or collection.
+##
+## Parameters: {0} is expanded to a special URL
+##             {1} configurable time (hours) an export file will be kept
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: zamówiony eksport pozycji jest gotowy do pobrania")
+Zamówiony eksport pozycji z repozytorium jest gotowy do pobrania.
+
+Skompresowany plik można pobrać, korzystając z poniższego linku:
+${params[0]}
+
+Plik będzie dostępny przez co najmniej ${params[1]} godz.
+
+Zespół ${config.get('dspace.name')}

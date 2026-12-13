@@ -1,0 +1,587 @@
+{
+ "batch_import_error": {
+  "config": [],
+  "params": [
+   0,
+   1
+  ],
+  "references": [
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace - The batch import was not completed.",
+  "subjects": 1
+ },
+ "batch_import_success": {
+  "config": [],
+  "params": [
+   0
+  ],
+  "references": [
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace - Batch import successfully completed",
+  "subjects": 1
+ },
+ "change_password": {
+  "config": [
+   "dspace.name",
+   "mail.helpdesk",
+   "mail.message.helpdesk.telephone"
+  ],
+  "params": [
+   0
+  ],
+  "references": [
+   "config",
+   "params",
+   "phone",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Change Password Request",
+  "subjects": 1
+ },
+ "coar_notify_accepted": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace: The Service ${params[0]} has accepted to review the Item \"\"${params[1]}\"\"",
+  "subjects": 1
+ },
+ "coar_notify_endorsed": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace: The Service ${params[0]} has endorsed the Item \"\"${params[1]}\"\"",
+  "subjects": 1
+ },
+ "coar_notify_rejected": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace: The Service ${params[0]} has refused to review the Item \"\"${params[1]}\"\"",
+  "subjects": 1
+ },
+ "coar_notify_rejected_resubmission": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace: The Service ${params[0]} indicates that revisions are needed following review of the Item \"\"${params[1]}\"\"",
+  "subjects": 1
+ },
+ "coar_notify_relationship": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace: The Service ${params[0]} has related a Resource \"\"${params[6].object.subject}\"\"",
+  "subjects": 1
+ },
+ "coar_notify_reviewed": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "DSpace: The Service ${params[0]} has reviewed the Item \"\"${params[1]}\"\"",
+  "subjects": 1
+ },
+ "doi_maintenance_error": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Error ${params[0]} DOI ${params[3]}",
+  "subjects": 1
+ },
+ "export_error": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: The item export you requested was not completed.",
+  "subjects": 1
+ },
+ "export_success": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Item export requested is ready for download",
+  "subjects": 1
+ },
+ "feedback": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Feedback Form Information",
+  "subjects": 1
+ },
+ "flowtask_notify": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Curation Task Report",
+  "subjects": 1
+ },
+ "harvesting_error": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Harvesting Error",
+  "subjects": 1
+ },
+ "healthcheck": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Repository healthcheck",
+  "subjects": 1
+ },
+ "internal_error": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Internal Server Error",
+  "subjects": 1
+ },
+ "orcid": {
+  "config": [
+   "dspace.name",
+   "mail.helpdesk",
+   "mail.message.helpdesk.telephone"
+  ],
+  "params": [
+   0
+  ],
+  "references": [
+   "config",
+   "params",
+   "phone",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')} Account Registration",
+  "subjects": 1
+ },
+ "qaevent_admin_notification": {
+  "config": [],
+  "params": [
+   0,
+   1,
+   2
+  ],
+  "references": [
+   "params",
+   "subject"
+  ],
+  "subject": "Notification about ${params[0]} Request",
+  "subjects": 1
+ },
+ "register": {
+  "config": [
+   "dspace.name",
+   "mail.helpdesk",
+   "mail.message.helpdesk.telephone"
+  ],
+  "params": [
+   0
+  ],
+  "references": [
+   "config",
+   "params",
+   "phone",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')} Account Registration",
+  "subjects": 1
+ },
+ "registration_notify": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Registration Notification",
+  "subjects": 1
+ },
+ "request_item.admin": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Request for Open Access",
+  "subjects": 1
+ },
+ "request_item.author": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   3,
+   4,
+   5,
+   6,
+   7,
+   9,
+   10
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Request copy of document",
+  "subjects": 1
+ },
+ "request_item.granted": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "Request for Copy of Restricted Document is Granted",
+  "subjects": 1
+ },
+ "request_item.granted_token": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   5,
+   6,
+   7
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "Request for Copy of Restricted Document is Granted",
+  "subjects": 1
+ },
+ "request_item.rejected": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   5
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "Request for Copy of Restricted Document is Denied",
+  "subjects": 1
+ },
+ "submit_archive": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1,
+   2
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Submission Approved and Archived",
+  "subjects": 1
+ },
+ "submit_reject": {
+  "config": [
+   "dspace.name",
+   "dspace.shortname"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: Submission Rejected",
+  "subjects": 1
+ },
+ "submit_task": {
+  "config": [
+   "dspace.name",
+   "dspace.shortname"
+  ],
+  "params": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')}: You have a new task",
+  "subjects": 1
+ },
+ "subscriptions_content": {
+  "config": [
+   "dspace.name"
+  ],
+  "params": [
+   0,
+   1
+  ],
+  "references": [
+   "config",
+   "params",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')} Subscriptions",
+  "subjects": 1
+ },
+ "validation_orcid": {
+  "config": [
+   "dspace.name",
+   "mail.helpdesk",
+   "mail.message.helpdesk.telephone"
+  ],
+  "params": [
+   0
+  ],
+  "references": [
+   "config",
+   "params",
+   "phone",
+   "subject"
+  ],
+  "subject": "${config.get('dspace.name')} Account Registration",
+  "subjects": 1
+ },
+ "welcome": {
+  "config": [
+   "dspace.name",
+   "mail.helpdesk"
+  ],
+  "params": [],
+  "references": [
+   "config",
+   "subject"
+  ],
+  "subject": "Welcome new registered ${config.get('dspace.name')} user!",
+  "subjects": 1
+ }
+}

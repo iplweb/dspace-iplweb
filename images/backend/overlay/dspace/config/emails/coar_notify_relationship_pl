@@ -1,0 +1,30 @@
+## Polish version of the upstream template coar_notify_relationship (dspace-iplweb, docs/configuration.md#e-mails).
+## Notification email sent that a resource has been related by a service
+##
+## Parameters: {0} Service Name
+##             {1} Item Name
+##             {2} Service URL
+##             {3} Item URL
+##             {4} Submitter's Name
+##             {5} Date of the received LDN notification
+##             {6} LDN notification
+##             {7} Item
+##
+##
+#set($subject = "DSpace: serwis ${params[0]} powiązał zasób „${params[6].object.subject}”")
+
+Otrzymano powiadomienie o powiązaniu zasobu z pozycją: ${params[1]}
+
+Szczegółowy raport:
+Pozycja: ${params[1]}
+Adres pozycji: ${params[3]}
+Zgłoszona przez: ${params[4]}
+Adres powiązanego zasobu: ${params[6].object.subject}
+
+Nowy status: POWIĄZANA
+
+Serwis: ${params[0]}
+Adres serwisu: ${params[2]}
+Data: ${params[5]}
+
+Zespół ${config.get('dspace.name')}

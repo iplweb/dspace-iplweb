@@ -185,6 +185,16 @@ the unmodified upstream release tags, and everything below is added on top.
   `oai_openaire`) and ORCID read them without configuration. Installations
   with their own form keep it and add them with a few lines of XML (see
   [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- **E-mails in Polish.** The backend image has a Polish version of every
+  DSpace e-mail (32 templates: new workflow task, submission approved or
+  rejected, registration, password change, request for a copy, export and
+  import, subscriptions, COAR Notify, alerts for administrators), which
+  upstream ships in English only. On a site whose default UI language is
+  Polish every e-mail is Polish, also those DSpace would pick by a REST
+  client's missing `Accept-Language`, the submitter's interface language or the
+  server's locale; `MAIL_LANGUAGE=en` keeps upstream's choice, and English
+  sites are unchanged. Own templates in `site/dspace-config/emails/` still win
+  (see [docs/configuration.md](docs/configuration.md#e-mails)).
 - **Readable thumbnails.** Thumbnails of PDFs and images are made by
   ImageMagick and Ghostscript (installed in the backend image) at 144 dpi, up
   to 600 × 800 px, instead of upstream's PDFBox thumbnails of 175 × 175 px,

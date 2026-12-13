@@ -1,0 +1,15 @@
+## Polish version of the upstream template batch_import_success (dspace-iplweb, docs/configuration.md#e-mails).
+## Email sent to DSpace users when they successfully batch import items.
+##
+## Parameters: {0} the filepath to the mapfile created by the batch import
+##
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = 'DSpace - import wsadowy zakończony pomyślnie')
+Import wsadowy pozycji uruchomiony w interfejsie DSpace zakończył się pomyślnie.
+
+Plik mapowania (mapfile) tego importu znajduje się w następującej ścieżce: ${params[0]}
+
+
+Zespół DSpace

@@ -1,0 +1,23 @@
+## Polish version of the upstream template submit_reject (dspace-iplweb, docs/configuration.md#e-mails).
+## Rejection email message
+##
+## {0}  Title of submission
+## {1}  Name of collection
+## {2}  Name of the rejector
+## {3}  Reason for the rejection
+## {4}  Link to 'My DSpace' page
+##
+#set($subject = "${config.get('dspace.name')}: zgłoszenie odrzucone")
+
+Zgłoszona pozycja: ${params[0]}
+
+Kolekcja: ${params[1]}
+
+Zgłoszenie zostało odrzucone przez: ${params[2]}
+z następującym uzasadnieniem:
+
+${params[3]}
+
+Zgłoszenie nie zostało usunięte. Jest dostępne na stronie „Mój ${config.get('dspace.shortname')}”: ${params[4]}
+
+Zespół ${config.get('dspace.name')}

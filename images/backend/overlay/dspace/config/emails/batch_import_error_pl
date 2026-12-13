@@ -1,0 +1,19 @@
+## Polish version of the upstream template batch_import_error (dspace-iplweb, docs/configuration.md#e-mails).
+## Email sent to DSpace users when their batch import fails.
+##
+## Parameters: {0} the export error
+##             {1} the URL to the feedback page
+##
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = 'DSpace - import wsadowy nie został ukończony')
+Import wsadowy uruchomiony w interfejsie DSpace nie został ukończony z następującego powodu:
+ ${params[0]}
+
+Więcej informacji można uzyskać u administratora systemu:
+ ${params[1]}
+
+
+
+Zespół DSpace

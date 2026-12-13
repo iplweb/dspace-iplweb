@@ -1,0 +1,30 @@
+## Polish version of the upstream template submit_task (dspace-iplweb, docs/configuration.md#e-mails).
+## Workflow task email message
+##
+## {0}  Title of submission
+## {1}  Name of collection
+## {2}  submitter's name
+## {3}  Description of task
+## {4}  link to 'my DSpace' page
+##
+## {3} comes from the workflow in English ("New task available."): translated here.
+#set($subject = "${config.get('dspace.name')}: nowe zadanie do wykonania")
+
+Zgłoszono nową pozycję:
+
+Tytuł:           ${params[0]}
+Kolekcja:        ${params[1]}
+Zgłoszona przez: ${params[2]}
+
+#if( "$params[3]" == "New task available." )
+Czeka nowe zadanie.
+#else
+${params[3]}
+#end
+
+Aby przejąć to zadanie, prosimy przejść na stronę „Mój ${config.get('dspace.shortname')}”:
+${params[4]}
+
+Serdecznie dziękujemy!
+
+Zespół ${config.get('dspace.name')}

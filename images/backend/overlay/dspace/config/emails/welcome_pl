@@ -1,0 +1,15 @@
+## Polish version of the upstream template welcome (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent to a DSpace user after a new account is registered.
+##
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "Witamy w serwisie ${config.get('dspace.name')}!")
+Dziękujemy za rejestrację. Nowe konto można od razu wykorzystać
+do subskrybowania powiadomień o nowych pozycjach w wybranych kolekcjach.
+
+Nowemu kontu można też nadać uprawnienia do zgłaszania nowych pozycji
+oraz do edycji lub zatwierdzania zgłoszeń.
+
+Jeśli potrzebna jest pomoc dotycząca konta, prosimy napisać na adres ${config.get("mail.helpdesk")}.
+
+Zespół ${config.get('dspace.name')}

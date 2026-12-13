@@ -1,0 +1,10 @@
+## Polish version of the upstream template healthcheck (dspace-iplweb, docs/configuration.md#e-mails).
+## E-mail sent by the healthcheck command to whomever is mentioned as -e parameter.
+##
+## Parameters: {0} is the output of healthcheck command
+## See org.dspace.core.Email for information on the format of this file.
+##
+#set($subject = "${config.get('dspace.name')}: kontrola stanu repozytorium")
+Kontrola stanu repozytorium zakończyła się z następującym wynikiem:
+
+${params[0]}
