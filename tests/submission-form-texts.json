@@ -28,6 +28,8 @@
     "The page the work ends on.",
     "Series/Report No.",
     "Enter the series and number assigned to this item by your community.",
+    "Series",
+    "Report No.",
     "Identifiers",
     "If the item has any identification numbers or codes associated with\n                        it, please enter the types and the actual numbers or codes.",
     "Type",

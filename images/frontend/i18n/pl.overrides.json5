@@ -54,6 +54,9 @@
   "Citation": "Cytowanie",
   "Enter the standard citation for the previously issued instance of this item.": "Wpisz standardowy opis bibliograficzny (cytowanie) wcześniejszego wydania tej pozycji.",
   "Series/Report No.": "Seria/Nr raportu",
+  // the labels of its two boxes (the label split at "/")
+  "Series": "Seria",
+  "Report No.": "Nr raportu",
   "Enter the series and number assigned to this item by your community.": "Wpisz serię i numer nadane tej pozycji przez Twoją jednostkę.",
   "Identifiers": "Identyfikatory",
   "If the item has any identification numbers or codes associated with\n                        it, please enter the types and the actual numbers or codes.": "Jeśli pozycja ma przypisane numery lub kody identyfikacyjne, wybierz ich rodzaj i wpisz same numery lub kody.",

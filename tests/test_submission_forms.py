@@ -80,7 +80,9 @@ def form_texts(root):
     """{group: [text, ...]} of the default forms, as REST serves them.
 
     DCInputsReader.getValue trims each text (inner line breaks stay); the
-    value pairs are those the forms' fields use.
+    value pairs are those the forms' fields use. A "series" or "name" field
+    whose label is "a/b" also shows "a" and "b" as the labels of its two
+    boxes (Angular's ConcatFieldParser splits the label at "/").
     """
     out, pairs = {}, []
     for name in DEFAULT_FORMS:
@@ -90,6 +92,9 @@ def form_texts(root):
                 text = (field.findtext(tag) or "").strip()
                 if text and text not in texts:
                     texts.append(text)
+            parts = (field.findtext("label") or "").strip().split("/")
+            if field.findtext("input-type") in ("series", "name") and len(parts) == 2:
+                texts.extend(p for p in parts if p and p not in texts)
             vp = field.find("input-type").get("value-pairs-name")
             if vp and vp not in pairs:
                 pairs.append(vp)
