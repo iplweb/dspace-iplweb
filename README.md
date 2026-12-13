@@ -90,7 +90,9 @@ the unmodified upstream release tags, and everything below is added on top.
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
   *Ł* among the *L*s; the values themselves and filters on them are unchanged
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
-  reindex).
+  reindex). The Polish subject vocabulary (below) uses DSpace's own mechanism
+  on the same field as upstream's srsc (`dc.subject`), so it changes the values
+  new items get, not the schema or the interfaces.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
   10.1; our extra metadata is simply unused there.
 - **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
@@ -139,6 +141,15 @@ the unmodified upstream release tags, and everything below is added on top.
   subject "starts with" *L* lists *Łukasz* among the *L*s. Names are still
   shown as written. Needs a search reindex after upgrading (see
   [docs/upstream-differences.md](docs/upstream-differences.md#diacritics-folded-in-facet-search-and-browse)).
+- **Polish fields and disciplines instead of the Swedish subject categories.**
+  A new installation browses and describes works by the classification of the
+  regulation of 11 October 2022 (Dz.U. 2022 poz. 2202, 10 fields, 55
+  disciplines), as POL-on and BPP do: *Browse → By field and discipline*, the
+  *Subject* filter's tree and suggestions in the subject keywords of the stock
+  form. Official Polish names, the English one shown on hover. Upstream's
+  English srsc stays one setting away (`SUBJECT_VOCABULARY=srsc`, also what an
+  installation from before the setting keeps); see
+  [docs/site.md](docs/site.md#subject-vocabulary).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 

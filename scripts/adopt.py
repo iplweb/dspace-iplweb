@@ -2075,6 +2075,10 @@ def propose(args, disc, d):
     # The old site ran dspace-angular and its UI settings are Angular's: keep
     # that UI (docs/frontend.md); .env.example's FRONTEND=plain is for new sites.
     set_env_line(lines, "FRONTEND", "angular")
+    # Its items were described with upstream's subject vocabulary (srsc) and its
+    # visitors know that browse; .env.example's dyscypliny is for new sites
+    # (docs/site.md#subject-vocabulary).
+    set_env_line(lines, "SUBJECT_VOCABULARY", "srsc")
     ui_url = (cfg.get("dspace.ui.url") or "").rstrip("/")
     if ui_url:
         set_env_line(lines, "DSPACE_PUBLIC_URL", ui_url)

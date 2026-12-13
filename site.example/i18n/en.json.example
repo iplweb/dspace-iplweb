@@ -2,5 +2,11 @@
   "repository.title": "Institutional Repository",
   "repository.title.prefix": "Institutional Repository :: ",
   "menu.header.image.logo": "Institutional Repository logo",
-  "info.end-user-agreement.hosting-country": "Poland"
+  "info.end-user-agreement.hosting-country": "Poland",
+  "plain:browse.by.dyscypliny": "By Field and Discipline",
+  "browse.comcol.by.dyscypliny": "By Field and Discipline",
+  "browse.metadata.dyscypliny": "Field and Discipline",
+  "browse.metadata.dyscypliny.breadcrumbs": "Browse by Field and Discipline",
+  "browse.metadata.dyscypliny.tree.description": "Select a field or discipline to add as a search filter (official Polish names; point at one for the English name)",
+  "vocabulary-treeview.tree.description.dyscypliny": "Polish fields and disciplines of science and the arts"
 }

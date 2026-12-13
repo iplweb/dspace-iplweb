@@ -12,7 +12,10 @@ every container start. After changing a file, restart the service:
 `.example` are ignored: copy one to the name without `.example` to use it.
 Removing a file and restarting brings back the upstream content.
 
-Active by default: `license/default.license` (a generic Polish deposit licence)
+Active by default: `i18n/pl.json` and `i18n/en.json` (the texts of the
+`dyscypliny` subject browse for the dspace-plain frontend, docs/site.md
+"Subject vocabulary"; keep them when you add your own translations),
+`license/default.license` (a generic Polish deposit licence)
 and `license/default_en.license` (its English version), `texts/privacy.{pl,en}.html`
 (privacy statement) and `texts/end-user-agreement.{pl,en}.html` (end user
 agreement). They are generic templates, not legal advice: fill in the places in

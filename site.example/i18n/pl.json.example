@@ -2,5 +2,11 @@
   "repository.title": "Repozytorium Instytucji",
   "repository.title.prefix": "Repozytorium Instytucji :: ",
   "menu.header.image.logo": "Logo repozytorium Instytucji",
-  "info.end-user-agreement.hosting-country": "Polska"
+  "info.end-user-agreement.hosting-country": "Polska",
+  "plain:browse.by.dyscypliny": "Według dziedzin i dyscyplin",
+  "browse.comcol.by.dyscypliny": "wg dziedzin i dyscyplin",
+  "browse.metadata.dyscypliny": "dziedzin i dyscyplin",
+  "browse.metadata.dyscypliny.breadcrumbs": "Przeglądaj wg dziedzin i dyscyplin",
+  "browse.metadata.dyscypliny.tree.description": "Wybierz dziedzinę lub dyscyplinę, aby dodać ją jako filtr wyszukiwania",
+  "vocabulary-treeview.tree.description.dyscypliny": "Dziedziny nauki i sztuki oraz dyscypliny naukowe i artystyczne"
 }

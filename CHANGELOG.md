@@ -8,6 +8,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Polish fields and disciplines of science and the arts (regulation of
+  11 October 2022, Dz.U. 2022 poz. 2202, consolidated Dz.U. 2025 poz. 211) as a
+  controlled vocabulary, `dyscypliny`: Polish names with the English ones as
+  notes, POL-on codes as ids. New setting `SUBJECT_VOCABULARY` (`.env`): the
+  vocabulary of the stock form's subject keywords (`dc.subject`) and of the
+  hierarchical browse. `.env.example` sets `dyscypliny` for new installations;
+  unset means upstream's `srsc`, so existing installations (and `make adopt`)
+  keep it. Translations for Angular (built in) and dspace-plain
+  (`site.example/i18n/{pl,en}.json`). No schema change, no reindex
+  ([docs/site.md](docs/site.md#subject-vocabulary)).
 - Security headers on the web interface (`proxy/Caddyfile`): a
   Content-Security-Policy that keeps the UI's scripts, styles, fonts and
   connections on its own origin — a backstop that stops injected markup or a

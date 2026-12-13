@@ -62,5 +62,14 @@
   "iplweb.editor.confirm-lossy": "The visual editor will remove markup it does not support (e.g. CSS classes, <div> blocks, tables, Markdown). Switch anyway?",
   "iplweb.editor.load-error": "The visual editor could not be loaded; you can edit the HTML source.",
   "menu.section.edit-user-agreement": "End user agreement",
-  "admin.edit-user-agreement.markdown": "The same text as “End user agreement” in <i>Site texts</i>, edited the same way: the visual editor, or the HTML source with the <i>HTML</i> button. Here you can also make all users accept the agreement again when you save."
+  "admin.edit-user-agreement.markdown": "The same text as “End user agreement” in <i>Site texts</i>, edited the same way: the visual editor, or the HTML source with the <i>HTML</i> button. Here you can also make all users accept the agreement again when you save.",
+  // The vocabulary "dyscypliny" (SUBJECT_VOCABULARY, docs/site.md#subject-vocabulary):
+  // its hierarchical browse in the menu, the browse page and the tree dialog.
+  // Its entries are the official Polish names, with the English one as a tooltip.
+  "browse.comcol.by.dyscypliny": "By Field and Discipline",
+  "browse.metadata.dyscypliny": "Field and Discipline",
+  "browse.metadata.dyscypliny.breadcrumbs": "Browse by Field and Discipline",
+  "browse.metadata.dyscypliny.tree.description": "Select a field or discipline to add as a search filter (official Polish names; point at one for the English name)",
+  "menu.section.browse_global_by_dyscypliny": "By Field and Discipline",
+  "vocabulary-treeview.tree.description.dyscypliny": "Polish fields and disciplines of science and the arts"
 }

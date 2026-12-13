@@ -11,6 +11,9 @@
 #   form traditionalpageone         "Journal" (dc.relation.ispartof), a onebox
 #                                   right before "Series/Report No."
 #
+# and checks (no edit) the srsc vocabulary of the subject keywords, which
+# apply-site.sh replaces at start with SUBJECT_VOCABULARY.
+#
 # Upstream's own file does not validate against submission-forms.dtd (DSpace
 # parses it without validation); with xmllint installed, the script checks
 # that the edits add no validation error of their own.
@@ -118,6 +121,11 @@ if [ "$n" != 1 ]; then
     echo "patch-submission-forms: the Journal field is not in traditionalpageone" >&2
     exit 1
 fi
+
+# 3. No edit: the subject keywords (dc.subject) use upstream's srsc vocabulary
+# in two forms. apply-site.sh replaces it at start when SUBJECT_VOCABULARY is
+# set (docs/site.md#subject-vocabulary), so check that it is still there.
+expect "$forms" '                    <vocabulary>srsc</vocabulary>' 2
 
 if [ -n "$have_xmllint" ]; then
     xmllint --noout "$forms"

@@ -213,6 +213,7 @@ it replaces no upstream file.
 | File | What |
 |---|---|
 | `config/registries/iplweb-types.xml` | item field `dc.identifier.bpp`: the URL of the work's record in the BPP bibliography system ([Site content](site.md#submission-forms-doi-journal-bpp)) |
+| `config/controlled-vocabularies/dyscypliny.xml` | the Polish fields and disciplines of science and the arts (Dz.U. 2022 poz. 2202, as amended), a vocabulary like upstream's `srsc.xml`; used only with `SUBJECT_VOCABULARY=dyscypliny` ([Site content](site.md#subject-vocabulary)) |
 | `config/registries/iplweb-cms-types.xml` | metadata fields `dspace.cms.privacy-statement`, `deposit-license`, `footer-bottom`, `seeded`, `theme`, `theme-history`, `news`: settings and texts of the stack stored as metadata of the Site object |
 | `modules/additions/.../pl/iplweb/dspace/license/SiteLicenseServiceImpl.java` | the default deposit licence from the Site metadata (per language), falling back to the upstream `default.license` files |
 | `modules/additions/.../pl/iplweb/dspace/cms/SeedSiteTexts.java` | copies the initial texts from `site/` into the Site metadata once, so the UI editor shows the text in use |
@@ -225,6 +226,10 @@ it replaces no upstream file.
 
 - `site/dspace-config/*` and `site/license/*` are copied into `/dspace/config`
   (originals saved and restored, see [Site content](site.md#dspace-configuration-files));
+- with `SUBJECT_VOCABULARY` set to another vocabulary than `srsc`, the image's
+  `submission-forms.xml` gets it instead of `srsc` on `dc.subject` (two fields;
+  the original is saved and restored the same way; an installation's own form
+  is left alone), see [Site content](site.md#subject-vocabulary);
 - `webui.supported.locales` and `default.locale` are derived from
   `UI_LANGUAGES` / `UI_DEFAULT_LANGUAGE` unless set explicitly (otherwise DSpace
   knows only English and sends English licences and e-mails);
@@ -242,8 +247,9 @@ environment variables: `dspace.dir`, `dspace.server.url` and `dspace.ui.url` (fr
 network), `db.url`, `db.username`,
 `db.password`, `solr.server`, `proxies.trusted.ipranges` (the stack's network,
 so the proxy's `X-Forwarded-For` is trusted) and the logging configuration
-`log4j2-container.xml`. No upstream default in the configuration files is
-changed. The settings added by the patches default to the upstream behaviour,
+`log4j2-container.xml`, plus `SUBJECT_VOCABULARY` (unset = `srsc`, upstream's
+form; a new `.env` has `dyscypliny`, [Site content](site.md#subject-vocabulary)).
+No upstream default in the configuration files is changed. The settings added by the patches default to the upstream behaviour,
 except `discovery.fold-diacritics` (`true`, see
 [above](#diacritics-folded-in-facet-search-and-browse)), which only changes how
 facet prefixes and browse "starts with" match and sort.
