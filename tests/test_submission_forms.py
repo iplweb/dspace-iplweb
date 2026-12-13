@@ -6,15 +6,19 @@ at build time. These tests check, without the DSpace sources:
 - the rows the script inserts are well-formed, in the order of
   submission-forms.dtd, without type-bind, and the same XML as in docs/site.md
   (installations with their own form copy it from there);
-- every label and hint has its Polish translation (the Angular UI translates
-  form labels with the text as the key).
+- every label, hint and "required" message of the forms of the default
+  submission, and every displayed value of their value pairs, has its Polish
+  translation (both UIs translate form texts with the text as the key). The
+  texts, as REST serves them, are listed in submission-form-texts.json.
 
 With DSPACE_SOURCE set to a DSpace 10.1 source tree (git checkout of tag
-dspace-10.1), they also run the script on the real file:
+dspace-10.1), they also run the script on the real file and check that the list of texts
+is the patched file's:
 
 DSPACE_SOURCE=~/src/DSpace python3 -m unittest discover -s tests
 """
 
+import json
 import os
 import re
 import shutil
@@ -43,6 +47,17 @@ PAGE_ONE = [
 ]
 
 
+# The forms of the "traditional" submission (item-submission.xml): its two
+# describe steps and the file form of the upload step (spring config of the
+# upload step: metadata="bitstream-metadata").
+DEFAULT_FORMS = ["traditionalpageone", "traditionalpagetwo", "bitstream-metadata"]
+
+# The same in Polish: acronyms, and words Polish uses as they are.
+SAME_IN_POLISH = {"Audio", "BPP", "DOI", "ISBN", "ISMN", "ISSN", "Preprint", "URI"}
+
+TEXTS = os.path.join(REPO, "tests", "submission-form-texts.json")
+
+
 def read(*parts):
     with open(os.path.join(REPO, *parts), encoding="utf-8") as fh:
         return fh.read()
@@ -53,6 +68,35 @@ def inserted_blocks():
     blocks = re.findall(r'cat > "\$row" <<EOF\n(.*?)\nEOF\n', read("images", "backend", "patch-submission-forms.sh"),
                         re.S)
     return ["\n".join(line for line in b.splitlines() if not line.lstrip().startswith("<!--")) for b in blocks]
+
+
+def json5_strings(text):
+    """The "key": "value" entries of a json5 file with one entry per line."""
+    return {json.loads('"{}"'.format(k)): json.loads('"{}"'.format(v)) for k, v in re.findall(
+        r'^\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$', text, re.M)}
+
+
+def form_texts(root):
+    """{group: [text, ...]} of the default forms, as REST serves them.
+
+    DCInputsReader.getValue trims each text (inner line breaks stay); the
+    value pairs are those the forms' fields use.
+    """
+    out, pairs = {}, []
+    for name in DEFAULT_FORMS:
+        texts = out.setdefault("form " + name, [])
+        for field in root.find("form-definitions/form[@name='{}']".format(name)).iter("field"):
+            for tag in ("label", "hint", "required"):
+                text = (field.findtext(tag) or "").strip()
+                if text and text not in texts:
+                    texts.append(text)
+            vp = field.find("input-type").get("value-pairs-name")
+            if vp and vp not in pairs:
+                pairs.append(vp)
+    for vp in pairs:
+        out["value-pairs " + vp] = [p.findtext("displayed-value").strip() for p in root.find(
+            "form-value-pairs/value-pairs[@value-pairs-name='{}']".format(vp)).findall("pair")]
+    return out
 
 
 def key(field):
@@ -89,14 +133,42 @@ class InsertedRowsTest(unittest.TestCase):
             self.assertIn(block, docs)
 
     def test_polish_labels_and_hints(self):
-        overrides = read("images", "frontend", "i18n", "pl.overrides.json5")
+        overrides = json5_strings(read("images", "frontend", "i18n", "pl.overrides.json5"))
         for field in self.fields:
             for tag in ("label", "hint"):
                 text = field.findtext(tag)
                 self.assertTrue(text)
-                self.assertIn('  "{}": "'.format(text), overrides, "{} of {}".format(tag, key(field)))
+                self.assertIn(text, overrides, "{} of {}".format(tag, key(field)))
         # forms copied out of the 0.2.0 image
-        self.assertIn('"Journal": "Czasopismo"', overrides)
+        self.assertEqual(overrides["Journal"], "Czasopismo")
+
+
+class PolishFormTextsTest(unittest.TestCase):
+    def setUp(self):
+        with open(TEXTS, encoding="utf-8") as fh:
+            self.texts = json.load(fh)
+        self.overrides = json5_strings(read("images", "frontend", "i18n", "pl.overrides.json5"))
+
+    def test_groups(self):
+        self.assertEqual(list(self.texts), ["form " + f for f in DEFAULT_FORMS] + [
+            "value-pairs common_identifiers", "value-pairs common_types", "value-pairs common_iso_languages",
+            "value-pairs audio_video_media_type"])
+        for block in inserted_blocks():
+            for field in ET.fromstring("<rows>" + block + "</rows>").iter("field"):
+                self.assertIn(field.findtext("label"), self.texts["form traditionalpageone"])
+
+    def test_every_text_in_polish(self):
+        for group, texts in self.texts.items():
+            for text in texts:
+                if text in SAME_IN_POLISH:
+                    self.assertNotIn(text, self.overrides, "needs no entry")
+                    continue
+                self.assertIn(text, self.overrides, "{}: {!r}".format(group, text))
+                self.assertNotEqual(self.overrides[text], text, "{}: {!r}".format(group, text))
+        # the language hint names two entries of the list
+        hint = [t for t in self.texts["form traditionalpageone"] if t.startswith("Select the language")][0]
+        for entry in ("(Other)", "N/A"):
+            self.assertIn("„{}”".format(self.overrides[entry]), self.overrides[hint])
 
 
 @unittest.skipUnless(os.environ.get("DSPACE_SOURCE"), "DSPACE_SOURCE (DSpace 10.1 sources) not set")
@@ -137,6 +209,11 @@ class RealFormTest(unittest.TestCase):
             if form.get("name") != "traditionalpageone":
                 patched = root.find("form-definitions/form[@name='{}']".format(form.get("name")))
                 self.assertEqual(ET.tostring(patched), ET.tostring(form), form.get("name"))
+
+    def test_form_texts_list(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        with open(TEXTS, encoding="utf-8") as fh:
+            self.assertEqual(form_texts(ET.parse(self.forms).getroot()), json.load(fh))
 
     def test_second_run_fails(self):
         self.assertEqual(self.run_script().returncode, 0)

@@ -8,6 +8,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- The stock submission form in Polish: every label, hint and "required"
+  message of the forms of the default submission (`traditionalpageone`,
+  `traditionalpagetwo`, the upload step's `bitstream-metadata`) and the
+  displayed values of their value pairs (types, languages, identifier types,
+  audio/video types) have Polish translations in
+  `images/frontend/i18n/pl.overrides.json5`, with the English text as the key
+  as the UIs look them up. Upstream DSpace has none. The Angular UI translates
+  the labels, hints and messages; dspace-plain also the list entries. Stored
+  values (`dc.type`, `dc.language.iso`) do not change; no schema change, no
+  reindex ([docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
 - The stock submission form (`traditionalpageone`) takes the editors
   (`dc.contributor.editor`, repeatable, right after *Author*) and the volume,
   issue and first and last page of the work (`oaire.citation.volume`,

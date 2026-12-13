@@ -169,7 +169,9 @@ the unmodified upstream release tags, and everything below is added on top.
   issue and first and last page (`oaire.citation.volume`, `.issue`,
   `.startPage`, `.endPage`), and the DOI and a link to the work's record in
   BPP (two more types in the *Identifiers* list: `dc.identifier.doi`,
-  `dc.identifier.bpp`), with Polish labels in the Angular UI. All are fields of
+  `dc.identifier.bpp`). The whole stock form is in Polish for Polish users:
+  labels, hints, "required" messages, and the entries of the type, language and
+  identifier lists (upstream has no Polish texts for it). All are fields of
   DSpace's default registries except `dc.identifier.bpp` (added by the image);
   no field is hidden by type. Citation export, OAI-PMH (`oai_dc`,
   `oai_openaire`) and ORCID read them without configuration. Installations
