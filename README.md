@@ -123,7 +123,9 @@ the unmodified upstream release tags, and everything below is added on top.
   enforced by tests; one palette is high contrast (AAA, larger type).
 - **News** ("Aktualności"): the latest items on the home page, an archive at
   `/news`, and pages with their own title and social media previews. Admins
-  write them in a visual editor (see [docs/news.md](docs/news.md)).
+  write them in a visual editor (see [docs/news.md](docs/news.md)). An item
+  marked `"unlisted": true` (dspace-plain's "Not listed") keeps its page but
+  stays off the home page block and the archive.
 - **Site texts without Markdown.** Header text, banner text, footer (including
   the "DSpace software copyright" bar), privacy statement, end user agreement and
   deposit licence are edited in a WYSIWYG editor, under human-readable names.

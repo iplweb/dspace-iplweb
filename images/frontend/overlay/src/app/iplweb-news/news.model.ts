@@ -40,7 +40,17 @@ export interface NewsItem {
   hidden: boolean;
   /** address part: /news/<slug> */
   slug: string;
+  /**
+   * reachable at its address, but left out of the home page block and the
+   * archive (an info page linked from the menu or the footer); stored only when true
+   */
+  unlisted?: boolean;
+  /** keys of the stored value this model does not know, written back unchanged */
+  extra?: Record<string, unknown>;
 }
+
+/** The keys of a stored item this model reads; any other key is kept in extra. */
+const KNOWN_KEYS = new Set(['id', 'title', 'date', 'html', 'lang', 'pinned', 'hidden', 'unlisted', 'slug']);
 
 export interface ParsedNews {
   items: NewsItem[];
@@ -168,6 +178,13 @@ export function parseNewsValue(value: string): NewsItem | null {
     hidden: o.hidden === true,
     slug: str(o.slug),
   };
+  if (o.unlisted === true) {
+    item.unlisted = true;
+  }
+  const extra = Object.fromEntries(Object.entries(o).filter(([key]) => !KNOWN_KEYS.has(key)));
+  if (Object.keys(extra).length) {
+    item.extra = extra;
+  }
   if (!item.slug && item.title) {
     item.slug = slugify(item.title) || item.id.toLowerCase();
   }
@@ -193,8 +210,12 @@ export function parseNews(values: string[]): ParsedNews {
   return { items, invalid };
 }
 
-/** The stored form of an item (fixed key order, so unchanged items stay byte-identical). */
+/**
+ * The stored form of an item (fixed key order, so unchanged items stay
+ * byte-identical): "unlisted" only when true, then the unknown keys (extra).
+ */
 export function serializeNewsItem(item: NewsItem): string {
+  const extra = Object.fromEntries(Object.entries(item.extra ?? {}).filter(([key]) => !KNOWN_KEYS.has(key)));
   return JSON.stringify({
     id: item.id,
     title: item.title.trim(),
@@ -204,6 +225,8 @@ export function serializeNewsItem(item: NewsItem): string {
     pinned: !!item.pinned,
     hidden: !!item.hidden,
     slug: item.slug,
+    ...(item.unlisted ? { unlisted: true } : {}),
+    ...extra,
   });
 }
 
@@ -221,9 +244,9 @@ export function sortNews(items: NewsItem[]): NewsItem[] {
     || a.title.localeCompare(b.title));
 }
 
-/** What visitors see in a UI language: not hidden, for that language or for all; sorted. */
+/** What visitors see listed in a UI language: not hidden, not unlisted, for that language or for all; sorted. */
 export function visibleNews(items: NewsItem[], lang: string): NewsItem[] {
-  return sortNews(items.filter((item) => !item.hidden && (item.lang === '' || item.lang === lang)));
+  return sortNews(items.filter((item) => !item.hidden && !item.unlisted && (item.lang === '' || item.lang === lang)));
 }
 
 export interface NewsPage {
