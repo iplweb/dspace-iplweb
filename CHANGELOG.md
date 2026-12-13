@@ -8,6 +8,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Usage statistics get a country and city again: the backend downloads an IP
+  geolocation database to the new `geoip` volume (at start when it is missing
+  or older than 40 days, and monthly by the new Cronicle task *geoip-update*)
+  and sets `usage-statistics.dbfile` to it. Upstream ships none, so the
+  country and city reports were silently empty. Default source: DB-IP
+  *IP to City Lite* (no account, CC BY 4.0, attribution in the privacy
+  statement template); MaxMind GeoLite2 City with `MAXMIND_ACCOUNT_ID` and
+  `MAXMIND_LICENSE_KEY`; `GEOIP_SOURCE=off` switches it off; an own
+  `usage__D__statistics__P__dbfile` is left alone. Lookups run on the server.
+  See [docs/configuration.md](docs/configuration.md#usage-statistics-country-and-city-geoip).
 - Footer credit: after the upstream "DSpace software copyright © 2002-…
   LYRASIS" (unchanged), the Angular UI says "with dspace-iplweb improvements"
   ("wraz z poprawkami dspace-iplweb", link to https://dspace.iplweb.pl), also
@@ -70,6 +80,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   search, counters, collection cards, recent items, browse and authors boxes,
   footer columns), collapsed admin sidebar as an icon rail, header search kept
   usable on narrow screens, footer credit (`CREDIT_DSPACE_IPLWEB`).
+- Backend patch `metadata-security-once-per-item.patch`: the check of hidden
+  metadata fields (such as `dc.description.provenance`) runs once per field and
+  the item edit permission once per item, instead of once per value. Search and
+  browse lists are up to 2× faster (70% fewer resource policy queries); the
+  fields returned are the same. See [docs/upstream-differences.md](docs/upstream-differences.md#hidden-metadata-checked-once-per-item).
 - Faster image builds, same images (the `/dspace` tree of the backend and the
   `/app` tree of the UI are identical file for file): the UI's npm installs
   depend only on the package files, so a change to the overlay or a build
@@ -156,6 +171,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   (as the feature tour already promised). It previously missed both the
   minified `@import"…"` string form and the hashed `…-theme.<hash>.css`
   filename that the page actually loads, and reported "nothing to replace".
+
+### Upgrade notes
+
+- GeoIP: the backend downloads about 60 MB from download.db-ip.com at its
+  first start after the upgrade (allow outgoing HTTPS, or set
+  `GEOIP_SOURCE=off`). The Cronicle task *geoip-update* is added only to new
+  installations (`jobs.json` is read on Cronicle's first start); existing ones
+  still refresh the database at every backend start once it is older than 40
+  days, or add the task by hand (script: `exec dspace-geoip-update`, monthly).
+  Copy the DB-IP paragraph of `site.example/texts/privacy.*.html`
+  (*Recipients*) into your `site/texts/` (CC BY 4.0 attribution).
 
 ## [0.3.0] - 2026-12-09
 

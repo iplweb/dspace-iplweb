@@ -189,6 +189,10 @@ the unmodified upstream release tags, and everything below is added on top.
   with hover, focus and the current page marked. Header menus (language,
   login) open where there is room in every layout, browse lists by subject or
   author are an even list, and no layout is wider than a phone screen.
+- **Faster item lists** (backend): the check of hidden metadata (such as the
+  provenance field) runs once per item instead of once per value. Search and
+  browse lists are up to 2× faster, with exactly the same fields shown
+  ([details](docs/upstream-differences.md#hidden-metadata-checked-once-per-item)).
 
 Planned: reading PDFs aloud with highlighting.
 
@@ -249,6 +253,10 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
   per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.
+- **Usage statistics with countries and cities.** The stack downloads and
+  refreshes an IP geolocation database (DB-IP City Lite, or MaxMind GeoLite2
+  with a key), which upstream leaves to the administrator, so the country and
+  city reports are not empty. Lookups stay on the server.
 - **One address for the web interface.** Pages asked for under another host
   name (an alias in `CADDY_HOST_ALIASES`, the server's IP address) are
   redirected with 301 to `DSPACE_PUBLIC_URL`. Upstream renders pages on the
