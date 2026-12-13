@@ -127,15 +127,10 @@ FROM docker.io/eclipse-temurin:${JDK_VERSION}
 # First, so neither a new release nor a code change re-installs them.
 # host: needed by bin/make-handle-config; curl: healthcheck;
 # imagemagick + ghostscript: thumbnails of PDFs and images (filter-media, see
-# the thumbnail settings below). Ubuntu's ImageMagick policy forbids reading
-# PDF (a guard against Ghostscript holes in untrusted uploads elsewhere); here
-# only filter-media reads deposited files, so PDF is allowed for reading only.
+# the thumbnail settings below; ImageMagick 7's default policy reads PDF).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends host curl imagemagick ghostscript \
     && rm -rf /var/lib/apt/lists/* \
-    && policy=$(ls /etc/ImageMagick-*/policy.xml) \
-    && grep -q '<policy domain="coder" rights="none" pattern="PDF" />' "$policy" \
-    && sed -i 's|<policy domain="coder" rights="none" pattern="PDF" />|<policy domain="coder" rights="read" pattern="PDF" />|' "$policy" \
     && convert -version >/dev/null && gs --version >/dev/null
 ARG DSPACE_VERSION
 ARG STACK_VERSION
