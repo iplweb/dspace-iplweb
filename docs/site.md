@@ -467,19 +467,26 @@ a `<regex>`, e.g. `^https?://.+`. The same goes for the DOI; then remove the
 `doi` pair, as a form must not have the field twice. Restart `backend` and
 `cron` after the change.
 
-**Labels in Polish.** The REST API sends the labels and hints as they are
-written in `submission-forms.xml`, and the Angular UI passes them through its
-translations, with the text itself as the key. The UI image translates the
-labels and hints above (`images/frontend/i18n/pl.overrides.json5`), so keep
-that exact English text to get them in Polish (the 0.2.0 *Journal* label and
-hint are still translated). Other labels can be translated the same way in
-`i18n/pl.json` (e.g. `"Identifiers": "Identyfikatory"`); *DOI* and *BPP* need
-no translation. The rest of the stock form stays in English in every
-language, as in upstream DSpace. The dspace-plain frontend shows the labels as
-the REST API sends them, in English. A fully Polish form, for both frontends,
-is a `submission-forms_pl.xml` next to `submission-forms.xml`: DSpace serves
-it to the UI in Polish (`pl` in `UI_LANGUAGES`), so it must have the same
-forms and fields.
+**Labels in Polish.** The REST API sends the labels, hints and "required"
+messages as they are written in `submission-forms.xml` (trimmed; line breaks
+and indentation inside a text stay), and the Angular UI passes them through its
+translations, with the text itself as the key. The UI image translates every
+text of the forms of the default submission — `traditionalpageone`,
+`traditionalpagetwo` and the file form of the upload step
+(`bitstream-metadata`), the rows above included — and the displayed values of
+their value pairs (types, languages, identifier types, audio/video types), in
+`images/frontend/i18n/pl.overrides.json5`; the 0.2.0 *Journal* label and hint
+are still translated. A form of its own gets these translations wherever it
+keeps the exact English text; other texts can be translated the same way in
+`i18n/pl.json` (e.g. `"Identifiers": "Identyfikatory"`). Acronyms (*DOI*,
+*BPP*, *ISSN*, ...), *Audio* and *Preprint* need no translation. The Angular UI
+translates labels, hints and messages but shows the entries of a drop-down
+(type, language) as the REST API sends them, in English; dspace-plain
+translates those too. Stored values do not change: `dc.type` and
+`dc.language.iso` keep upstream's values. A form with different texts per
+language is a `submission-forms_pl.xml` next to `submission-forms.xml`:
+DSpace serves it to the UI in Polish (`pl` in `UI_LANGUAGES`), so it must have
+the same forms and fields.
 
 **Harvesters, citations and search.** In OAI-PMH, the `oai_dc` format gives
 every `dc.identifier.*` as `dc:identifier`, every `dc.relation.*` as
