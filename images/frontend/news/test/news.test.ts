@@ -33,6 +33,18 @@ function item(over: Partial<NewsItem> = {}): NewsItem {
 }
 
 describe('parsing', () => {
+  it('keeps "unlisted" and unknown keys (dspace-plain writes them)', () => {
+    const stored = JSON.stringify({ ...item(), unlisted: true, future: { x: [1] } });
+    const parsed = parseNewsValue(stored)!;
+    assert.equal(parsed.unlisted, true);
+    assert.deepEqual(parsed.extra, { future: { x: [1] } });
+    assert.deepEqual(JSON.parse(serializeNewsItem(parsed)), JSON.parse(stored));
+    assert.equal(JSON.parse(serializeNewsItem({ ...parsed, unlisted: false })).unlisted, undefined);
+    assert.equal(JSON.parse(serializeNewsItem({ ...parsed, extra: { title: 'x' } })).title, 'Title');
+    assert.doesNotMatch(serializeNewsItem(item()), /unlisted/);
+    assert.deepEqual(visibleNews([item(), item({ id: 'u', slug: 'u', unlisted: true })], 'en').map((i) => i.id), ['a1']);
+  });
+
   it('reads a stored value and writes it back unchanged', () => {
     const value = serializeNewsItem(item({ lang: 'pl', pinned: true }));
     const parsed = parseNewsValue(value);

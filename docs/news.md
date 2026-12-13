@@ -73,7 +73,12 @@ language, as a JSON object:
  "slug": "new-version-of-the-repository"}
 ```
 
-`lang` is a UI language code or `""` (all languages). Like the other *Site
+`lang` is a UI language code or `""` (all languages). An optional
+`"unlisted": true` (written by the dspace-plain frontend's editor) keeps an
+item off the home page block and the archive while its page still works — an
+info page linked from the menu or the footer. This UI honours it in the lists
+and keeps it, and any other key it does not know, when it saves; its editor
+has no switch for it. Like the other *Site
 texts*, the news are in database backups and public through the REST API
 (`/server/api/core/sites`) — hidden items too: "hidden" keeps an item off the
 pages, it does not make it secret.
