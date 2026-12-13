@@ -177,6 +177,14 @@ the unmodified upstream release tags, and everything below is added on top.
   `oai_openaire`) and ORCID read them without configuration. Installations
   with their own form keep it and add them with a few lines of XML (see
   [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- **Credit in the footer.** The upstream line "DSpace software copyright ©
+  2002-… LYRASIS" (kept as it is, the BSD licence attribution) goes on with
+  "with [dspace-iplweb](https://dspace.iplweb.pl) improvements" in the Angular
+  UI, and "with dspace-iplweb improvements and the
+  [dspace-plain](https://github.com/iplweb/dspace-plain-frontend) front end"
+  in dspace-plain (`CREDIT_DSPACE_IPLWEB=1`, set in `docker-compose.yml`),
+  in Polish and English. "Insert the standard bar" in *Site texts* includes it;
+  a custom bottom bar replaces the whole line, as before.
 - **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
   with hover, focus and the current page marked. Header menus (language,
   login) open where there is room in every layout, browse lists by subject or
