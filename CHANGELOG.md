@@ -8,6 +8,10 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Submission form: *Polish* (`pl`) in the *Language* list (upstream has
+  none), so Polish works can be described and imported with
+  `dc.language.iso = pl`.
+
 - robots.txt edited by administrators: the new Site field `dspace.cms.robots`
   (registry `iplweb-cms-types.xml`), shown by dspace-plain as *Site texts →
   robots.txt* once its image has it (dspace-plain-frontend after 0.1.6);
