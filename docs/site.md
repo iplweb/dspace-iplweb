@@ -330,6 +330,7 @@ form lacks. All of them are fields of DSpace's default metadata registries
 | **Volume** (*Tom*) and **Issue** (*Numer (zeszyt)*), one row, after it | `oaire.citation.volume`, `oaire.citation.issue` | the volume and issue of the journal |
 | **First page** (*Pierwsza strona*) and **Last page** (*Ostatnia strona*), one row, after them | `oaire.citation.startPage`, `oaire.citation.endPage` | the pages of the work in the journal or book |
 | *Identifiers* → **DOI** | `dc.identifier.doi` | the DOI of the work, e.g. `10.1234/abcd.5678` |
+| *Language* → **Polish** (*Polski*), first after *N/A* | `dc.language.iso` = `pl` | upstream's language list has no Polish |
 | *Identifiers* → **BPP** | `dc.identifier.bpp` | the address of the work's record in BPP (Bibliografia Publikacji Pracowników), a full URL, e.g. `https://bpp.example.edu.pl/bpp/rekord/…` |
 
 All are optional and shown for every type of work: the form does not hide them

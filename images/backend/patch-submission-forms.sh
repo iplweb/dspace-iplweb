@@ -10,6 +10,8 @@
 #                                   and BPP (dc.identifier.bpp, the URL of the
 #                                   work's record in the BPP bibliography;
 #                                   field defined in registries/iplweb-types.xml)
+#   value-pairs common_iso_languages (the "Language" drop-down) Polish (pl),
+#                                   first after N/A: upstream lists no Polish
 #   form traditionalpageone         "Editor" (dc.contributor.editor, repeatable
 #                                   onebox like "Author") right after "Author";
 #                                   "Journal or book" (dc.relation.ispartof),
@@ -80,6 +82,24 @@ s|^        </value-pairs>$|            <!-- '"$mark"' (docs/site.md): DOI of the
 }' "$forms"
 expect "$forms" '                <stored-value>doi</stored-value>' 1
 expect "$forms" '                <stored-value>bpp</stored-value>' 1
+
+# 1b. Polish in the languages, first after N/A (upstream has no Polish).
+expect "$forms" '        <value-pairs value-pairs-name="common_iso_languages" dc-term="language_iso">' 1
+expect "$forms" '                <stored-value>pl</stored-value>' 0
+awk -v mark="$mark" '
+    /^        <value-pairs value-pairs-name="common_iso_languages" dc-term="language_iso">$/ { inlang = 1 }
+    { print }
+    inlang && /^            <\/pair>$/ && !done {
+        print "            <!-- " mark " (docs/site.md): Polish -->"
+        print "            <pair>"
+        print "                <displayed-value>Polish</displayed-value>"
+        print "                <stored-value>pl</stored-value>"
+        print "            </pair>"
+        done = 1
+    }
+    /^        <\/value-pairs>$/ { inlang = 0 }
+' "$forms" > "$forms.tmp" && mv "$forms.tmp" "$forms"
+expect "$forms" '                <stored-value>pl</stored-value>' 1
 
 # 2.-3. Rows of traditionalpageone. insert_rows <rows file> <element> <qualifier>
 # <before|after>: puts the rows before or after the row of the (only) field

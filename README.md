@@ -176,7 +176,8 @@ the unmodified upstream release tags, and everything below is added on top.
   issue and first and last page (`oaire.citation.volume`, `.issue`,
   `.startPage`, `.endPage`), and the DOI and a link to the work's record in
   BPP (two more types in the *Identifiers* list: `dc.identifier.doi`,
-  `dc.identifier.bpp`). The whole stock form is in Polish for Polish users:
+  `dc.identifier.bpp`), and *Polish* (`pl`) in the language list, which
+  upstream lacks. The whole stock form is in Polish for Polish users:
   labels, hints, "required" messages, and the entries of the type, language and
   identifier lists (upstream has no Polish texts for it). All are fields of
   DSpace's default registries except `dc.identifier.bpp` (added by the image);
