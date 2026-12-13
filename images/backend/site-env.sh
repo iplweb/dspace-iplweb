@@ -19,3 +19,12 @@ if [ -n "${UI_LANGUAGES:-}" ]; then
     fi
     unset _langs _default
 fi
+
+# Usage statistics geolocation (docs/configuration.md#usage-statistics-country-and-city-geoip): the
+# database downloaded by dspace-geoip-update to the "geoip" volume, unless
+# GEOIP_SOURCE=off or usage__D__statistics__P__dbfile is set in .env (an own
+# GeoLite2/GeoIP2 file; then nothing is downloaded).
+if [ "${GEOIP_SOURCE:-}" != off ] && [ -z "${usage__D__statistics__P__dbfile:-}" ]; then
+    export usage__D__statistics__P__dbfile="${GEOIP_FILE:-/dspace/geoip/city.mmdb}"
+    export DSPACE_IPLWEB_GEOIP_MANAGED=1
+fi

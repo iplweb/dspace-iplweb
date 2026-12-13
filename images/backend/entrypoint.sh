@@ -9,6 +9,18 @@ dspace-apply-site
 # shellcheck source=images/backend/site-env.sh
 . /usr/local/lib/dspace-site-env.sh
 
+# IP geolocation database for usage statistics (country, city), on the
+# "geoip" volume: downloaded when missing or older than 40 days (the Cronicle
+# job "geoip-update" refreshes it monthly; DSpace reads it at start). Without
+# it DSpace still records statistics, only without a country and city, so a
+# failed download (no Internet access) must not keep the REST API from
+# starting; an older file stays in use.
+if [ "${DSPACE_IPLWEB_GEOIP_MANAGED:-}" = 1 ]; then
+    if ! dspace-geoip-update --max-age-days 40; then
+        echo "geoip: WARNING: no geolocation database, statistics without country/city (see above)" >&2
+    fi
+fi
+
 /dspace/bin/dspace database migrate
 
 # Metadata fields of dspace-iplweb (dspace.cms.privacy-statement,
