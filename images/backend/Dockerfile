@@ -78,6 +78,31 @@ RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' spring/api/core
         dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace.cfg
+# dspace-iplweb: thumbnails made by ImageMagick (first page of a PDF rendered
+# by Ghostscript at 144 dpi, flattened on white) instead of PDFBox and the
+# Java JPEG filter, and up to 600 x 800 px instead of 175 x 175: upstream's are
+# blurry and unreadable when a page shows them larger than a list icon. A
+# thumbnail made earlier ("Generated Thumbnail") is replaced at the next
+# filter-media -f.
+RUN for line in 'filter.plugins = JPEG Thumbnail' 'filter.plugins = PDFBox JPEG Thumbnail' \
+        'thumbnail.maxwidth  = 175' 'thumbnail.maxheight = 175' \
+        '# org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/bin' \
+        '# org.dspace.app.mediafilter.ImageMagickThumbnailFilter.flatten = true' \
+        '# org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144'; do \
+        [ "$(grep -cxF "$line" dspace.cfg)" = 1 ] || { echo "dspace.cfg: expected once: $line" >&2; exit 1; }; \
+    done \
+    && sed -i \
+        -e 's|^filter.plugins = JPEG Thumbnail$|filter.plugins = ImageMagick Image Thumbnail|' \
+        -e 's|^filter.plugins = PDFBox JPEG Thumbnail$|filter.plugins = ImageMagick PDF Thumbnail|' \
+        -e 's|^thumbnail.maxwidth  = 175$|thumbnail.maxwidth  = 600|' \
+        -e 's|^thumbnail.maxheight = 175$|thumbnail.maxheight = 800|' \
+        -e 's|^# \(org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/bin\)$|\1|' \
+        -e 's|^# \(org.dspace.app.mediafilter.ImageMagickThumbnailFilter.flatten = true\)$|\1|' \
+        -e 's|^# \(org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144\)$|\1|' \
+        dspace.cfg \
+    && grep -qx 'filter.plugins = ImageMagick PDF Thumbnail' dspace.cfg \
+    && grep -qx 'thumbnail.maxheight = 800' dspace.cfg \
+    && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144' dspace.cfg
 # dspace-iplweb: fields for published works in the stock submission form
 # (docs/site.md#submission-forms-fields-for-published-works); xmllint checks
 # that the edits add no error against submission-forms.dtd and that the fields
@@ -100,10 +125,18 @@ RUN ant init_installation update_configs update_code update_webapps
 # Step 3 - runtime
 FROM docker.io/eclipse-temurin:${JDK_VERSION}
 # First, so neither a new release nor a code change re-installs them.
-# host: needed by bin/make-handle-config; curl: healthcheck
+# host: needed by bin/make-handle-config; curl: healthcheck;
+# imagemagick + ghostscript: thumbnails of PDFs and images (filter-media, see
+# the thumbnail settings below). Ubuntu's ImageMagick policy forbids reading
+# PDF (a guard against Ghostscript holes in untrusted uploads elsewhere); here
+# only filter-media reads deposited files, so PDF is allowed for reading only.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends host curl \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends host curl imagemagick ghostscript \
+    && rm -rf /var/lib/apt/lists/* \
+    && policy=$(ls /etc/ImageMagick-*/policy.xml) \
+    && grep -q '<policy domain="coder" rights="none" pattern="PDF" />' "$policy" \
+    && sed -i 's|<policy domain="coder" rights="none" pattern="PDF" />|<policy domain="coder" rights="read" pattern="PDF" />|' "$policy" \
+    && convert -version >/dev/null && gs --version >/dev/null
 ARG DSPACE_VERSION
 ARG STACK_VERSION
 LABEL org.opencontainers.image.title="dspace-iplweb backend" \
