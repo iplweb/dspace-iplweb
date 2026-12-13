@@ -1,7 +1,9 @@
 #!/bin/bash
 # Fields for published works in the stock submission form
-# (dspace/config/submission-forms.xml), edited before the Maven build. Each
-# step checks the text it expects and fails the build if upstream changed.
+# (dspace/config/submission-forms.xml), edited in the installer's copy of the
+# configuration after the Maven build (the build copies dspace/config there
+# unchanged). Each step checks the text it expects and fails the build if
+# upstream changed.
 #
 #   value-pairs common_identifiers  (the "Identifiers" drop-down + text box)
 #                                   two more types: DOI (dc.identifier.doi)
@@ -25,11 +27,12 @@
 #
 # Installations with their own site/dspace-config/submission-forms.xml do not
 # get these edits (docs/site.md#submission-forms-fields-for-published-works).
-# Usage: patch-submission-forms.sh <DSpace source dir>
+# Usage: patch-submission-forms.sh <config dir>  (dspace/config of the DSpace
+# sources, or config/ of the installer the Maven build makes)
 set -euo pipefail
 
-src="${1:?usage: patch-submission-forms.sh <source dir>}"
-forms="$src/dspace/config/submission-forms.xml"
+config="${1:?usage: patch-submission-forms.sh <config dir>}"
+forms="$config/submission-forms.xml"
 mark='dspace-iplweb: fields for published works'
 
 expect() {  # expect <file> <whole line, regular expression> <count>
@@ -48,7 +51,7 @@ dtd_errors() {  # validation errors without line numbers, one per line
         | { grep -E 'validity error' || true; } | sed -E 's/^[^:]*:[0-9]+: //' | sort
 }
 
-if [ ! -f "$src/dspace/config/submission-forms.dtd" ]; then
+if [ ! -f "$config/submission-forms.dtd" ]; then
     echo "patch-submission-forms: submission-forms.dtd not found next to the form" >&2
     exit 1
 fi
@@ -229,7 +232,7 @@ done
 
 # The fields are in the metadata registries DSpace loads (dublin-core-types.xml,
 # openaire4-types.xml): no registry change, nothing to create at start.
-registries="$src/dspace/config/registries"
+registries="$config/registries"
 if [ -n "$have_xmllint" ] && [ -d "$registries" ]; then
     for field in dc.contributor.editor dc.relation.ispartof dc.identifier.doi oaire.citation.volume \
         oaire.citation.issue oaire.citation.startPage oaire.citation.endPage; do
@@ -245,7 +248,7 @@ if [ -n "$have_xmllint" ] && [ -d "$registries" ]; then
         fi
     done
     for f in dublin-core-types.xml openaire4-types.xml; do
-        grep -qx "registry.metadata.load = $f" "$src/dspace/config/dspace.cfg" || {
+        grep -qx "registry.metadata.load = $f" "$config/dspace.cfg" || {
             echo "patch-submission-forms: dspace.cfg does not load $f" >&2
             exit 1
         }

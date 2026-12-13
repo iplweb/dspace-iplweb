@@ -183,15 +183,15 @@ class RealFormTest(unittest.TestCase):
         config = os.path.join(os.environ["DSPACE_SOURCE"], "dspace", "config")
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        target = os.path.join(self.tmp, "dspace", "config")
-        os.makedirs(target)
+        self.config = os.path.join(self.tmp, "config")
+        os.makedirs(self.config)
         for name in ("submission-forms.xml", "submission-forms.dtd", "dspace.cfg"):
-            shutil.copy(os.path.join(config, name), target)
-        shutil.copytree(os.path.join(config, "registries"), os.path.join(target, "registries"))
-        self.forms = os.path.join(target, "submission-forms.xml")
+            shutil.copy(os.path.join(config, name), self.config)
+        shutil.copytree(os.path.join(config, "registries"), os.path.join(self.config, "registries"))
+        self.forms = os.path.join(self.config, "submission-forms.xml")
 
     def run_script(self):
-        return subprocess.run(["bash", SCRIPT, self.tmp], capture_output=True, text=True, timeout=60)
+        return subprocess.run(["bash", SCRIPT, self.config], capture_output=True, text=True, timeout=60)
 
     def test_patch(self):
         with open(self.forms, encoding="utf-8") as fh:
@@ -227,7 +227,7 @@ class RealFormTest(unittest.TestCase):
         self.assertIn("patch-submission-forms:", result.stderr)
 
     def test_missing_registry_field_fails(self):
-        path = os.path.join(self.tmp, "dspace", "config", "registries", "openaire4-types.xml")
+        path = os.path.join(self.config, "registries", "openaire4-types.xml")
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
         with open(path, "w", encoding="utf-8") as fh:

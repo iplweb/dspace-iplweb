@@ -162,3 +162,7 @@ jobs:
           files: docker-compose.yml
           targets: solr,backend,cron,configurator
           set: ${{ steps.set.outputs.set }}
+      # What the builds used, for the threshold of free-disk.sh.
+      - name: Disk usage after the builds
+        if: always()
+        run: df -h /

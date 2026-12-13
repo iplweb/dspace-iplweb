@@ -4,13 +4,18 @@
 # "not production ready" and recommends building your own. Differences:
 #   - source comes from the upstream git tag (no fork needed),
 #   - overlay/ is copied over the source tree before the build, for local
-#     customisations (config, modules/additions, ...),
+#     customisations (modules/additions, ...); its dspace/config over the
+#     configuration the build puts into the installer,
 #   - our entrypoint waits for the database, runs migrations, honours JAVA_OPTS.
 
 ARG JDK_VERSION=21
 
 # Step 1 - Maven build
 FROM docker.io/maven:3-eclipse-temurin-${JDK_VERSION} AS build
+# xmllint: checks of patch-submission-forms.sh (below)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libxml2-utils \
+    && rm -rf /var/lib/apt/lists/*
 ARG DSPACE_VERSION
 ADD https://github.com/DSpace/DSpace.git#dspace-${DSPACE_VERSION} /app
 WORKDIR /app
@@ -22,41 +27,23 @@ COPY patches/ /tmp/patches/
 RUN for p in /tmp/patches/*.patch; do \
         git apply --check "$p" && git apply --verbose "$p" || exit 1; \
     done
-COPY overlay/ /app/
-# dspace-iplweb: default deposit licence editable in the UI (Site metadata
-# dspace.cms.deposit-license, see overlay/dspace/modules/additions) and the
-# registry files defining that field and dspace.cms.privacy-statement
-# (iplweb-cms-types.xml) and the item field dc.identifier.bpp
-# (iplweb-types.xml), loaded with the upstream registries after migrations,
-# and by our entrypoint.
-RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' dspace/config/spring/api/core-services.xml \
-    && sed -i 's|<bean class="org.dspace.core.LicenseServiceImpl"/>|<bean class="pl.iplweb.dspace.license.SiteLicenseServiceImpl"/>|' \
-        dspace/config/spring/api/core-services.xml \
-    && grep -q '^registry.metadata.load = journal-types.xml$' dspace/config/dspace.cfg \
-    && sed -i 's|^registry.metadata.load = journal-types.xml$|&\nregistry.metadata.load = iplweb-cms-types.xml\nregistry.metadata.load = iplweb-types.xml|' \
-        dspace/config/dspace.cfg \
-    && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace/config/dspace.cfg \
-    && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace/config/dspace.cfg
-# dspace-iplweb: fields for published works in the stock submission form
-# (docs/site.md#submission-forms-fields-for-published-works); xmllint checks
-# that the edits add no error against submission-forms.dtd and that the fields
-# are in the metadata registries.
-COPY patch-submission-forms.sh /tmp/
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libxml2-utils \
-    && rm -rf /var/lib/apt/lists/* \
-    && bash /tmp/patch-submission-forms.sh /app
+# Everything of the overlay except dspace/config (copied after the build, below).
+COPY --exclude=dspace/config overlay/ /app/
 # dspace-iplweb: optional error reporting to Sentry/GlitchTip (docs/error-reporting.md):
 # the Sentry SDK and our log4j2 appender (overlay .../pl/iplweb/dspace/sentry),
-# wired into the additions pom and the container/CLI logging configuration.
+# wired into the additions pom here and into the container/CLI logging
+# configuration after the build.
 ARG SENTRY_JAVA_VERSION=8.67.0
 COPY patch-error-reporting.sh /tmp/
-RUN bash /tmp/patch-error-reporting.sh /app "${SENTRY_JAVA_VERSION}"
+RUN bash /tmp/patch-error-reporting.sh pom /app "${SENTRY_JAVA_VERSION}"
+# No parallel build (-T): the assembly module (dspace) packs server-boot without
+# depending on it, so in parallel it can run before server-boot is packaged.
 ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
 # After the build: unit tests of the report scrubbing (test/SentryScrubberTest.java,
 # JDK single-file launcher), a check that the appender plugin is registered, and
 # that the REST API was compiled from the patched login filter
-# (patches/13469-authn-login-auth-cookie.patch).
+# (patches/13469-authn-login-auth-cookie.patch). Only the installer is kept: the
+# source tree with its build output would make this layer several GB.
 COPY test/SentryScrubberTest.java /tmp/test/
 RUN --mount=type=cache,target=/root/.m2 \
     mvn --no-transfer-progress package ${MAVEN_FLAGS} \
@@ -70,19 +57,53 @@ RUN --mount=type=cache,target=/root/.m2 \
         /tmp/test/SentryScrubberTest.java \
     && mkdir /install \
     && mv /app/dspace/target/dspace-installer/* /install \
-    && rm -rf /install/webapps/server/
+    && rm -rf /install/webapps/server/ \
+    && cd / && rm -rf /app
+# The configuration: the build copies dspace/config unchanged into the
+# installer's config/, so the edits below are made there, and a change to them
+# or to the overlay's dspace/config does not rebuild the code.
+WORKDIR /install/config
+COPY overlay/dspace/config/ /install/config/
+# dspace-iplweb: default deposit licence editable in the UI (Site metadata
+# dspace.cms.deposit-license, see overlay/dspace/modules/additions) and the
+# registry files defining that field and dspace.cms.privacy-statement
+# (iplweb-cms-types.xml) and the item field dc.identifier.bpp
+# (iplweb-types.xml), loaded with the upstream registries after migrations,
+# and by our entrypoint.
+RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' spring/api/core-services.xml \
+    && sed -i 's|<bean class="org.dspace.core.LicenseServiceImpl"/>|<bean class="pl.iplweb.dspace.license.SiteLicenseServiceImpl"/>|' \
+        spring/api/core-services.xml \
+    && grep -q '^registry.metadata.load = journal-types.xml$' dspace.cfg \
+    && sed -i 's|^registry.metadata.load = journal-types.xml$|&\nregistry.metadata.load = iplweb-cms-types.xml\nregistry.metadata.load = iplweb-types.xml|' \
+        dspace.cfg \
+    && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace.cfg \
+    && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace.cfg
+# dspace-iplweb: fields for published works in the stock submission form
+# (docs/site.md#submission-forms-fields-for-published-works); xmllint checks
+# that the edits add no error against submission-forms.dtd and that the fields
+# are in the metadata registries.
+COPY patch-submission-forms.sh /tmp/
+RUN bash /tmp/patch-submission-forms.sh /install/config
+# Error reporting: the appender in the logging configuration (see above).
+RUN bash /tmp/patch-error-reporting.sh config /install/config
 
 # Step 2 - Ant deploy into /dspace
 FROM docker.io/eclipse-temurin:${JDK_VERSION} AS ant_build
-COPY --from=build /install /dspace-src
-WORKDIR /dspace-src
+# Before the installer is copied in, so a code change does not re-install ant.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ant \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=build /install /dspace-src
+WORKDIR /dspace-src
 RUN ant init_installation update_configs update_code update_webapps
 
 # Step 3 - runtime
 FROM docker.io/eclipse-temurin:${JDK_VERSION}
+# First, so neither a new release nor a code change re-installs them.
+# host: needed by bin/make-handle-config; curl: healthcheck
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends host curl \
+    && rm -rf /var/lib/apt/lists/*
 ARG DSPACE_VERSION
 ARG STACK_VERSION
 LABEL org.opencontainers.image.title="dspace-iplweb backend" \
@@ -96,10 +117,6 @@ ENV dspace__P__dir=/dspace \
     DSPACE_IPLWEB_VERSION=${STACK_VERSION}-dspace${DSPACE_VERSION}
 COPY --from=ant_build /dspace /dspace
 WORKDIR /dspace
-# host: needed by bin/make-handle-config; curl: healthcheck
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends host curl \
-    && rm -rf /var/lib/apt/lists/*
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh
 COPY seed-site-texts.sh /usr/local/bin/dspace-seed-site-texts
