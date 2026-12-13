@@ -314,26 +314,45 @@ Copy the upstream file out of the image first and edit it, e.g.
 Restart `backend` and `cron` after a change; wrong XML stops the backend from
 starting (check `docker compose logs backend`).
 
-### Submission forms: DOI, journal, BPP
+### Submission forms: fields for published works
 
 The stock submission form of the backend image (form `traditionalpageone`,
-used by every collection without a form of its own) has three fields that the
-upstream DSpace 10.1 form lacks (the metadata fields are standard Dublin Core,
-except the BPP one):
+used by every collection without a form of its own) has the fields a
+repository of a university's publications needs and the upstream DSpace 10.1
+form lacks. All of them are fields of DSpace's default metadata registries
+(Dublin Core and OpenAIRE), except the BPP address:
 
-| In the form | Stored as | What |
+| In the form (Polish label) | Stored as | What |
 |---|---|---|
+| **Editor** (*Redaktor*), repeatable, right after *Author* | `dc.contributor.editor` | the editors of an edited book, or of the book a chapter is in; *Family name, Given names* as for authors |
+| **Journal or book** (*Czasopismo lub książka*), right before *Series/Report No.* | `dc.relation.ispartof` | the journal, book or conference proceedings the work appeared in |
+| **Volume** (*Tom*) and **Issue** (*Numer (zeszyt)*), one row, after it | `oaire.citation.volume`, `oaire.citation.issue` | the volume and issue of the journal |
+| **First page** (*Pierwsza strona*) and **Last page** (*Ostatnia strona*), one row, after them | `oaire.citation.startPage`, `oaire.citation.endPage` | the pages of the work in the journal or book |
 | *Identifiers* → **DOI** | `dc.identifier.doi` | the DOI of the work, e.g. `10.1234/abcd.5678` |
 | *Identifiers* → **BPP** | `dc.identifier.bpp` | the address of the work's record in BPP (Bibliografia Publikacji Pracowników), a full URL, e.g. `https://bpp.example.edu.pl/bpp/rekord/…` |
-| **Journal** (*Czasopismo* in Polish), right before *Series/Report No.* | `dc.relation.ispartof` | the journal, book or proceedings the work appeared in |
+
+All are optional and shown for every type of work: the form does not hide them
+by type (`type-bind`). In DSpace a type-bound field is shown only when the
+item's `dc.type` is literally one of the listed values (`Article`,
+`Book chapter`...), so it would stay hidden until the submitter picks the
+type, which in this form comes below these fields, and for good on a site
+that renamed its types (e.g. to Polish); a value typed before the type changed
+would also vanish from the form. Hints say what each field is for instead.
 
 DOI and BPP are two more types in the drop-down of the *Identifiers* field
 (after ISBN), so a submitter can add several identifiers of different types.
-A submission form cannot check the value per type (a `<regex>` applies to the
-whole field, all types), so nothing enforces that the BPP value is a URL or the
-DOI a DOI. `dc.identifier.bpp` is defined by the backend image (registry file
-`iplweb-types.xml`, loaded at every start), so it exists in every installation,
-whatever its forms.
+A DOI stored this way is the same `dc.identifier.doi` as from a field of its
+own: citation export, Google Scholar's `citation_doi` tag, ORCID and OAI-PMH
+read the metadata field, not the form. A submission form cannot check the
+value per type (a `<regex>` applies to the whole field, all types), so nothing
+enforces that the BPP value is a URL or the DOI a DOI. `dc.identifier.bpp` is
+defined by the backend image (registry file `iplweb-types.xml`, loaded at every
+start), so it exists in every installation, whatever its forms.
+
+**Upgrading.** An installation without its own form gets the new fields with
+the new backend image: they are optional, change no stored data and need no
+reindex. Version 0.2.0 had the journal field as *Journal* (*Czasopismo*); it is
+the same `dc.relation.ispartof`, now labelled *Journal or book*.
 
 **An installation with its own `site/dspace-config/submission-forms.xml`** keeps
 its form as it is: the image edits only the upstream file. (A file copied out
@@ -354,9 +373,26 @@ add the two pairs at the end of the `common_identifiers` list:
         </value-pairs>
 ```
 
-and the journal as a row of the form, e.g. before the `dc.relation.ispartofseries`
-row of `traditionalpageone` (a form with `type-bind` may bind it to article
-types):
+the editor after the author row (an author field of input type `name` instead
+of `onebox` calls for `name` here too):
+
+```xml
+            <row>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>editor</dc-qualifier>
+                    <repeatable>true</repeatable>
+                    <label>Editor</label>
+                    <input-type>onebox</input-type>
+                    <hint>Enter the editor's name (Family name, Given names). For a chapter: the editors of the book.</hint>
+                    <required></required>
+                </field>
+            </row>
+```
+
+and the journal or book with its volume, issue and pages, e.g. before the
+`dc.relation.ispartofseries` row of `traditionalpageone`:
 
 ```xml
             <row>
@@ -365,41 +401,109 @@ types):
                     <dc-element>relation</dc-element>
                     <dc-qualifier>ispartof</dc-qualifier>
                     <repeatable>false</repeatable>
-                    <label>Journal</label>
+                    <label>Journal or book</label>
                     <input-type>onebox</input-type>
-                    <hint>The journal or other publication this work appeared in.</hint>
+                    <hint>The journal, book or conference proceedings this work appeared in.</hint>
+                    <required></required>
+                </field>
+            </row>
+            <row>
+                <field>
+                    <dc-schema>oaire</dc-schema>
+                    <dc-element>citation</dc-element>
+                    <dc-qualifier>volume</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Volume</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The volume of the journal or of a multi-volume book.</hint>
+                    <required></required>
+                </field>
+                <field>
+                    <dc-schema>oaire</dc-schema>
+                    <dc-element>citation</dc-element>
+                    <dc-qualifier>issue</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Issue</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The issue (number) of the journal.</hint>
+                    <required></required>
+                </field>
+            </row>
+            <row>
+                <field>
+                    <dc-schema>oaire</dc-schema>
+                    <dc-element>citation</dc-element>
+                    <dc-qualifier>startPage</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>First page</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The page of the journal or book the work starts on.</hint>
+                    <required></required>
+                </field>
+                <field>
+                    <dc-schema>oaire</dc-schema>
+                    <dc-element>citation</dc-element>
+                    <dc-qualifier>endPage</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Last page</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The page the work ends on.</hint>
                     <required></required>
                 </field>
             </row>
 ```
 
-The BPP address can also be a field of its own instead of a drop-down type
-(`<dc-element>identifier</dc-element>`, `<dc-qualifier>bpp</dc-qualifier>`,
-input type `onebox`); only then can it have a `<regex>`, e.g. `^https?://.+`.
-Restart `backend` and `cron` after the change.
+A form of its own may bind these rows to its types, e.g.
+`<type-bind>Article,Book chapter</type-bind>` after `<style>` (or after
+`<label>`), with the exact `dc.type` values of its list and the *Type* field
+on an earlier page. The BPP address can also be a field of its own instead of
+a drop-down type (`<dc-element>identifier</dc-element>`,
+`<dc-qualifier>bpp</dc-qualifier>`, input type `onebox`); only then can it have
+a `<regex>`, e.g. `^https?://.+`. The same goes for the DOI; then remove the
+`doi` pair, as a form must not have the field twice. Restart `backend` and
+`cron` after the change.
 
 **Labels in Polish.** The REST API sends the labels and hints as they are
-written in `submission-forms.xml`, and the UI passes them through its
-translations, with the text itself as the key. The UI image translates
-`Journal` and the hint above (`images/frontend/i18n/pl.overrides.json5`), so
-keep that exact English text to get *Czasopismo*. Other labels can be
-translated the same way in `i18n/pl.json` (e.g. `"Identifiers":
-"Identyfikatory"`); *DOI* and *BPP* need no translation. The rest of the stock
-form stays in English in every language, as in upstream DSpace. A fully Polish
-form is a `submission-forms_pl.xml` next to `submission-forms.xml`: DSpace
-serves it to the UI in Polish (`pl` in `UI_LANGUAGES`), so it must have the same
+written in `submission-forms.xml`, and the Angular UI passes them through its
+translations, with the text itself as the key. The UI image translates the
+labels and hints above (`images/frontend/i18n/pl.overrides.json5`), so keep
+that exact English text to get them in Polish (the 0.2.0 *Journal* label and
+hint are still translated). Other labels can be translated the same way in
+`i18n/pl.json` (e.g. `"Identifiers": "Identyfikatory"`); *DOI* and *BPP* need
+no translation. The rest of the stock form stays in English in every
+language, as in upstream DSpace. The dspace-plain frontend shows the labels as
+the REST API sends them, in English. A fully Polish form, for both frontends,
+is a `submission-forms_pl.xml` next to `submission-forms.xml`: DSpace serves
+it to the UI in Polish (`pl` in `UI_LANGUAGES`), so it must have the same
 forms and fields.
 
-**Harvesters and search.** In OAI-PMH, the `oai_dc` format gives every
-`dc.identifier.*` as `dc:identifier` and every `dc.relation.*` as
-`dc:relation`, so the DOI, the BPP address and the journal appear there (and
-in `dim`) without any configuration, once the item is in the OAI index
-(the usual `oai import`). The *Full item record* page shows them, and citation
-export reads the DOI and the journal ([Citation](citation.md)). Discovery needs
-no change; no search filter is added. If the repository mints DOIs itself
-(DSpace's DOI identifier provider, off by default), it writes them to
-`dc.identifier.doi` too, and recognises its own by the configured prefix, so a
-publisher's DOI entered in the form is not taken for one.
+**Harvesters, citations and search.** In OAI-PMH, the `oai_dc` format gives
+every `dc.identifier.*` as `dc:identifier`, every `dc.relation.*` as
+`dc:relation` and the editors as `dc:contributor`, so the DOI, the BPP
+address, the journal or book and the editors appear there (and in `dim`)
+without any configuration, once the item is in the OAI index (the usual
+`oai import`); `oai_dc` has no place for volume, issue or pages. The
+`oai_openaire` format gives the editors as contributors of type *Editor* and
+the volume, issue and pages as `oaire:citationVolume`, `citationIssue`,
+`citationStartPage` and `citationEndPage`; its `oaire:citationTitle` comes
+from `oaire.citation.title`, not from `dc.relation.ispartof`, so the journal
+title is not in that format. These are the fields DSpace's own Crossref and
+ORCID integrations use as well: the Crossref import writes the container
+title to `dc.relation.ispartof`, the editors to `dc.contributor.editor` and
+volume and issue to `oaire.citation.*` (the DOI it writes as
+`https://doi.org/…` to `dc.relation.hasversion`, not to `dc.identifier.doi`),
+and ORCID takes the journal title and the editors from them. Citation export
+reads all of them ([Citation](citation.md)). The *Full item record* page
+shows them; the item page of the Angular UI shows the DOI, not the editors,
+journal, volume, issue or pages. Discovery needs no change; no search filter
+is added. If the repository mints DOIs itself (DSpace's DOI identifier
+provider, off by default), it writes them to `dc.identifier.doi` too, and
+recognises its own by the configured prefix, so a publisher's DOI entered in
+the form is not taken for one.
 
 ## Subject vocabulary
 

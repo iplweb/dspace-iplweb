@@ -37,9 +37,10 @@ RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' dspace/config/s
         dspace/config/dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace/config/dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace/config/dspace.cfg
-# dspace-iplweb: DOI and BPP identifiers and a Journal field in the stock
-# submission form (docs/site.md#submission-forms-doi-journal-bpp); xmllint
-# checks that the edits add no error against submission-forms.dtd.
+# dspace-iplweb: fields for published works in the stock submission form
+# (docs/site.md#submission-forms-fields-for-published-works); xmllint checks
+# that the edits add no error against submission-forms.dtd and that the fields
+# are in the metadata registries.
 COPY patch-submission-forms.sh /tmp/
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libxml2-utils \

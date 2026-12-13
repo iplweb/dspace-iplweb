@@ -164,12 +164,17 @@ the unmodified upstream release tags, and everything below is added on top.
   hidden by default while the feeds and their autodiscovery tags stay, also in
   the server-rendered HTML (see [docs/follow.md](docs/follow.md)).
 - **Submission form for published works:** the stock form also takes the
-  DOI and a link to the work's record in BPP (two more types in the
-  *Identifiers* list: `dc.identifier.doi`, `dc.identifier.bpp`) and the
-  journal (`dc.relation.ispartof`, *Czasopismo* in Polish). They show in
-  OAI-PMH `oai_dc` as `dc:identifier` / `dc:relation` without configuration.
-  Installations with their own form add them with a few lines of XML (see
-  [docs/site.md](docs/site.md#submission-forms-doi-journal-bpp)).
+  editors (`dc.contributor.editor`, *Redaktor*), the journal or book the work
+  appeared in (`dc.relation.ispartof`, *Czasopismo lub książka*), its volume,
+  issue and first and last page (`oaire.citation.volume`, `.issue`,
+  `.startPage`, `.endPage`), and the DOI and a link to the work's record in
+  BPP (two more types in the *Identifiers* list: `dc.identifier.doi`,
+  `dc.identifier.bpp`), with Polish labels in the Angular UI. All are fields of
+  DSpace's default registries except `dc.identifier.bpp` (added by the image);
+  no field is hidden by type. Citation export, OAI-PMH (`oai_dc`,
+  `oai_openaire`) and ORCID read them without configuration. Installations
+  with their own form keep it and add them with a few lines of XML (see
+  [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
 - **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
   with hover, focus and the current page marked. Header menus (language,
   login) open where there is room in every layout, browse lists by subject or
