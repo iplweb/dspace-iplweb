@@ -651,5 +651,13 @@
   "admin.edit-user-agreement.confirm.info": "Czy wszyscy użytkownicy mają ponownie zaakceptować zmienioną umowę przy następnym logowaniu?",
   "admin.edit-user-agreement.confirm.cancel": "Anuluj",
   "admin.edit-user-agreement.confirm.no": "Nie, tylko zapisz",
-  "admin.edit-user-agreement.confirm.yes": "Tak, zapisz i wymuś"
+  "admin.edit-user-agreement.confirm.yes": "Tak, zapisz i wymuś",
+  // The vocabulary "dyscypliny" (SUBJECT_VOCABULARY, docs/site.md#subject-vocabulary):
+  // its hierarchical browse in the menu, the browse page and the tree dialog.
+  "browse.comcol.by.dyscypliny": "wg dziedzin i dyscyplin",
+  "browse.metadata.dyscypliny": "dziedzin i dyscyplin",
+  "browse.metadata.dyscypliny.breadcrumbs": "Przeglądaj wg dziedzin i dyscyplin",
+  "browse.metadata.dyscypliny.tree.description": "Wybierz dziedzinę lub dyscyplinę, aby dodać ją jako filtr wyszukiwania",
+  "menu.section.browse_global_by_dyscypliny": "Wg dziedzin i dyscyplin",
+  "vocabulary-treeview.tree.description.dyscypliny": "Dziedziny nauki i sztuki oraz dyscypliny naukowe i artystyczne"
 }

@@ -238,6 +238,8 @@ class HandleServerTest(unittest.TestCase):
             self.assertIn("\nHANDLE_SERVER_ENABLED=1\n", env)
             # an adopted site keeps the Angular UI it had
             self.assertEqual(re.findall(r"(?m)^FRONTEND=.*$", env), ["FRONTEND=angular"])
+            # and upstream's subject vocabulary (docs/site.md#subject-vocabulary)
+            self.assertEqual(re.findall(r"(?m)^SUBJECT_VOCABULARY=.*$", env), ["SUBJECT_VOCABULARY=srsc"])
             self.assertIn("\nHANDLE_HTTP_PORT=8010\n", env)
             self.assertNotIn("\nHANDLE_PORT=", env)
             self.assertTrue(os.path.isfile(os.path.join(out, "handle-server", "privkey.bin")))

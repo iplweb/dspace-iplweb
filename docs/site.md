@@ -401,6 +401,77 @@ no change; no search filter is added. If the repository mints DOIs itself
 `dc.identifier.doi` too, and recognises its own by the configured prefix, so a
 publisher's DOI entered in the form is not taken for one.
 
+## Subject vocabulary
+
+`SUBJECT_VOCABULARY` in `.env` (configurator: *Search and browse*) chooses the
+controlled vocabulary of the stock form's subject keywords, and with it the
+hierarchical browse:
+
+| Value | What |
+|---|---|
+| `dyscypliny` | the Polish classification of fields of science and the arts and scientific and artistic disciplines ("Dziedziny nauki i dziedziny sztuki oraz dyscypliny naukowe i artystyczne"), the annex to the regulation of 11 October 2022 (Dz.U. 2022 poz. 2202, as amended in 2023; consolidated text Dz.U. 2025 poz. 211): 10 fields, 55 disciplines, the classification POL-on and BPP use. **The default of a new installation** (`.env.example`). |
+| `srsc` | upstream's Swedish Research Subject Categories (English). Also what an `.env` without the setting gets (installations from before it), and what `make adopt` proposes for a taken-over DSpace. |
+| any other name | your own `site/dspace-config/controlled-vocabularies/<name>.xml` (format: upstream's `controlledvocabulary.xsd`) |
+
+What changes with it:
+
+- **Submission:** the *Subject Keywords* field (`dc.subject`, in the forms
+  `traditionalpagetwo` and `openairePublicationPagetwoForm`) suggests the
+  vocabulary's entries; free keywords can still be typed, as with srsc. A chosen
+  discipline is stored with its field, e.g.
+  `Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa`
+  (upstream's `vocabulary.plugin.<name>.hierarchy.store`, on by default).
+- **Browse:** *Browse → By field and discipline* (`/browse/dyscypliny`) shows
+  the tree; choosing entries searches with the *Subject* filter. In Angular the
+  *Subject* filter of the search sidebar opens the same tree
+  (`DSPACE_VOCABULARIES_0_VOCABULARY`, which follows `SUBJECT_VOCABULARY`
+  unless set itself).
+- Nothing else: no database or Solr schema change, no reindex. Items described
+  with srsc keep their keywords (they stay in `dc.subject`, in the *Subject*
+  facet and in OAI-PMH as `dc:subject`); only the srsc tree disappears from the
+  browse menu.
+
+**Apply** with `make up` after editing `.env` (it recreates backend, cron and
+the frontend). At start the backend and cron containers replace
+`<vocabulary>srsc</vocabulary>` in the image's `submission-forms.xml` (the log
+says `site: config/submission-forms.xml from SUBJECT_VOCABULARY=…`); an unknown
+name stops the start with a message. **An installation with its own
+`site/dspace-config/submission-forms.xml`** (or `submission-forms_<lang>.xml`)
+keeps its form as it is (the log says so): put
+`<vocabulary>dyscypliny</vocabulary>` in its `dc.subject` field(s) yourself.
+
+**With dspace-plain** (`FRONTEND=plain`), the browse menu, page title and tree
+description of `dyscypliny` come from `site/i18n/pl.json` and `en.json`, which a
+new installation gets from `site.example/i18n/` (Angular has them built in). An
+existing installation switching to `dyscypliny` copies those keys into its own
+`site/i18n/*.json`; until then dspace-plain shows the translation keys instead
+(`browse.by.dyscypliny`, …). A vocabulary of your own needs the same keys with
+its name.
+
+**Languages.** The entries are the official Polish names in every UI language;
+the English name of each is its note (`<hasNote>`), which the tree shows when
+the pointer rests on an entry. DSpace can read a vocabulary per language
+(`<name>_<locale>.xml`, chosen by the request's language), but it stores the
+entry's *label* as the value and the browse searches for that value, so an
+English file would store English values next to the Polish ones and the English
+tree would not find items described in Polish. (Upstream's own example of a
+localised vocabulary stores the entry's *id* instead, `storeIDs = true`, which
+would put codes such as `DS010210N` into `dc.subject` and the facet.) The ids of
+the disciplines are their POL-on codes; the fields are `dziedzina-01` …
+`dziedzina-10` (the regulation's numbers).
+
+**Why `dc.subject`, not a field of its own.** DSpace builds a hierarchical
+browse only for a vocabulary whose field is covered by a Discovery search filter
+(`dc.subject.*` for *Subject*, a hierarchical filter split at `::`). A
+separate field (e.g. `dc.subject.discipline`) would need a new filter in every
+Discovery configuration of `discovery.xml` and a reindex, and its values would
+still show in the *Subject* facet. `dc.subject` is where upstream puts srsc, so
+harvesters and other DSpace software see what they expect.
+
+**Hide the tree** without changing the form: upstream's
+`webui__P__browse__P__vocabularies__P__disabled=dyscypliny` in `.env`
+(`webui.browse.vocabularies.disabled`, comma-separated names).
+
 ## Caching
 
 Translations, logo, favicons and banner keep their file names when replaced. The
