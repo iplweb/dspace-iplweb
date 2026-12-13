@@ -185,6 +185,11 @@ the unmodified upstream release tags, and everything below is added on top.
   `oai_openaire`) and ORCID read them without configuration. Installations
   with their own form keep it and add them with a few lines of XML (see
   [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- **Readable thumbnails.** Thumbnails of PDFs and images are made by
+  ImageMagick and Ghostscript (installed in the backend image) at 144 dpi, up
+  to 600 × 800 px, instead of upstream's PDFBox thumbnails of 175 × 175 px,
+  which are blurry once a page shows them larger than a list icon. Older
+  thumbnails are replaced by `dspace filter-media -f`.
 - **Credit in the footer.** The upstream line "DSpace software copyright ©
   2002-… LYRASIS" (kept as it is, the BSD licence attribution) goes on with
   "with [dspace-iplweb](https://dspace.iplweb.pl) improvements" in the Angular

@@ -87,6 +87,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- Thumbnails made by ImageMagick (PDF first page through Ghostscript at
+  144 dpi, flattened), up to 600 × 800 px instead of PDFBox at 175 × 175 px,
+  which were blurry and unreadable. The backend image now has ImageMagick and
+  Ghostscript. Existing thumbnails are replaced by `dspace filter-media -f`.
+
 - dspace-plain-frontend 0.1.6 (`PLAIN_VERSION`, `PLAIN_IMAGE`): submission form
   labels, hints and list entries in the interface language; portal plugin
   `iplweb-portal` (home page like a repository portal: top bar, banner with
