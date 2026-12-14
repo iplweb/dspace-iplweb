@@ -234,7 +234,7 @@ entry, and no key is shown there. The backend and cron add these keys to
 `config/modules/authority.cfg` at start, so the command line
 (`make dspace ARGS=…`) uses them too. (The browse setting needs the stack's
 [patch](upstream-differences.md#author-browse-without-authority-keys):
-upstream's indexes a value without a key as `…###null`.) Any of these keys set
+with upstream's code the setting still files a value with a key under its key, and one without as `…###null`.) Any of these keys set
 explicitly in `.env` or `local.cfg` wins, e.g. `discovery__P__index__P__authority__P__ignore__P__dc__P__contributor__P__author=false`
 for facets by key once an authority source is configured. Unset or `false`:
 upstream's behaviour.
