@@ -1,0 +1,48 @@
+dspace-iplweb: makes discovery.browse.authority.ignore[.<index>] = true do what
+its name says, not submitted upstream yet. Upstream (since 2016) sends every
+value of such an index into the authority branch: a value with a key is still
+indexed as value###key, one without as value###null. We need it for
+AUTHOR_AUTHORITY_KEYS (docs/configuration.md#authors-with-authority-keys-bpp):
+an author with a BPP key and the same name typed by hand must stay one entry
+of the author browse. Only takes effect when the setting is true (upstream
+default false: unchanged). Needs a reindex (index-discovery -b) for existing
+content. Applies unchanged to the dspace-10.1 tag.
+
+From cd6cfe388fa85442d1e535126c50f54ce3a3109b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
+Date: Mon, 14 Dec 2026 05:31:07 +0100
+Subject: [PATCH] Index browse values without authority when
+ discovery.browse.authority.ignore is set
+
+With discovery.browse.authority.ignore (or .<index>) = true a value
+browse index put every value into the authority branch: values with a
+key still got value###key, and values without one got value###null.
+Ignore the key instead: the value is indexed as if it had none, so an
+author with and without an authority key is one browse entry. Authority
+indexes (metadataAuthority) are unchanged.
+---
+ .../SolrServiceMetadataBrowseIndexingPlugin.java          | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java
+index aa0aecdbf4..74754c6c31 100644
+--- a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java
++++ b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java
+@@ -158,9 +158,11 @@ public class SolrServiceMetadataBrowseIndexingPlugin implements SolrServiceIndex
+                                     }
+ 
+                                     // is there any valid (with appropriate
+-                                    // confidence) authority key?
+-                                    if ((ignoreAuthority && !bi.isAuthorityIndex())
+-                                            || (val.getAuthority() != null && val.getConfidence() >= minConfidence)) {
++                                    // confidence) authority key? With
++                                    // discovery.browse.authority.ignore a
++                                    // value index uses the values only.
++                                    if (!(ignoreAuthority && !bi.isAuthorityIndex())
++                                            && val.getAuthority() != null && val.getConfidence() >= minConfidence) {
+                                         distFAuths.add(val.getAuthority());
+                                         distValuesForAC.add(val.getValue());
+ 
+-- 
+2.53.0
+

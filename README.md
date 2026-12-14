@@ -90,7 +90,11 @@ the unmodified upstream release tags, and everything below is added on top.
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
   *Ł* among the *L*s; the values themselves and filters on them are unchanged
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
-  reindex). The Polish subject vocabulary (below) uses DSpace's own mechanism
+  reindex). Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
+  editors accept an authority key (BPP's `bpp:<id>|orcid:<iD>`), which
+  standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
+  format then return the key with the name, the database schema is the same,
+  and search, facets and the author browse still go by the name. The Polish subject vocabulary (below) uses DSpace's own mechanism
   on the same field as upstream's srsc (`dc.subject`), so it changes the values
   new items get, not the schema or the interfaces.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
@@ -159,6 +163,13 @@ the unmodified upstream release tags, and everything below is added on top.
   English srsc stays one setting away (`SUBJECT_VOCABULARY=srsc`, also what an
   installation from before the setting keeps); see
   [docs/site.md](docs/site.md#subject-vocabulary).
+- **Authors linked to BPP** (dspace-plain): on a repository fed from the BPP
+  bibliography, an author whose value carries BPP's key gets a small *w BPP* /
+  *in BPP* link to their page in BPP after the name (which still searches the
+  repository), and the ORCID iD icon when BPP knows it. Settings
+  `AUTHOR_AUTHORITY_KEYS=true` (the backend accepts the keys; upstream refuses
+  them on authors) and `BPP_URL` (see
+  [docs/configuration.md](docs/configuration.md#authors-with-authority-keys-bpp)).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 

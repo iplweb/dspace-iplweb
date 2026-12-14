@@ -131,8 +131,10 @@ class ComposeConfigTest(unittest.TestCase):
             UI_LANGUAGES="pl,en",
             DSPACE_SEARCH_QUICKSEARCH_ENABLED="false",
             UI_INSTANCES="3",
+            BPP_URL="https://bpp.example.org",
         )
         env = services["plain"]["environment"]
+        self.assertEqual(env["BPP_URL"], "https://bpp.example.org")
         self.assertEqual(env["REST"], "http://backend:8080/server")
         self.assertEqual(env["PUBLIC_REST"], "https://repo.example.org/server")
         self.assertEqual(env["PUBLIC_URL"], "https://repo.example.org")
