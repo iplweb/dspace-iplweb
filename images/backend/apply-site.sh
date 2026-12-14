@@ -26,6 +26,15 @@
 #                                         site-env.sh, sourced before this
 #                                         script); en = upstream's templates
 #
+# Then authority keys on authors and editors (docs/configuration.md#authors-with-authority-keys-bpp):
+#
+#   AUTHOR_AUTHORITY_KEYS=true            config/modules/authority.cfg gets the
+#                                         keys that let dc.contributor.author
+#                                         and .editor carry an authority key
+#                                         and keep search and browse by name
+#                                         (in a file, so that the CLI run with
+#                                         docker compose exec sees them too)
+#
 # Idempotent: originals are saved to /dspace/.site-orig and restored first, so
 # removing a file from site/ (or the setting) and restarting brings back the
 # upstream file.
@@ -165,3 +174,41 @@ if [ -n "$mail_language" ] && [ "$mail_language" != en ]; then
         fi
     fi
 fi
+
+# Authority keys on authors and editors (docs/configuration.md#authors-with-authority-keys-bpp).
+# authority.controlled.<field> lets the field carry a key without an authority
+# source (no lookup in the form, no key required); the discovery keys keep
+# search, facets and the author browse by name (browse: our patch
+# browse-authority-ignore.patch). Keys set in .env or local.cfg win over this
+# file, so each one can still be changed.
+author_keys="$(printf '%s' "${AUTHOR_AUTHORITY_KEYS:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+case "$author_keys" in
+    true | 1 | yes | on)
+        authority_cfg=config/modules/authority.cfg
+        if [ -f "$DSPACE/$authority_cfg" ]; then
+            tmp=$(mktemp)
+            {
+                cat "$DSPACE/$authority_cfg"
+                printf '\n# dspace-iplweb: AUTHOR_AUTHORITY_KEYS=true (apply-site.sh)\n'
+                for key in authority.controlled.dc.contributor.author \
+                    authority.controlled.dc.contributor.editor \
+                    discovery.index.authority.ignore.dc.contributor.author \
+                    discovery.index.authority.ignore.dc.contributor.editor \
+                    discovery.browse.authority.ignore.author; do
+                    # A key the file sets already would become a list.
+                    if ! grep -qE "^[[:space:]]*${key//./\\.}[[:space:]]*=" "$DSPACE/$authority_cfg"; then
+                        printf '%s = true\n' "$key"
+                    fi
+                done
+            } > "$tmp"
+            install_file "$tmp" "$authority_cfg" "AUTHOR_AUTHORITY_KEYS=true (authors and editors take authority keys)"
+            rm -f "$tmp"
+        else
+            echo "site: WARNING: no $authority_cfg, AUTHOR_AUTHORITY_KEYS=true not applied" >&2
+        fi
+        ;;
+    '' | false | 0 | no | off) ;;
+    *)
+        echo "site: AUTHOR_AUTHORITY_KEYS='$AUTHOR_AUTHORITY_KEYS' is not true or false, authors take no authority keys" >&2
+        ;;
+esac

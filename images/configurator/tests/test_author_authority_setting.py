@@ -1,7 +1,7 @@
 """AUTHOR_AUTHORITY_KEYS and BPP_URL: authors with BPP authority keys.
 
 AUTHOR_AUTHORITY_KEYS reaches the backend and cron through the whole .env
-(site-env.sh turns it into DSpace keys); BPP_URL only the plain frontend,
+(apply-site.sh turns it into DSpace keys); BPP_URL only the plain frontend,
 which links authors to BPP. Both are off when unset and listed under
 "Identifiers".
 """

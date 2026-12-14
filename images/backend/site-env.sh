@@ -28,31 +28,3 @@ if [ "${GEOIP_SOURCE:-}" != off ] && [ -z "${usage__D__statistics__P__dbfile:-}"
     export usage__D__statistics__P__dbfile="${GEOIP_FILE:-/dspace/geoip/city.mmdb}"
     export DSPACE_IPLWEB_GEOIP_MANAGED=1
 fi
-
-# Authors and editors with authority keys (docs/configuration.md#authors-with-authority-keys-bpp):
-# AUTHOR_AUTHORITY_KEYS=true lets dc.contributor.author and
-# dc.contributor.editor carry an authority key (e.g. bpp:123|orcid:..., sent
-# by BPP), which upstream refuses for a field that is not authority
-# controlled. Search, facets and the author browse keep using the names only
-# (discovery.*.authority.ignore), so an author with a key and the same name
-# typed by hand stay one entry. No lookup in the submission form, no key
-# required. Explicit values of these keys in .env win.
-case "$(printf '%s' "${AUTHOR_AUTHORITY_KEYS:-}" | tr '[:upper:]' '[:lower:]')" in
-    true | 1 | yes | on)
-        for _key in \
-            authority__P__controlled__P__dc__P__contributor__P__author \
-            authority__P__controlled__P__dc__P__contributor__P__editor \
-            discovery__P__index__P__authority__P__ignore__P__dc__P__contributor__P__author \
-            discovery__P__index__P__authority__P__ignore__P__dc__P__contributor__P__editor \
-            discovery__P__browse__P__authority__P__ignore__P__author; do
-            if [ -z "$(printenv "$_key")" ]; then
-                export "$_key=true"
-            fi
-        done
-        unset _key
-        ;;
-    '' | false | 0 | no | off) ;;
-    *)
-        echo "site: AUTHOR_AUTHORITY_KEYS='$AUTHOR_AUTHORITY_KEYS' is not true or false, authors take no authority keys" >&2
-        ;;
-esac

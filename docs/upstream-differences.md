@@ -300,11 +300,14 @@ it replaces no upstream file.
   and *Author(s)* of `spring/api/subscriptions_email_configuration.xml` become
   *Tytuł* and *Autor(zy)*; originals saved and restored as for the site files,
   see [Configuration](configuration.md#e-mails);
-- with `AUTHOR_AUTHORITY_KEYS=true`, `authority.controlled.dc.contributor.author`
-  and `.editor`, `discovery.index.authority.ignore.dc.contributor.author` and
-  `.editor` and `discovery.browse.authority.ignore.author` are set to `true`
-  unless set explicitly (`site-env.sh`, also in `cron`): authors and editors
-  accept authority keys, search and browse ignore them, see
+- with `AUTHOR_AUTHORITY_KEYS=true`, `config/modules/authority.cfg` gets
+  `authority.controlled.dc.contributor.author` and `.editor`,
+  `discovery.index.authority.ignore.dc.contributor.author` and `.editor` and
+  `discovery.browse.authority.ignore.author` = `true` (those the file does not
+  set already; in a file, so the CLI run with `docker compose exec` sees them;
+  `.env` and `local.cfg` still win; the original is saved and restored as for
+  the site files): authors and editors accept authority keys, search and
+  browse ignore them, see
   [Configuration](configuration.md#authors-with-authority-keys-bpp);
 - `dspace database migrate` runs at every start;
 - `iplweb-cms-types.xml` and `iplweb-types.xml` are loaded at every start
