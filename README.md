@@ -143,6 +143,14 @@ the unmodified upstream release tags, and everything below is added on top.
   [docs/site.md](docs/site.md#texts-administrators-edit-in-the-ui)).
 - **Statistics pages readable in every theme.** Standard DSpace paints white
   table rows under dark themes; here they follow the theme.
+- **Statistics with a world map** (dspace-plain): countries coloured by their
+  views on the statistics of items, collections, communities and the whole
+  repository, drawn on the server (no external map service); months and
+  country names in the page's language. The repository page also lists its
+  countries and cities (read from the stack's Solr statistics core, which
+  upstream's reports do not give for the Site) and only the most viewed items
+  visitors can find (no withdrawn or non-discoverable ones). No change to the
+  REST API or the statistics data.
 - **Quick search** from any page: press `/` or click the magnifier. A dialog
   shows the best matches as you type, grouped into publications, authors,
   communities and collections, and subjects. It works from the keyboard and on

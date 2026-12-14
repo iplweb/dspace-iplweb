@@ -8,6 +8,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Statistics with a world map (FRONTEND=plain, dspace-plain-frontend PR 29):
+  countries coloured by their views, months and country names in the page's
+  language, and on `/statistics` the countries and cities of the whole
+  repository and only the most viewed items visitors can find. The plain
+  service gets `STATISTICS_SOLR` (default `http://solr:8983/solr`, the
+  stack's Solr; empty in `.env` = off). Needs a plain image from that PR on.
+
 - Authors with BPP authority keys: `AUTHOR_AUTHORITY_KEYS=true` lets
   `dc.contributor.author` and `dc.contributor.editor` carry an authority key
   (`bpp:<id>` or `bpp:<id>|orcid:<iD>`, sent by BPP's exporter), which
