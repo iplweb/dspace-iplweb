@@ -262,6 +262,9 @@ services:
       # 0 = no appearance designer for administrators (the site keeps the look
       # from site/appearance); plain's iplweb theme, default on.
       - APPEARANCE_DESIGNER
+      # Address of the BPP bibliography: authors with a bpp: authority key get
+      # a link to their BPP page (docs/configuration.md#authors-with-authority-keys-bpp).
+      - BPP_URL
     # The same site/ directory as the Angular frontend (logo, favicon, texts,
     # translations, appearance seed).
     volumes:

@@ -89,6 +89,7 @@ secrets reach it). `docker-compose.yml` passes what it needs:
 | `QUICK_SEARCH`, `QUICK_SEARCH_PER_GROUP` | `DSPACE_SEARCH_QUICKSEARCH_ENABLED`, `…_RESULTSPERGROUP` |
 | share, follow, cite, news | `DSPACE_SHAREBUTTON_ENABLED`, `DSPACE_FOLLOW_ENABLED`, `DSPACE_FOLLOW_RSSICON`, `DSPACE_CITATIONEXPORT_ENABLED`, `…_STYLES`, `…_DEFAULTSTYLE`, `DSPACE_HOMEPAGE_NEWS_PAGESIZE` (same names) |
 | error reporting | `SENTRY_DSN`, `SENTRY_DSN_FRONTEND`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` ([Error reporting](error-reporting.md)) |
+| `BPP_URL` | the same name: authors with a `bpp:` authority key link to their BPP page ([Configuration](configuration.md#authors-with-authority-keys-bpp)) |
 | `TRUST_PROXY` | `private` (Caddy, on the stack's network) |
 | yes/no settings | `MARKDOWN_ENABLED`, `COOKIE_CONSENT`, `END_USER_AGREEMENT`, `RATE_LIMIT_RETRY`, or when unset Angular's `DSPACE_MARKDOWN_ENABLED`, `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`, `DSPACE_INFO_ENABLEENDUSERAGREEMENT`, `DSPACE_RATELIMITRETRY_ENABLED` |
 

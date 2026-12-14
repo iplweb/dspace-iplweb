@@ -8,6 +8,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Authors with BPP authority keys: `AUTHOR_AUTHORITY_KEYS=true` lets
+  `dc.contributor.author` and `dc.contributor.editor` carry an authority key
+  (`bpp:<id>` or `bpp:<id>|orcid:<iD>`, sent by BPP's exporter), which
+  upstream refuses on fields without an authority source. The submission form
+  is unchanged, search, facets and the author browse still go by the name
+  (new patch `browse-authority-ignore.patch` makes upstream's
+  `discovery.browse.authority.ignore` work). `BPP_URL` reaches the plain
+  frontend, which links such authors to their BPP page and ORCID iD. Off by
+  default. See docs/configuration.md#authors-with-authority-keys-bpp.
+
 - E-mails in Polish: a Polish version (`<name>_pl`) of each of the 32 DSpace
   e-mail templates, and Polish headings of subscription e-mails. The new
   `MAIL_LANGUAGE` (unset = the default UI language) makes the translations the

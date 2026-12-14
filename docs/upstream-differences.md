@@ -44,6 +44,7 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `13469-authn-login-auth-cookie.patch` | `POST /api/authn/login` can also return the auth token in the `Authorization-cookie` ([below](#login-token-in-the-authorization-cookie)) | issue [#13469](https://github.com/DSpace/DSpace/issues/13469), [PR 13470](https://github.com/DSpace/DSpace/pull/13470) | `rest.authn.login.allow-auth-cookie` (`false`) |
 | `11521-fold-diacritics-facet-prefix.patch` | facet search and browse "starts with" ignore diacritics, including letters such as `ł`, `ø`, `đ`, `ß`: *lodz* finds *Łódź* ([below](#diacritics-folded-in-facet-search-and-browse)) | issue [#11521](https://github.com/DSpace/DSpace/issues/11521); not yet proposed upstream (no PR) | `discovery.fold-diacritics` (`true`; **differs from upstream**, needs a reindex) |
 | `bitstream-inline-mime-case.patch` | the bitstream `Content-Disposition` deny-list (formats never served inline, such as HTML/XML/JavaScript) is matched case-insensitively, so a mixed-case MIME Type cannot bypass it ([below](#bitstream-inline-mime-type-matched-case-insensitively)) | security hardening; not yet proposed upstream (no PR) | none (behaviour only, more restrictive) |
+| `browse-authority-ignore.patch` | `discovery.browse.authority.ignore[.<index>] = true` indexes a value browse (such as *author*) by the values only, as its name says, instead of `value###key` and `value###null` ([below](#author-browse-without-authority-keys)) | bug fix; not yet proposed upstream (no PR) | `discovery.browse.authority.ignore` (`false`, as upstream; `AUTHOR_AUTHORITY_KEYS=true` sets it for *author*) |
 | `metadata-security-once-per-item.patch` | hidden metadata fields (such as `dc.description.provenance`) are checked once per field and the item edit permission once per item, instead of once per value ([below](#hidden-metadata-checked-once-per-item)) | performance fix; not proposed upstream | none (same output, faster) |
 
 The integration tests of the pull requests stay upstream; the patches carry
@@ -225,6 +226,28 @@ and to an administrator were compared before and after and are identical.
 **When to remove it:** if a DSpace release caches this check itself (the build
 then fails, because the patch no longer applies).
 
+### Author browse without authority keys
+
+**What.** A browse index of metadata values (upstream's *author*:
+`dc.contributor.*` and `dc.creator`) keeps a value with an authority key
+(confidence at least `authority.minconfidence`) as a separate entry,
+`name###key`. Upstream has a setting to turn that off,
+`discovery.browse.authority.ignore` (or `.<index name>`), but since 2016 it
+does the opposite of its name: with `true` every value goes the authority way,
+a value with a key still as `name###key` and one without as `name###null`.
+
+**How.** With the setting `true`, a value index (not a `metadataAuthority`
+one) indexes every value as if it had no key. Default `false`: upstream's
+behaviour, unchanged.
+
+**Why.** `AUTHOR_AUTHORITY_KEYS=true` ([Configuration](configuration.md#authors-with-authority-keys-bpp))
+lets authors carry BPP keys and sets it for *author*, so an author with a key
+and the same name typed by hand stay one browse entry. Existing content needs a
+reindex (`index-discovery -b`) only if it already had keys.
+
+**When to remove it:** when upstream fixes the setting (the build then fails,
+because the patch no longer applies).
+
 ## 2. Edits made during the build
 
 Small text edits of upstream configuration and build files, each one checking
@@ -277,6 +300,15 @@ it replaces no upstream file.
   and *Author(s)* of `spring/api/subscriptions_email_configuration.xml` become
   *Tytuł* and *Autor(zy)*; originals saved and restored as for the site files,
   see [Configuration](configuration.md#e-mails);
+- with `AUTHOR_AUTHORITY_KEYS=true`, `config/modules/authority.cfg` gets
+  `authority.controlled.dc.contributor.author` and `.editor`,
+  `discovery.index.authority.ignore.dc.contributor.author` and `.editor` and
+  `discovery.browse.authority.ignore.author` = `true` (those the file does not
+  set already; in a file, so the CLI run with `docker compose exec` sees them;
+  `.env` and `local.cfg` still win; the original is saved and restored as for
+  the site files): authors and editors accept authority keys, search and
+  browse ignore them, see
+  [Configuration](configuration.md#authors-with-authority-keys-bpp);
 - `dspace database migrate` runs at every start;
 - `iplweb-cms-types.xml` and `iplweb-types.xml` are loaded at every start
   (DSpace loads registries only after a migration);

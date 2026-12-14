@@ -209,6 +209,55 @@ in the `statistics` core have `countryCode` and `city`.
 Records made before the database was installed keep no country or city (the
 IP address is looked up only when the view is recorded).
 
+## Authors with authority keys (BPP)
+
+A repository fed from the BPP bibliography (Bibliografia Publikacji
+Pracowników) gets its authors with BPP's identifiers, so that each author can
+link to their page in BPP. DSpace keeps such an identifier as the *authority
+key* of the metadata value, next to the name. Upstream refuses a key on a
+field that is not authority controlled (*"is not authority controlled but
+authorities were provided"*), and `dc.contributor.author` is not, unless an
+authority source (an ORCID lookup, a list of people) is configured for it.
+
+    AUTHOR_AUTHORITY_KEYS=true     # backend and cron: authors and editors take keys
+    BPP_URL=https://bpp.example.edu.pl   # plain frontend: links to BPP
+
+`AUTHOR_AUTHORITY_KEYS=true` makes `dc.contributor.author` and
+`dc.contributor.editor` accept a key (`authority.controlled.<field> = true`),
+without an authority source and without requiring one: the submission form is
+unchanged (no lookup, names typed by hand, no key needed), and a value without
+a key is stored as before. Search, facets and the author browse keep going by
+the name only (`discovery.index.authority.ignore.<field>` and
+`discovery.browse.authority.ignore.author` = `true`), so *Kowalski, Jan* with
+a BPP key and the same name typed by hand stay one facet value and one browse
+entry, and no key is shown there. The backend and cron add these keys to
+`config/modules/authority.cfg` at start, so the command line
+(`make dspace ARGS=…`) uses them too. (The browse setting needs the stack's
+[patch](upstream-differences.md#author-browse-without-authority-keys):
+with upstream's code the setting still files a value with a key under its key, and one without as `…###null`.) Any of these keys set
+explicitly in `.env` or `local.cfg` wins, e.g. `discovery__P__index__P__authority__P__ignore__P__dc__P__contributor__P__author=false`
+for facets by key once an authority source is configured. Unset or `false`:
+upstream's behaviour.
+
+The key BPP sends is `bpp:<BPP author id>`, or
+`bpp:<id>|orcid:<ORCID iD>` when the author has one, with confidence 600
+(*accepted*), e.g. as a REST patch of an item:
+
+    [{"op": "add", "path": "/metadata/dc.contributor.author/-",
+      "value": {"value": "Kowalski, Jan", "authority": "bpp:123|orcid:0000-0002-1825-0097",
+                "confidence": 600}}]
+
+The REST API returns the key with the value (`authority`, `confidence`), so do
+OAI-PMH formats that carry keys (`xoai`); `oai_dc` and the other crosswalks
+give the name only. With `BPP_URL` set, the plain frontend shows a small
+*w BPP* / *in BPP* link after each author with a `bpp:` key, to
+`<BPP_URL>/bpp/autor/<id>/`, and the ORCID iD icon linking to
+`https://orcid.org/<id>` when the key has one; the name still searches the
+repository. Without `BPP_URL` no link is shown. Apply both with `make up`. No
+reindex is needed to turn it on (no value can have a key before). Turning it
+off later keeps the stored keys, which upstream's author browse then lists as
+separate entries: remove the keys first, or reindex after turning it back on.
+
 ## Public URL and the proxy
 
 `DSPACE_PUBLIC_URL` is the address users see (UI at `/`, REST API at `/server`,
