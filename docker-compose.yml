@@ -265,6 +265,10 @@ services:
       # Address of the BPP bibliography: authors with a bpp: authority key get
       # a link to their BPP page (docs/configuration.md#authors-with-authority-keys-bpp).
       - BPP_URL
+      # The stack's Solr: /statistics shows the countries (with a world map)
+      # and cities of the whole repository from its statistics core (DSpace's
+      # reports have none for the Site). Empty in .env = off.
+      - STATISTICS_SOLR=${STATISTICS_SOLR-http://solr:8983/solr}
     # The same site/ directory as the Angular frontend (logo, favicon, texts,
     # translations, appearance seed).
     volumes:

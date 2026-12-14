@@ -114,6 +114,10 @@ class ComposeConfigTest(unittest.TestCase):
                     for name in ("frontend", "plain"):
                         self.assertEqual(services[name]["networks"]["dspacenet"]["aliases"], ["ui"])
 
+    def test_statistics_solr_can_be_switched_off(self):
+        _, services = self.replicas(OVERLAYS[""], FRONTEND="plain", STATISTICS_SOLR="")
+        self.assertEqual(services["plain"]["environment"]["STATISTICS_SOLR"], "")
+
     def test_empty_value_is_angular(self):
         replicas, _ = self.replicas(OVERLAYS[""], FRONTEND="")
         self.assertEqual(replicas, {"frontend": 1, "plain": 0})
@@ -146,6 +150,8 @@ class ComposeConfigTest(unittest.TestCase):
         self.assertEqual(env["QUICK_SEARCH"], "false")
         self.assertEqual(env["WORKERS"], "3")
         self.assertEqual(env["UI_LANGUAGES"], "pl,en")
+        # The stack's Solr for the repository's countries and cities on /statistics.
+        self.assertEqual(env["STATISTICS_SOLR"], "http://solr:8983/solr")
         # Not set in the environment: left out, so plain's own default applies.
         self.assertIsNone(env["INSTANT_NAV"])
         # No secrets of the stack reach plain.
