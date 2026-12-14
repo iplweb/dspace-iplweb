@@ -316,7 +316,9 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   DSN is pasted in the configurator, and personal data is removed
   ([docs/error-reporting.md](docs/error-reporting.md)). Backend errors are
   grouped by where they come from, not by the object or URL they hit.
-- **MCP server** for AI clients, acting as the logged-in DSpace user.
+- **MCP server** for AI clients, acting as the logged-in DSpace user; it
+  introduces itself with the repository's name (`MCP_SERVER_TITLE`, default
+  `dspace.name`), so several repositories in one Claude can be told apart.
 - **Takeover of an existing DSpace 7/8/9** (`make adopt`): it finds the old
   installation and proposes the configuration. Then it moves the database,
   assetstore and usage statistics, and verifies the result.

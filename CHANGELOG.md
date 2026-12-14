@@ -120,6 +120,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- MCP server 0.3.0 (`MCP_VERSION` default): it presents itself with the
+  repository's name instead of "DSpace repository" — in `serverInfo.title`,
+  the OAuth protected resource metadata (`resource_name`) and on the consent
+  and upload pages — so several repositories connected to one Claude can be
+  told apart. The name is DSpace's (`dspace.name`, or the Site's `dc.title` in
+  the page language), refreshed hourly; the new `MCP_SERVER_TITLE` overrides
+  it. See docs/mcp.md.
+
 - Thumbnails made by ImageMagick (PDF first page through Ghostscript at
   144 dpi, flattened), up to 600 × 800 px instead of PDFBox at 175 × 175 px,
   which were blurry and unreadable. The backend image now has ImageMagick and
