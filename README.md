@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.4.6 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.4.7 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -97,7 +97,12 @@ the unmodified upstream release tags, and everything below is added on top.
   and search, facets and the author browse still go by the name.
   `HANDLE_INTERNAL_ONLY=1` (opt-in) only changes what the plain interface and
   the Polish e-mails show: handles stay in the REST API, OAI-PMH and the
-  database. The Polish subject vocabulary (below) uses DSpace's own mechanism
+  database. On by default: OAI-PMH's `oai_openaire` format (the `openaire4`
+  context) gives valid records of the OpenAIRE Guidelines for Literature
+  Repositories v4 where standard DSpace's are not (below), so OpenAIRE sees
+  editors with their role, edited works with creators, an item's own DOI and
+  ISBN as its identifiers and ISO 639-3 languages; the other formats are
+  unchanged. The Polish subject vocabulary (below) uses DSpace's own mechanism
   on the same field as upstream's srsc (`dc.subject`), so it changes the values
   new items get, not the schema or the interfaces.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
@@ -357,6 +362,28 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   keeps HTML, SVG and XML from being served inline (and running scripts on the
   repository's origin). Behaviour only, more restrictive, no setting.
 
+- **OpenAIRE v4 records that pass validation** (backend, not yet proposed
+  upstream): in the `oai_openaire` format (`/server/oai/openaire4`) every
+  editor, advisor or other contributor gets the `contributorType` the OpenAIRE
+  schema requires (upstream's records of every item with an editor fail it);
+  an edited work without authors has its editors as creators (Creator is
+  mandatory); the item's own DOI and a book's ISBN are alternate identifiers
+  instead of "part of" relations (a chapter's ISBN stays "part of" the book);
+  languages are ISO 639-3 (`pol`, `ukr`, `ces`… instead of `pl`; upstream maps
+  nine languages); `oaire.version` (AO, AM, VoR…) is written as
+  `oaire:version` with its COAR URI. The build checks sample records against
+  the OpenAIRE schema. After upgrading, run `make dspace ARGS='oai import -c'`.
+- **Right earliest date in OAI-PMH Identify** (backend, not yet proposed
+  upstream): `earliestDatestamp` is the earliest `dc.date.available` or
+  `dc.date.accessioned`. DSpace 7 and later set only `dc.date.accessioned` when
+  an item is deposited, so in a repository built in them upstream advertises
+  the current time, later than its own records.
+- **OAI index refreshed every hour** (cron): the default *oai import* task
+  runs hourly instead of at 3:00, so items added or edited during the day (or
+  a whole collection loaded on the first day) reach OAI-PMH harvesters within
+  the hour; only changed items are reindexed. New installations only: an
+  existing Cronicle keeps its schedule (change it in the panel).
+
 All differences of the backend image from upstream DSpace, and when each patch
 can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 
@@ -442,7 +469,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.4.6  # a release tag, see Releases
+    git checkout v0.4.7  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -459,7 +486,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.6-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.7-dspace10.1
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it

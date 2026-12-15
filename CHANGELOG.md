@@ -6,6 +6,30 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-15
+
+### Fixed
+
+- OAI-PMH `oai_openaire` (`/server/oai/openaire4`): records valid against the
+  OpenAIRE Guidelines for Literature Repositories v4 schema. Editors and other
+  text contributors get their `contributorType` (upstream's records of every
+  item with an editor failed validation); an edited work without authors has
+  its editors as creators; the item's own DOI and a book's ISBN are
+  `alternateIdentifier`s instead of `relatedIdentifier IsPartOf`; languages in
+  ISO 639-3 (`pol` instead of `pl`); `oaire.version` written as
+  `oaire:version` with its COAR URI. Checked at build time against the
+  OpenAIRE schema. After upgrading: `make dspace ARGS='oai import -c'`.
+- OAI-PMH Identify: `earliestDatestamp` is the earliest `dc.date.available` or
+  `dc.date.accessioned` instead of the current time in a repository without
+  `dc.date.available` (DSpace 7 and later no longer set it on deposit).
+
+### Changed
+
+- Cron: the default *oai import* runs every hour (at :20) instead of daily at
+  3:00, so new and edited items reach OAI-PMH within the hour. Only new
+  installations get it; in an existing one change the task's schedule in the
+  Cronicle panel.
+
 ## [0.4.6] - 2026-12-15
 
 ### Changed

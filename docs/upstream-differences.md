@@ -45,6 +45,8 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `11521-fold-diacritics-facet-prefix.patch` | facet search and browse "starts with" ignore diacritics, including letters such as `ł`, `ø`, `đ`, `ß`: *lodz* finds *Łódź* ([below](#diacritics-folded-in-facet-search-and-browse)) | issue [#11521](https://github.com/DSpace/DSpace/issues/11521); not yet proposed upstream (no PR) | `discovery.fold-diacritics` (`true`; **differs from upstream**, needs a reindex) |
 | `bitstream-inline-mime-case.patch` | the bitstream `Content-Disposition` deny-list (formats never served inline, such as HTML/XML/JavaScript) is matched case-insensitively, so a mixed-case MIME Type cannot bypass it ([below](#bitstream-inline-mime-type-matched-case-insensitively)) | security hardening; not yet proposed upstream (no PR) | none (behaviour only, more restrictive) |
 | `browse-authority-ignore.patch` | `discovery.browse.authority.ignore[.<index>] = true` indexes a value browse (such as *author*) by the values only, as its name says, instead of `value###key` and `value###null` ([below](#author-browse-without-authority-keys)) | bug fix; not yet proposed upstream (no PR) | `discovery.browse.authority.ignore` (`false`, as upstream; `AUTHOR_AUTHORITY_KEYS=true` sets it for *author*) |
+| `oai-earliest-datestamp-accessioned.patch` | OAI-PMH Identify's `earliestDatestamp` is the earliest `dc.date.available` or `dc.date.accessioned`, not the current time in a repository whose items have no `dc.date.available` (DSpace 7+ sets only `dc.date.accessioned` on deposit) | bug fix; not yet proposed upstream (no PR; related: issue [#13530](https://github.com/DSpace/DSpace/issues/13530)) | none |
+| `openaire4-crosswalk.patch` | OAI-PMH `oai_openaire` records valid against the OpenAIRE v4 schema and guidelines: `contributorType` for plain-text contributors, editors as creators of an edited work, own DOI/ISBN as alternate identifiers, ISO 639-3 languages, `oaire:version` ([below](#openaire-v4-records-oai_openaire)) | bug fix; not yet proposed upstream (no PR) | none (**differs from upstream**: the `oai_openaire` records; needs `oai import -c`) |
 | `metadata-security-once-per-item.patch` | hidden metadata fields (such as `dc.description.provenance`) are checked once per field and the item edit permission once per item, instead of once per value ([below](#hidden-metadata-checked-once-per-item)) | performance fix; not proposed upstream | none (same output, faster) |
 
 The integration tests of the pull requests stay upstream; the patches carry
@@ -226,6 +228,47 @@ and to an administrator were compared before and after and are identical.
 **When to remove it:** if a DSpace release caches this check itself (the build
 then fails, because the patch no longer applies).
 
+### OpenAIRE v4 records (oai_openaire)
+
+**What.** The `openaire4` OAI-PMH context (`/server/oai/openaire4`, format
+`oai_openaire`) is what OpenAIRE harvests from a repository registered as
+compliant with the OpenAIRE Guidelines for Literature Repositories v4.
+Upstream's crosswalk (`config/crosswalks/oai/metadataFormats/oai_openaire.xsl`
+and the `openaire4` transformer) gives records that fail the schema or the
+guidelines:
+
+- a contributor typed as text (`dc.contributor.editor`, `.advisor`, `.other`;
+  only entities are handled) has no `contributorType`, which the schema
+  requires: every item with an editor is invalid;
+- an edited work (editors, no `dc.contributor.author`) has no Creator, which
+  the guidelines make mandatory;
+- the item's own DOI (`dc.identifier.doi`) and ISBN are written as
+  `relatedIdentifier relationType="IsPartOf"`, which says the item is part of
+  the work with that DOI;
+- `dc.language.iso` stays an ISO 639-1 code (`pl`) for all but nine languages,
+  where the guidelines ask for ISO 639-3 (`pol`);
+- `oaire.version` is never written.
+
+**How.** The patch gives text contributors the same type as entities
+(*Editor*, *Supervisor*, *Other*); writes the editors as creators when there
+is no author (they stay *Editor* contributors); writes the DOI and, unless the
+item is a part of a book (`dc.type` containing "part" or "chapter"), the
+ISBN as `alternateIdentifier` (an ISSN and a chapter's ISBN stay `IsPartOf`);
+maps about 60 languages and region variants (`pt-BR`, `en_US`) to ISO 639-3;
+writes `oaire.version` (an abbreviation such as `VoR`, the term's label or its
+COAR URI) as `oaire:version` with the COAR URI. During the image build,
+`test/oai/check.sh` runs the patched crosswalk with Saxon on three sample
+items and validates the result against the OpenAIRE v4 schema
+(`test/oai/xsd/`). The other OAI formats are unchanged.
+
+**Effect.** On a repository of 104 books, 35 upstream records failed the
+schema and 30 had no creator; with the patch all 104 validate. After
+upgrading, rebuild the OAI index (`make dspace ARGS='oai import -c'`) so the
+records are rendered again.
+
+**When to remove it:** when upstream fixes the crosswalk (the build then
+fails, because the patch no longer applies).
+
 ### Author browse without authority keys
 
 **What.** A browse index of metadata values (upstream's *author*:
@@ -328,7 +371,8 @@ form; a new `.env` has `dyscypliny`, [Site content](site.md#subject-vocabulary))
 No upstream default in the configuration files is changed. The settings added by the patches default to the upstream behaviour,
 except `discovery.fold-diacritics` (`true`, see
 [above](#diacritics-folded-in-facet-search-and-browse)), which only changes how
-facet prefixes and browse "starts with" match and sort.
+facet prefixes and browse "starts with" match and sort. The patched
+`oai_openaire` crosswalk has no setting ([above](#openaire-v4-records-oai_openaire)).
 
 ## User interface
 

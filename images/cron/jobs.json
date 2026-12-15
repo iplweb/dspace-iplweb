@@ -11,8 +11,8 @@
     "id": "dspace_oai_import",
     "title": "oai import (indeks OAI-PMH)",
     "enabled": 1,
-    "timing": {"hours": [3], "minutes": [0]},
-    "notes": "Refreshes the OAI-PMH index from the database. Run manually with -c to rebuild from scratch.",
+    "timing": {"minutes": [20]},
+    "notes": "Refreshes the OAI-PMH index from the database, every hour (only items changed since the last run, so it is quick; the first run, on an empty index, imports everything). Run manually with -c to rebuild from scratch.",
     "params": {"script": "#!/bin/sh\nexec /dspace/bin/dspace oai import\n"}
   },
   {
