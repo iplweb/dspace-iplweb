@@ -268,6 +268,9 @@ services:
       # 1 = no handles shown to people: items cited by DOI or /items/<uuid>
       # (docs/handle-server.md#handles-internal-only).
       - HANDLE_INTERNAL_ONLY
+      # Abstracts in result lists: off (default), collections (not on community
+      # and collection pages) or all (docs/frontend.md#abstracts-in-result-lists).
+      - HIDE_RESULT_ABSTRACTS
       # The stack's Solr: /statistics shows the countries (with a world map)
       # and cities of the whole repository from its statistics core (DSpace's
       # reports have none for the Site). Empty in .env = off.
