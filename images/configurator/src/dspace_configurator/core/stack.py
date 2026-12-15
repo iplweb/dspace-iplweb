@@ -207,6 +207,9 @@ _PREFIX_RULES = (
     # Default order of community and collection pages: only the plain
     # interface reads it (docs/frontend.md#order-of-community-and-collection-pages).
     (("COLLECTION_SORT",), ("plain",)),
+    # Text of the OIDC login button: only the plain interface reads it
+    # (docs/frontend.md#text-of-the-oidc-login-button).
+    (("LOGIN_LABEL_OIDC",), ("plain",)),
 )
 
 

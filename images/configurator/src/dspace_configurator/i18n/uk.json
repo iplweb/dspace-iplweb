@@ -450,6 +450,8 @@
   "featured.backend.authentication-oidc.can-self-register.help": "Так: обліковий запис отримує кожен, кого пропустить постачальник. Ні: увійти можуть лише ті, хто вже має обліковий запис із цією адресою e-mail.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: група для користувачів, що увійшли",
   "featured.backend.authentication-oidc.login.specialgroup.help": "Назва групи DSpace, до якої на час сеансу належить кожен, хто увійшов через OIDC (напр. «Працівники»).",
+  "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: напис на кнопці входу",
+  "featured.stack.LOGIN_LABEL_OIDC.help": "Лише dspace-plain: напис на кнопці «Увійти через OIDC» на сторінці входу та в меню заголовка, напр. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. Один текст без «мова=» діє для всіх мов; порожньо = «Увійти через OIDC». Див. docs/frontend.md#text-of-the-oidc-login-button.",
   "featured.backend.orcid.domain-url.label": "ORCID: середовище",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Тестове (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Робоче",

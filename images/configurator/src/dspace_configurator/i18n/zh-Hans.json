@@ -450,6 +450,8 @@
   "featured.backend.authentication-oidc.can-self-register.help": "是：提供方允许的任何人都会获得账户。否：只有已拥有该电子邮件地址账户的人才能登录。",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC：已登录用户所属组",
   "featured.backend.authentication-oidc.login.specialgroup.help": "通过 OIDC 登录的每个用户在会话期间所属的 DSpace 组名称（例如“员工”）。",
+  "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC：登录按钮文字",
+  "featured.stack.LOGIN_LABEL_OIDC.help": "仅 dspace-plain：登录页面和页眉菜单中“使用 OIDC 登录”按钮的文字，例如 pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365。不带“语言=”的文字用于所有语言；留空 =“使用 OIDC 登录”。参见 docs/frontend.md#text-of-the-oidc-login-button。",
   "featured.backend.orcid.domain-url.label": "ORCID：环境",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "测试（沙盒）",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "生产",
