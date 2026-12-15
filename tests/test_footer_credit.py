@@ -48,6 +48,12 @@ class PlainTest(unittest.TestCase):
         plain = read("docker-compose.yml").split("\n  plain:\n", 1)[1].split("\n  cron:\n", 1)[0]
         self.assertRegex(plain, r"(?m)^      - CREDIT_DSPACE_IPLWEB=1$")
 
+    def test_compose_passes_the_versions(self):
+        plain = read("docker-compose.yml").split("\n  plain:\n", 1)[1].split("\n  cron:\n", 1)[0]
+        version = read("VERSION").strip()
+        self.assertRegex(plain, r"(?m)^      - CREDIT_VERSIONS=\$\{CREDIT_VERSIONS:-1\}$")
+        self.assertIn(f"\n      - DSPACE_IPLWEB_VERSION={version}\n", plain)
+
 
 class AngularTest(unittest.TestCase):
     def test_texts(self):
