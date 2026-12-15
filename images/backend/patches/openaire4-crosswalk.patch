@@ -1,0 +1,425 @@
+dspace-iplweb: OAI-PMH oai_openaire (OpenAIRE Guidelines for Literature
+Repositories v4) records that pass the OpenAIRE schema and guidelines; not yet
+submitted upstream. Applies to the dspace-10.1 tag. Upstream's records:
+
+- give plain-text contributors (dc.contributor.editor, .advisor, .other...)
+  no contributorType, which openaire.xsd requires: every item with an editor
+  fails schema validation. Now Editor / Supervisor / Other, as for entities.
+- have no Creator (mandatory) for an edited work without dc.contributor.author.
+  Its editors are now its creators too (and stay Editor contributors).
+- write the item's own DOI (dc.identifier.doi) and, for a book, its ISBN as
+  relatedIdentifier relationType="IsPartOf", i.e. "part of the work with this
+  DOI". Now alternateIdentifier DOI / ISBN; the ISBN of a book chapter (dc.type
+  containing "part" or "chapter") stays IsPartOf, as does an ISSN. No empty
+  relatedIdentifiers element.
+- leave Polish, Ukrainian, Czech... as ISO 639-1 codes (pl): the openaire4
+  transformer maps only nine languages to ISO 639-3, and its en_US test never
+  matches. Now ~60 languages, region variants (pt-BR, en_US) by their base.
+- never write oaire:version (Resource Version, recommended). Now from
+  oaire.version: AO, SMUR, AM, P, VoR, CVoR, EVoR, NA, the term's label or its
+  COAR URI, with the COAR URI; another value (a version number) without one.
+
+Checked at build time: images/backend/test/oai (Saxon, as DSpace runs it, and
+xmllint against the OpenAIRE v4 schema).
+
+diff --git a/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl b/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl
+index 87dacec..dc9fa9a 100644
+--- a/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl
++++ b/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl
+@@ -28,6 +28,21 @@
+             <xsl:apply-templates
+                 select="doc:metadata/doc:element[@name='dc']/doc:element[@name='contributor']/doc:element[@name='author']"
+                 mode="datacite"/>
++            <!-- dspace-iplweb: Creator is mandatory in the OpenAIRE guidelines; an edited
++                 work without dc.contributor.author gets its editors as creators (they stay
++                 contributors with contributorType="Editor" as well) -->
++            <xsl:if test="not(doc:metadata/doc:element[@name='dc']/doc:element[@name='contributor']/doc:element[@name='author']//doc:field[@name='value'])
++                    and doc:metadata/doc:element[@name='dc']/doc:element[@name='contributor']/doc:element[@name='editor']//doc:field[@name='value']">
++                <datacite:creators>
++                    <xsl:for-each select="doc:metadata/doc:element[@name='dc']/doc:element[@name='contributor']/doc:element[@name='editor']/doc:element/doc:field[@name='value']">
++                        <datacite:creator>
++                            <datacite:creatorName>
++                                <xsl:value-of select="./text()"/>
++                            </datacite:creatorName>
++                        </datacite:creator>
++                    </xsl:for-each>
++                </datacite:creators>
++            </xsl:if>
+             <datacite:contributors>
+                 <!-- other types of contributors !=  -->
+                 <xsl:apply-templates
+@@ -42,13 +57,30 @@
+             <!-- datacite:relatedIdentifier -->
+             <xsl:apply-templates
+                 select="doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']" mode="datacite"/>
+-            <!-- if dc.identifier.uri has more than 1 value -->
++            <!-- if dc.identifier.uri has more than 1 value, or the item has its own DOI or
++                 ISBN (dspace-iplweb: these are identifiers of the item itself, not of
++                 something it is part of; an ISBN stays a relatedIdentifier IsPartOf for
++                 a book chapter) -->
+             <xsl:if
+-                test="count(doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='uri']/doc:element/doc:field[@name='value'])>1">
++                test="count(doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='uri']/doc:element/doc:field[@name='value'])>1
++                    or doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='doi']//doc:field[@name='value']
++                    or ($isPart = 'false' and doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='isbn']//doc:field[@name='value'])">
+                 <datacite:alternateIdentifiers>
+                     <xsl:apply-templates
+                         select="doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='uri']"
+                         mode="datacite_altid"/>
++                    <xsl:for-each select="doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='doi']//doc:field[@name='value']">
++                        <datacite:alternateIdentifier alternateIdentifierType="DOI">
++                            <xsl:value-of select="normalize-space(.)"/>
++                        </datacite:alternateIdentifier>
++                    </xsl:for-each>
++                    <xsl:if test="$isPart = 'false'">
++                        <xsl:for-each select="doc:metadata/doc:element[@name='dc']/doc:element[@name='identifier']/doc:element[@name='isbn']//doc:field[@name='value']">
++                            <datacite:alternateIdentifier alternateIdentifierType="ISBN">
++                                <xsl:value-of select="normalize-space(.)"/>
++                            </datacite:alternateIdentifier>
++                        </xsl:for-each>
++                    </xsl:if>
+                 </datacite:alternateIdentifiers>
+             </xsl:if>
+             <!-- datacite:dates and embargo -->
+@@ -90,6 +122,9 @@
+             <!-- oaire:file -->
+             <xsl:apply-templates
+                 select="doc:metadata/doc:element[@name='bundles']/doc:element[@name='bundle']" mode="oaire"/>
++            <!-- oaire:version (dspace-iplweb) -->
++            <xsl:apply-templates
++                select="doc:metadata/doc:element[@name='oaire']/doc:element[@name='version']" mode="oaire"/>
+             <!-- oaire:citation* -->
+             <xsl:apply-templates
+                 select="doc:metadata/doc:element[@name='oaire']/doc:element[@name='citation']" mode="oaire"/>
+@@ -228,6 +263,12 @@
+                 <!-- simple text metadata -->
+                 <xsl:otherwise>
+                     <datacite:contributor>
++                        <!-- dspace-iplweb: contributorType is mandatory here too -->
++                        <xsl:attribute name="contributorType">
++                            <xsl:call-template name="getContributorType">
++                                <xsl:with-param name="elementName" select="../../@name"/>
++                            </xsl:call-template>
++                        </xsl:attribute>
+                         <datacite:contributorName>
+                             <xsl:value-of select="./text()"/>
+                         </datacite:contributorName>
+@@ -491,9 +532,13 @@
+     <!-- datacite:relatedIdentifiers -->
+     <!-- https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/4.0.1/field_relatedidentifier.html -->
+     <xsl:template match="doc:element[@name='dc']/doc:element[@name='identifier']" mode="datacite">
+-        <datacite:relatedIdentifiers>
+-            <xsl:apply-templates select="./doc:element" mode="datacite_ids"/>
+-        </datacite:relatedIdentifiers>
++        <!-- dspace-iplweb: no empty element when only the item's own DOI/ISBN is there -->
++        <xsl:if test="./doc:element[@name='issn' or @name='ismn' or @name='govdoc' or @name='sici' or @name='other']//doc:field[@name='value']
++                or ($isPart = 'true' and ./doc:element[@name='isbn']//doc:field[@name='value'])">
++            <datacite:relatedIdentifiers>
++                <xsl:apply-templates select="./doc:element" mode="datacite_ids"/>
++            </datacite:relatedIdentifiers>
++        </xsl:if>
+     </xsl:template>
+         
+    <!-- datacite:relatedIdentifier -->
+@@ -534,7 +579,9 @@
+ 
+     <!-- handle: dc.identifier.isbn -->
+     <xsl:template match="doc:element[@name='isbn']" mode="datacite_ids">
+-        <xsl:for-each select=".//doc:field[@name='value']">
++        <!-- dspace-iplweb: the ISBN of a book is its own (alternateIdentifier); only a
++             part of a book (chapter) is part of the book with this ISBN -->
++        <xsl:for-each select=".//doc:field[@name='value'][$isPart = 'true']">
+             <xsl:call-template name="relatedIdentifierTemplate">
+                 <xsl:with-param name="value" select="text()"/>
+                 <xsl:with-param name="relatedIdentifierType" select="'ISBN'"/>
+@@ -566,16 +613,9 @@
+         </xsl:for-each>
+     </xsl:template>    
+ 
+-    <!-- handle: dc.identifier.doi -->
+-    <xsl:template match="doc:element[@name='doi']" mode="datacite_ids">
+-        <xsl:for-each select=".//doc:field[@name='value']">
+-            <xsl:call-template name="relatedIdentifierTemplate">
+-                <xsl:with-param name="value" select="text()"/>
+-                <xsl:with-param name="relatedIdentifierType" select="'DOI'"/>
+-                <xsl:with-param name="relationType" select="'IsPartOf'"/>
+-            </xsl:call-template>
+-        </xsl:for-each>
+-    </xsl:template>
++    <!-- handle: dc.identifier.doi (dspace-iplweb: the item's own DOI, written as an
++         alternateIdentifier above, not as a relatedIdentifier IsPartOf) -->
++    <xsl:template match="doc:element[@name='doi']" mode="datacite_ids"/>
+ 
+     <!-- handle: dc.identifier.* -->
+     <xsl:template match="doc:element" mode="datacite_ids"/>
+@@ -1781,6 +1821,62 @@
+         </xsl:if>
+     </xsl:template>
+ 
++    <!-- dspace-iplweb: true for a part of a book (chapter): its dc.identifier.isbn is
++         the book's, a relatedIdentifier IsPartOf -->
++    <xsl:variable name="isPart">
++        <xsl:variable name="types">
++            <xsl:call-template name="lowercase">
++                <xsl:with-param name="value">
++                    <xsl:for-each select="doc:metadata/doc:element[@name='dc']/doc:element[@name='type']//doc:field[@name='value']">
++                        <xsl:value-of select="concat(., ' ')"/>
++                    </xsl:for-each>
++                </xsl:with-param>
++            </xsl:call-template>
++        </xsl:variable>
++        <xsl:choose>
++            <xsl:when test="contains($types, 'part') or contains($types, 'chapter')">true</xsl:when>
++            <xsl:otherwise>false</xsl:otherwise>
++        </xsl:choose>
++    </xsl:variable>
++
++    <!-- oaire:version (dspace-iplweb): oaire.version, an abbreviation (AO, SMUR, AM, P,
++         VoR, CVoR, EVoR, NA), the label of the term or its COAR URI -->
++    <!-- https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/v4.0.0/field_version.html -->
++    <xsl:template match="doc:element[@name='oaire']/doc:element[@name='version']" mode="oaire">
++        <xsl:for-each select=".//doc:field[@name='value']">
++            <xsl:variable name="v">
++                <xsl:call-template name="lowercase">
++                    <xsl:with-param name="value" select="normalize-space(.)"/>
++                </xsl:call-template>
++            </xsl:variable>
++            <xsl:variable name="c">
++                <xsl:choose>
++                    <xsl:when test="$v='ao' or starts-with($v,'author') or contains($v,'c_b1a7d7d4d402bcce')">c_b1a7d7d4d402bcce|AO</xsl:when>
++                    <xsl:when test="$v='smur' or $v='submitted manuscript under review' or contains($v,'c_71e4c1898caa6e32')">c_71e4c1898caa6e32|SMUR</xsl:when>
++                    <xsl:when test="$v='am' or $v='accepted manuscript' or contains($v,'c_ab4af688f83e57aa')">c_ab4af688f83e57aa|AM</xsl:when>
++                    <xsl:when test="$v='p' or $v='proof' or contains($v,'c_fa2ee174bc00049f')">c_fa2ee174bc00049f|P</xsl:when>
++                    <xsl:when test="$v='vor' or $v='version of record' or contains($v,'c_970fb48d4fbd8a85')">c_970fb48d4fbd8a85|VoR</xsl:when>
++                    <xsl:when test="$v='cvor' or $v='corrected version of record' or contains($v,'c_e19f295774971610')">c_e19f295774971610|CVoR</xsl:when>
++                    <xsl:when test="$v='evor' or $v='enhanced version of record' or contains($v,'c_dc82b40f9837b551')">c_dc82b40f9837b551|EVoR</xsl:when>
++                    <xsl:when test="$v='na' or $v='not applicable (or unknown)' or contains($v,'c_be7fb7dd8ff6fe43')">c_be7fb7dd8ff6fe43|NA</xsl:when>
++                </xsl:choose>
++            </xsl:variable>
++            <xsl:choose>
++                <xsl:when test="$c != ''">
++                    <oaire:version uri="{concat('http://purl.org/coar/version/', substring-before($c, '|'))}">
++                        <xsl:value-of select="substring-after($c, '|')"/>
++                    </oaire:version>
++                </xsl:when>
++                <!-- a version number: allowed without uri -->
++                <xsl:when test="normalize-space(.) != ''">
++                    <oaire:version>
++                        <xsl:value-of select="normalize-space(.)"/>
++                    </oaire:version>
++                </xsl:when>
++            </xsl:choose>
++        </xsl:for-each>
++    </xsl:template>
++
+     <!-- Prepare data for CC License -->
+     <xsl:variable name="ccstart">
+         <xsl:value-of select="doc:metadata/doc:element[@name='dc']/doc:element[@name='date']/doc:element[@name='issued']/doc:element/doc:field[@name='value']/text()"/>
+diff --git a/dspace/config/crosswalks/oai/transformers/openaire4.xsl b/dspace/config/crosswalks/oai/transformers/openaire4.xsl
+index e5df383..f2fe3dd 100644
+--- a/dspace/config/crosswalks/oai/transformers/openaire4.xsl
++++ b/dspace/config/crosswalks/oai/transformers/openaire4.xsl
+@@ -29,42 +29,190 @@
+     <xsl:template
+         match="/doc:metadata/doc:element[@name='dc']/doc:element[@name='language']/doc:element[@name='iso']/doc:element/doc:field/text()">
+ 
++        <!-- dspace-iplweb: more languages (pl, uk, cs, ka, ...), and region variants
++             (en_US, pt-BR: the part before "_" or "-"); upstream's 'en_US' test never
++             matched, as the value is compared lowercased -->
+         <xsl:variable name="lc_value">
+             <xsl:call-template name="lowercase">
+-                <xsl:with-param name="value" select="."/>
++                <xsl:with-param name="value" select="normalize-space(.)"/>
+             </xsl:call-template>
+         </xsl:variable>
++        <xsl:variable name="base" select="substring-before(concat(translate($lc_value, '-', '_'), '_'), '_')"/>
+         <xsl:choose>
+-            <xsl:when test="$lc_value = 'en_US'">
+-                <xsl:text>eng</xsl:text>
+-            </xsl:when>
+-            <xsl:when test="$lc_value = 'en'">
++            <xsl:when test="$base = 'en'">
+                 <xsl:text>eng</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'es'">
++            <xsl:when test="$base = 'es'">
+                 <xsl:text>spa</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'de'">
++            <xsl:when test="$base = 'de'">
+                 <xsl:text>deu</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'fr'">
++            <xsl:when test="$base = 'fr'">
+                 <xsl:text>fra</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'it'">
++            <xsl:when test="$base = 'it'">
+                 <xsl:text>ita</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'ja'">
++            <xsl:when test="$base = 'ja'">
+                 <xsl:text>jpn</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'zh'">
++            <xsl:when test="$base = 'zh'">
+                 <xsl:text>zho</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'pt'">
++            <xsl:when test="$base = 'pt'">
+                 <xsl:text>por</xsl:text>
+             </xsl:when>
+-            <xsl:when test="$lc_value = 'tr'">
++            <xsl:when test="$base = 'tr'">
+                 <xsl:text>tur</xsl:text>
+             </xsl:when>
++            <xsl:when test="$base = 'pl'">
++                <xsl:text>pol</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'uk'">
++                <xsl:text>ukr</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'cs'">
++                <xsl:text>ces</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'sk'">
++                <xsl:text>slk</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ru'">
++                <xsl:text>rus</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'be'">
++                <xsl:text>bel</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'lt'">
++                <xsl:text>lit</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'lv'">
++                <xsl:text>lav</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'et'">
++                <xsl:text>est</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'hu'">
++                <xsl:text>hun</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ro'">
++                <xsl:text>ron</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'bg'">
++                <xsl:text>bul</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'hr'">
++                <xsl:text>hrv</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'sr'">
++                <xsl:text>srp</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'sl'">
++                <xsl:text>slv</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'mk'">
++                <xsl:text>mkd</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'bs'">
++                <xsl:text>bos</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'sq'">
++                <xsl:text>sqi</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'el'">
++                <xsl:text>ell</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'nl'">
++                <xsl:text>nld</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'sv'">
++                <xsl:text>swe</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'da'">
++                <xsl:text>dan</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'nb'">
++                <xsl:text>nob</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'nn'">
++                <xsl:text>nno</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'no'">
++                <xsl:text>nor</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'fi'">
++                <xsl:text>fin</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'is'">
++                <xsl:text>isl</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ga'">
++                <xsl:text>gle</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'cy'">
++                <xsl:text>cym</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ca'">
++                <xsl:text>cat</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'eu'">
++                <xsl:text>eus</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'gl'">
++                <xsl:text>glg</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'la'">
++                <xsl:text>lat</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ka'">
++                <xsl:text>kat</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'hy'">
++                <xsl:text>hye</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'az'">
++                <xsl:text>aze</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'kk'">
++                <xsl:text>kaz</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ar'">
++                <xsl:text>ara</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'he'">
++                <xsl:text>heb</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'fa'">
++                <xsl:text>fas</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'hi'">
++                <xsl:text>hin</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ko'">
++                <xsl:text>kor</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'vi'">
++                <xsl:text>vie</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'id'">
++                <xsl:text>ind</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'ms'">
++                <xsl:text>msa</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'th'">
++                <xsl:text>tha</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'eo'">
++                <xsl:text>epo</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'mt'">
++                <xsl:text>mlt</xsl:text>
++            </xsl:when>
++            <xsl:when test="$base = 'lb'">
++                <xsl:text>ltz</xsl:text>
++            </xsl:when>
+             <xsl:otherwise>
+                 <xsl:value-of select="."/>
+             </xsl:otherwise>

@@ -498,7 +498,8 @@ every `dc.identifier.*` as `dc:identifier`, every `dc.relation.*` as
 address, the journal or book and the editors appear there (and in `dim`)
 without any configuration, once the item is in the OAI index (the usual
 `oai import`); `oai_dc` has no place for volume, issue or pages. The
-`oai_openaire` format gives the editors as contributors of type *Editor* and
+`oai_openaire` format gives the editors as contributors of type *Editor* (and,
+when the work has no authors, as its creators; [Differences from upstream](upstream-differences.md#openaire-v4-records-oai_openaire)) and
 the volume, issue and pages as `oaire:citationVolume`, `citationIssue`,
 `citationStartPage` and `citationEndPage`; its `oaire:citationTitle` comes
 from `oaire.citation.title`, not from `dc.relation.ispartof`, so the journal

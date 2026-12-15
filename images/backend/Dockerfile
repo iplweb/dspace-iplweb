@@ -119,6 +119,11 @@ COPY patch-submission-forms.sh /tmp/
 RUN bash /tmp/patch-submission-forms.sh /install/config
 # Error reporting: the appender in the logging configuration (see above).
 RUN bash /tmp/patch-error-reporting.sh config /install/config
+# dspace-iplweb: OAI-PMH oai_openaire records valid against the OpenAIRE v4
+# schema (patches/openaire4-crosswalk.patch): the patched crosswalk, run by
+# Saxon from the installer's lib/, on the fixtures of test/oai.
+COPY test/oai/ /tmp/test/oai/
+RUN sh /tmp/test/oai/check.sh /install
 
 # Step 2 - Ant deploy into /dspace
 FROM docker.io/eclipse-temurin:${JDK_VERSION} AS ant_build

@@ -8,7 +8,8 @@ REST API.
 ## Default tasks
 
 On its first start Cronicle is set up with the usual DSpace tasks
-(`images/cron/jobs.json`): filter-media (thumbnails, text extraction), OAI import,
+(`images/cron/jobs.json`): filter-media (thumbnails, text extraction), OAI import
+(every hour at :20; only changed items, so a run takes seconds),
 subscription e-mails (daily, weekly, monthly; visitors subscribe with *Follow*, see
 [Follow and RSS](follow.md)), cleanup, process-cleaner, checksum
 checker, and the monthly refresh of the IP geolocation database of usage

@@ -1,0 +1,250 @@
+<?xml version='1.0' encoding='utf-8'?>
+<metadata xmlns="http://www.lyncode.com/xoai" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.lyncode.com/xoai http://www.lyncode.com/xsd/xoai.xsd">
+   <element name="dc">
+      <element name="contributor">
+         <element name="editor">
+            <element name="none">
+               <field name="value">Szajewska, Anna</field>
+            </element>
+         </element>
+      </element>
+      <element name="date">
+         <element name="accessioned">
+            <element name="none">
+               <field name="value">2026-12-15T12:48:36Z</field>
+            </element>
+         </element>
+         <element name="issued">
+            <element name="none">
+               <field name="value">2017</field>
+            </element>
+         </element>
+      </element>
+      <element name="identifier">
+         <element name="isbn">
+            <element name="none">
+               <field name="value">978-83-88446-80-1</field>
+            </element>
+         </element>
+         <element name="uri">
+            <element name="none">
+               <field name="value">https://repozytorium.apoz.edu.pl/handle/123456789/8</field>
+            </element>
+         </element>
+      </element>
+      <element name="language">
+         <element name="iso">
+            <element name="none">
+               <field name="value">pl</field>
+            </element>
+         </element>
+      </element>
+      <element name="publisher">
+         <element name="none">
+            <field name="value">Szkoła Główna Służby Pożarniczej</field>
+         </element>
+      </element>
+      <element name="rights">
+         <element name="none">
+            <field name="value">CC BY-NC-ND 3.0 PL</field>
+         </element>
+         <element name="uri">
+            <element name="none">
+               <field name="value">https://creativecommons.org/licenses/by-nc-nd/3.0/pl/</field>
+            </element>
+         </element>
+      </element>
+      <element name="subject">
+         <element name="none">
+            <field name="value">Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa</field>
+         </element>
+         <element name="pl">
+            <field name="value">ochrona przeciwpożarowa lasu</field>
+            <field name="value">pożary lasu</field>
+            <field name="value">zagrożenie pożarowe lasu</field>
+            <field name="value">prognozowanie zagrożenia pożarowego</field>
+            <field name="value">przyczyny pożarów lasu</field>
+            <field name="value">lotnicze gaszenie pożarów</field>
+            <field name="value">teledetekcja</field>
+            <field name="value">infrastruktura przeciwpożarowa</field>
+         </element>
+         <element name="en">
+            <field name="value">forest fire protection</field>
+            <field name="value">forest fires</field>
+            <field name="value">forest fire danger</field>
+            <field name="value">fire danger forecasting</field>
+            <field name="value">causes of forest fires</field>
+            <field name="value">aerial firefighting</field>
+            <field name="value">remote sensing</field>
+            <field name="value">fire protection infrastructure</field>
+         </element>
+      </element>
+      <element name="title">
+         <element name="none">
+            <field name="value">Wybrane zagadnienia z ochrony przeciwpożarowej lasu</field>
+         </element>
+         <element name="alternative">
+            <element name="en">
+               <field name="value">Selected Issues in Forest Fire Protection</field>
+            </element>
+         </element>
+      </element>
+      <element name="type">
+         <element name="none">
+            <field name="value">Book</field>
+         </element>
+      </element>
+   </element>
+   <element name="bundles">
+      <element name="bundle">
+         <field name="name">ORIGINAL</field>
+         <element name="bitstreams">
+            <element name="bitstream">
+               <field name="name">Szajewska_Wybrane-zagadnienia-ochrony_2017.pdf</field>
+               <field name="originalName">Szajewska_Wybrane-zagadnienia-ochrony_2017.pdf</field>
+               <field name="description">Pełny tekst (PDF)</field>
+               <field name="format">application/pdf</field>
+               <field name="size">4860121</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/92a83f4c-98de-4084-9c75-be8f665c0b83/download</field>
+               <field name="checksum">f11a140f6e2ff5f7e31c98866901dfaa</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">1</field>
+               <field name="primary">true</field>
+               <element name="resourcePolicies">
+                  <element name="resourcePolicy">
+                     <field name="group">Anonymous</field>
+                     <field name="user" />
+                     <field name="action">READ</field>
+                  </element>
+               </element>
+            </element>
+            <element name="bitstream">
+               <field name="name">Szajewska_Wybrane-zagadnienia-ochrony_2017_wysoka-jakosc.pdf</field>
+               <field name="originalName">Szajewska_Wybrane-zagadnienia-ochrony_2017_wysoka-jakosc.pdf</field>
+               <field name="description">Pełny tekst, wysoka jakość (PDF, do 20 MB)</field>
+               <field name="format">application/pdf</field>
+               <field name="size">19531343</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/25a81f85-b161-4f73-a71b-2025c08fc0f0/download</field>
+               <field name="checksum">efc5a75587b2b25272e17ab2f35d1fc2</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">2</field>
+               <field name="primary">false</field>
+               <element name="resourcePolicies">
+                  <element name="resourcePolicy">
+                     <field name="group">Anonymous</field>
+                     <field name="user" />
+                     <field name="action">READ</field>
+                  </element>
+               </element>
+            </element>
+         </element>
+      </element>
+      <element name="bundle">
+         <field name="name">LICENSE</field>
+         <element name="bitstreams">
+            <element name="bitstream">
+               <field name="name">license.txt</field>
+               <field name="originalName">Written by org.dspace.content.LicenseUtils</field>
+               <field name="format">text/plain; charset=utf-8</field>
+               <field name="size">1725</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/d51452c2-2653-4280-acf8-583e6adc456c/download</field>
+               <field name="checksum">49b711f50e25fd5403ade595d16b3a45</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">3</field>
+               <field name="primary">false</field>
+               <element name="resourcePolicies" />
+            </element>
+         </element>
+      </element>
+      <element name="bundle">
+         <field name="name">THUMBNAIL</field>
+         <element name="bitstreams">
+            <element name="bitstream">
+               <field name="name">Szajewska_Wybrane-zagadnienia-ochrony_2017.pdf.jpg</field>
+               <field name="description">Okładka (z pliku do druku od Wydawnictwa Akademii Pożarniczej)</field>
+               <field name="format">image/jpeg</field>
+               <field name="size">121774</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/8609859f-1d74-43fc-8ea6-6d079331a37b/download</field>
+               <field name="checksum">efeaa52a6456c2c28ced772feebb151a</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">4</field>
+               <field name="primary">false</field>
+               <element name="resourcePolicies">
+                  <element name="resourcePolicy">
+                     <field name="group">Anonymous</field>
+                     <field name="user" />
+                     <field name="action">READ</field>
+                  </element>
+               </element>
+            </element>
+            <element name="bitstream">
+               <field name="name">Szajewska_Wybrane-zagadnienia-ochrony_2017_wysoka-jakosc.pdf.jpg</field>
+               <field name="description">Okładka (z pliku do druku od Wydawnictwa Akademii Pożarniczej)</field>
+               <field name="format">image/jpeg</field>
+               <field name="size">121774</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/e36c213e-fbfe-4d95-a591-fe0754e0a245/download</field>
+               <field name="checksum">efeaa52a6456c2c28ced772feebb151a</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">5</field>
+               <field name="primary">false</field>
+               <element name="resourcePolicies">
+                  <element name="resourcePolicy">
+                     <field name="group">Anonymous</field>
+                     <field name="user" />
+                     <field name="action">READ</field>
+                  </element>
+               </element>
+            </element>
+         </element>
+      </element>
+      <element name="bundle">
+         <field name="name">TEXT</field>
+         <element name="bitstreams">
+            <element name="bitstream">
+               <field name="name">Szajewska_Wybrane-zagadnienia-ochrony_2017.pdf.txt</field>
+               <field name="originalName">Written by FormatFilter org.dspace.app.mediafilter.TikaTextExtractionFilter on 2026-12-15T13:01:39Z (GMT).</field>
+               <field name="description">Extracted text</field>
+               <field name="format">text/plain</field>
+               <field name="size">111136</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/a183e2f8-71da-4c27-a852-97dd78eb969d/download</field>
+               <field name="checksum">c4822be6df70da2fdf2ee6721b089464</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">6</field>
+               <field name="primary">false</field>
+               <element name="resourcePolicies" />
+            </element>
+            <element name="bitstream">
+               <field name="name">Szajewska_Wybrane-zagadnienia-ochrony_2017_wysoka-jakosc.pdf.txt</field>
+               <field name="originalName">Written by FormatFilter org.dspace.app.mediafilter.TikaTextExtractionFilter on 2026-12-15T13:01:39Z (GMT).</field>
+               <field name="description">Extracted text</field>
+               <field name="format">text/plain</field>
+               <field name="size">111136</field>
+               <field name="url">https://repozytorium.apoz.edu.pl/bitstreams/d2b55ad3-11b6-42b6-abde-4d7dc75c291f/download</field>
+               <field name="checksum">c4822be6df70da2fdf2ee6721b089464</field>
+               <field name="checksumAlgorithm">MD5</field>
+               <field name="sid">7</field>
+               <field name="primary">false</field>
+               <element name="resourcePolicies" />
+            </element>
+         </element>
+      </element>
+   </element>
+   <element name="others">
+      <field name="handle">123456789/8</field>
+      <field name="identifier">oai:repozytorium.apoz.edu.pl:123456789/8</field>
+      <field name="lastModifyDate">2026-12-15T13:02:22.085593Z</field>
+      <element name="cc">
+         <field name="uri">https://creativecommons.org/licenses/by-nc-nd/3.0/pl/</field>
+         <field name="name">CC BY-NC-ND 3.0 PL</field>
+      </element>
+      <element name="access-status">
+         <field name="value">open.access</field>
+      </element>
+   </element>
+   <element name="repository">
+      <field name="url">https://repozytorium.apoz.edu.pl</field>
+      <field name="name">Repozytorium Akademii Pożarniczej</field>
+      <field name="mail">repository@example.org</field>
+   </element>
+   <element name="license" />
+</metadata>

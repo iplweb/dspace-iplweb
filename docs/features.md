@@ -182,6 +182,8 @@ and to add only what makes daily work easier:
   untouched.
 - **Same interfaces.** The REST API, OAI-PMH, handles, statistics and search
   behave as in standard DSpace, so harvesters, OpenAIRE and other clients see a
-  normal DSpace.
+  normal DSpace. One exception, on by default: OAI-PMH's `oai_openaire` format
+  gives records valid against the OpenAIRE v4 schema, where standard DSpace's
+  are not ([Differences from upstream](upstream-differences.md#openaire-v4-records-oai_openaire)).
 - **No lock-in.** The database and files can be run by a standard DSpace 10.1;
   our extra metadata is simply unused there.
