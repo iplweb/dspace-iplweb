@@ -287,7 +287,8 @@ services:
       # Microsoft 365|en=Log in with Microsoft 365 (docs/frontend.md#text-of-the-oidc-login-button).
       - LOGIN_LABEL_OIDC
       # The home page editor (Admin > Home page, iplweb-portal): on by default;
-      # false hides it (site/portal.json alone). PORTAL_SOLR: the statistics
+      # false hides it (site/portal.json alone), content = without the look
+      # settings. PORTAL_SOLR: the statistics
       # Solr of the portal's download and view counters; a server setting, the
       # settings edited in the UI cannot change it. Empty in .env = off.
       - PORTAL_EDITOR

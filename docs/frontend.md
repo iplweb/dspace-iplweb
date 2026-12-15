@@ -218,7 +218,7 @@ earlier versions on the Administrator group's `dspace.cms.portal-history`
 fields come from `iplweb-cms-types.xml`, loaded at every start, so an
 upgraded installation has them. While nothing is published the site shows
 `site/portal.json`, as before; a published version replaces the file as a
-whole. `PORTAL_EDITOR=false` hides the editor. Details: dspace-plain's
+whole. `PORTAL_EDITOR=false` hides the editor; `PORTAL_EDITOR=content` keeps it to the content (texts, links, chips, cards, counters, which parts show) and leaves the look as it is (page width, style and size of the top bar and the menu, the phone header, colours: as in `site/portal.json`), for a site whose look is fixed, e.g. with the appearance designer off (`APPEARANCE_DESIGNER=0`). Details: dspace-plain's
 `docs/portal.md`.
 
 ## The scheduled tasks panel with plain
