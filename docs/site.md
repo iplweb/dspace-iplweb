@@ -45,6 +45,7 @@ Rules common to all files:
 | `license/default.license` | deposit licence (initial text) | backend, cron |
 | `license/default_<lang>.license` | deposit licence for one language (initial text) | backend, cron |
 | `dspace-config/<path>` | replaces `/dspace/config/<path>` | backend, cron |
+| `maintenance.html` | "temporarily unavailable" page while the web interface is down | proxy |
 
 ## Branding
 
@@ -585,6 +586,34 @@ harvesters and other DSpace software see what they expect.
 **Hide the tree** without changing the form: upstream's
 `webui__P__browse__P__vocabularies__P__disabled=dyscypliny` in `.env`
 (`webui.browse.vocabularies.disabled`, comma-separated names).
+
+## Temporarily unavailable page
+
+While the web interface does not answer (it is starting, restarting or down)
+the proxy answers its pages with a short apology in Polish and English instead
+of an empty `502 Bad Gateway`. The page comes with status 503, `Retry-After:
+120` and `Cache-Control: no-store`: search engines, Google Scholar included,
+treat it as a short outage, keep the pages they have and come back, instead of
+indexing the apology. Only GET and HEAD requests of the interface get it;
+`/server` (REST API, OAI-PMH, sitemaps), `/mcp`, `/cronicle` and form
+submissions keep the plain error, because harvesters and scripts need the
+status, not an HTML page. `/robots.txt` gets the standard rules (see
+*robots.txt* above).
+
+The default page is `proxy/maintenance/maintenance.html` in the stack
+repository. To use your own text, put a complete HTML document at
+`site/maintenance.html`; it is read on every request, so no restart is needed
+(the first time, after adding the file, `docker compose up -d proxy` is enough
+on an installation from before this page, to mount `site/`). Keep it
+self-contained: the interface that would serve stylesheets, fonts and the logo
+is the one that is down, and the Content-Security-Policy of the interface
+applies, so use an inline `<style>` and `data:` images, and no scripts.
+
+The page is shown by the stack's own proxy, so it needs the proxy to be
+running. Behind another reverse proxy (`docker-compose.behind-proxy.yml`, e.g.
+the nginx of bpp-deploy), that proxy shows its own error when the whole stack
+is down; give it an `error_page 502 503 504` of its own if you want the same
+page there.
 
 ## Caching
 
