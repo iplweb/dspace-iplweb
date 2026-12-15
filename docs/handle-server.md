@@ -17,7 +17,8 @@ the database: nothing has to be exported or synchronised.
 Only with a **prefix registered at [handle.net](https://www.handle.net/)**
 (a paid service of CNRI / a multi-primary administrator). With the default
 prefix `123456789` handles work inside the repository only, and a handle server
-is pointless. Leave it off.
+is pointless. Leave it off. A repository that cites its works by DOI only can
+also hide the handles altogether ([Handles internal only](#handles-internal-only)).
 
 You need it when:
 
@@ -26,6 +27,82 @@ You need it when:
 - you take over an installation that ran a handle server: keep the same keys and
   prefix, see [Adopting an existing handle server](#adopting-an-existing-handle-server).
 
+## Handles internal only
+
+A repository that identifies its works by **DOI only** can keep handles out of
+sight: `HANDLE_INTERNAL_ONLY=1` in `.env` (configurator: *Identifiers →
+Handles internal only*). DSpace still gives every object a handle and keeps
+using it inside (the REST API, `/handle/…` lookups, curation tasks), nothing
+in the database changes, and the mode can be switched off again at any time.
+Run it with the handle server off (`HANDLE_SERVER_ENABLED=0`): handles that
+nobody is shown need no worldwide resolution.
+
+What people no longer see (with `FRONTEND=plain`, from the next
+dspace-plain-frontend release on):
+
+- **Item page**: the *URI* field leaves out handle addresses
+  (`<site>/handle/<prefix>/<n>`, `hdl.handle.net/…`, `hdl:…`, a value ending in
+  the item's own handle) and keeps other URIs (`https://doi.org/…`). The full
+  record leaves out those `dc.identifier.uri` values too, and does not link bare
+  handles to hdl.handle.net. No `123456789/…` anywhere.
+- **Citations**: citation export (BibTeX, RIS, the CSL styles) and the share
+  buttons use `https://doi.org/<DOI>` when the item has `dc.identifier.doi`,
+  else its own address `<site>/items/<uuid>`.
+- **Signposting** in the item page (`Link` header and `<link>` elements): a
+  `cite-as` pointing to a handle becomes the DOI address or the item's address.
+- **Community and collection pages**: no URI/handle paragraph.
+- **Editors' screens**: the item's status tab, the headers of the edit pages
+  (*Edit item: …*) and the administrators' reports show no handle numbers
+  (the title or UUID instead).
+- **Old links keep working**: `/handle/<prefix>/<n>` and `/id/…` addresses
+  still redirect (301) to `/items/<uuid>`; the "identifier not found" page no
+  longer repeats the handle it was given.
+- **E-mails**: the Polish templates that get the item's handle (*submission
+  approved and archived*, the request-a-copy e-mails to the author and the
+  requester) leave it out; *submission archived* gives the repository's
+  address instead (`site-env.sh` sets the DSpace key
+  `iplweb.handle.internal-only`, which the templates read).
+
+What deliberately stays as in standard DSpace:
+
+- **REST API** (`/server/api`, also `handle` in the JSON and
+  `/server/api/pid/find`) and the backend's own **Signposting endpoint**
+  (`/server/signposting/…`, whose `cite-as` is `dc.identifier.uri`): they are
+  interfaces for programs, and the plain frontend builds its pages from them.
+- **OAI-PMH**: `dc.identifier.uri` (the handle address, written by DSpace when
+  an item is archived) stays in `oai_dc`, `oai_openaire` and `xoai`.
+  Harvesters (OpenAIRE, BASE, national aggregators) use it to match records
+  they already have; removing it would change the identifiers they see. The
+  address resolves (it redirects to `/items/<uuid>`), and the DOI is in the
+  records alongside it.
+- **Sitemaps**: already by UUID in DSpace 10.1 (`/items/<uuid>`,
+  `/entities/<type>/<uuid>`, `/communities/<uuid>`, `/collections/<uuid>`);
+  nothing to change.
+- **MCP server**: an interface for AI clients like the REST API; its answers
+  may name the handle (and it accepts handles as input).
+- **The e-mail to the administrator** asking to open access to a file
+  (`request_item.admin`): DSpace passes it only the handle to identify the
+  item, so it stays.
+- **Upstream's English e-mail templates** (an English site, or
+  `MAIL_LANGUAGE=en`) still contain the handle address. Workaround: own
+  templates in `site/dspace-config/emails/` ([E-mails](configuration.md#e-mails)).
+- **The Angular frontend** (`FRONTEND=angular`) is not covered: it shows
+  handles as upstream. The mode is for `FRONTEND=plain`.
+- **The stored metadata**: `dc.identifier.uri` still holds the handle
+  address in the database; the mode changes what is shown, not what is stored.
+
+Switching it on:
+
+1. a stack release whose plain image is newer than dspace-plain-frontend
+   0.1.7 (or `PLAIN_IMAGE` set to such a release);
+2. in `.env`: `HANDLE_INTERNAL_ONLY=1` and `HANDLE_SERVER_ENABLED=0`;
+3. `make up` (recreates `backend`, `cron` and `plain`; the configurator does
+   the same when the setting is saved there);
+4. check an item page with a DOI and one without: no `/handle/` or
+   `hdl.handle.net` in the page source (`curl -s <site>/items/<uuid> | grep -E
+   '/handle/|hdl\.handle\.net'`), *Cite* gives the DOI or `/items/<uuid>`, and an old
+   `<site>/handle/<prefix>/<n>` still redirects.
+
 ## Settings
 
 In `.env`, or in the configurator (`make web-configure`; search for `HANDLE`):
@@ -33,6 +110,7 @@ In `.env`, or in the configurator (`make web-configure`; search for `HANDLE`):
 | Setting | Default | Meaning |
 |---|---|---|
 | `HANDLE_SERVER_ENABLED` | `0` | `1` runs the handle server, `0` removes its container |
+| `HANDLE_INTERNAL_ONLY` | `0` | `1` shows no handles to people ([Handles internal only](#handles-internal-only)) |
 | `handle__P__prefix` | `123456789` | the prefix (DSpace's `handle.prefix`); extra prefixes: `handle__P__additional__P__prefixes` |
 | `HANDLE_PUBLIC_ADDRESS` | host of `DSPACE_PUBLIC_URL` | public IPv4 address (or a host name, resolved) written into the site record |
 | `HANDLE_PORT` | `2641` | handle protocol port, TCP and UDP |

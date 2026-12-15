@@ -7,7 +7,9 @@
 //   - each renders without an error and sets a non-empty $subject that differs
 //     from the English one;
 //   - the English literals the Java code passes in ("New task available.",
-//     the DOI actions) come out in Polish.
+//     the DOI actions) come out in Polish;
+//   - with iplweb.handle.internal-only = true (HANDLE_INTERNAL_ONLY=1) the
+//     templates that get the item's handle leave it out.
 //
 // Run in the image build (Dockerfile) with DSpace's own Velocity:
 //   java -cp '/dspace/lib/*' EmailTemplatesTest.java /dspace/config/emails
@@ -47,6 +49,11 @@ public class EmailTemplatesTest {
 
     /** Subject and body of a template rendered with the given parameters. */
     static String[] render(Path file, List<Object> params) throws IOException {
+        return render(file, params, Map.of());
+    }
+
+    /** As render, with extra configuration keys passed to the template. */
+    static String[] render(Path file, List<Object> params, Map<String, String> extraConfig) throws IOException {
         // Upstream Utils.getSecureVelocityProperties, without DSpace's services.
         Properties p = new Properties();
         p.setProperty("resource.loaders", "string");
@@ -73,6 +80,8 @@ public class EmailTemplatesTest {
         config.put("dspace.shortname", "DSpace");
         config.put("mail.helpdesk", "pomoc@example.org");
         config.put("mail.message.helpdesk.telephone", "+48 123 456 789");
+        config.put("dspace.ui.url", "https://repo.example.org");
+        config.putAll(extraConfig);
         VelocityContext ctx = new VelocityContext();
         ctx.put("config", config);
         ctx.put("params", Collections.unmodifiableList(params));
@@ -148,6 +157,36 @@ public class EmailTemplatesTest {
         check(help[1].contains("pomoc@example.org") && help[1].contains("+48 123 456 789")
                 && help[1].contains("https://example.org/register/t") && help[0].startsWith("Repozytorium Testowe: "),
                 "register_pl: link, helpdesk or phone missing: " + help[0] + "\n" + help[1]);
+
+        // Handles internal only (iplweb.handle.internal-only, docs/handle-server.md):
+        // the handle DSpace passes is shown by default and left out when the key is "true".
+        String handle = "https://repo.example.org/handle/123456789/42";
+        String[][] withHandle = {
+            {"submit_archive_pl", "2"}, {"request_item.granted_pl", "1"}, {"request_item.granted_token_pl", "1"},
+            {"request_item.rejected_pl", "1"}, {"request_item.author_pl", "3"},
+        };
+        for (String[] t : withHandle) {
+            String[] values = new String[Integer.parseInt(t[1]) + 1];
+            values[values.length - 1] = handle;
+            String[] shown = render(dir.resolve(t[0]), params(values));
+            check(shown[1].contains(handle), t[0] + ": handle not shown by default: " + shown[1]);
+            for (String off : new String[] {"false", ""}) {
+                String[] still = render(dir.resolve(t[0]), params(values), Map.of("iplweb.handle.internal-only", off));
+                check(still[1].contains(handle), t[0] + ": handle not shown with internal-only=" + off + ": " + still[1]);
+            }
+            String[] hidden = render(dir.resolve(t[0]), params(values), Map.of("iplweb.handle.internal-only", "true"));
+            check(!hidden[1].contains(handle) && !hidden[1].contains("123456789"),
+                    t[0] + ": handle shown with internal-only=true: " + hidden[1]);
+            check(!hidden[1].contains("$") && !hidden[1].contains("#if") && !hidden[1].contains("#end"),
+                    t[0] + ": unrendered Velocity with internal-only=true: " + hidden[1]);
+        }
+        String[] archived = render(dir.resolve("submit_archive_pl"), params(null, null, handle),
+                Map.of("iplweb.handle.internal-only", "true"));
+        check(archived[1].contains("https://repo.example.org") && !archived[1].contains("identyfikator"),
+                "submit_archive_pl: no repository address with internal-only=true: " + archived[1]);
+        String[] author = render(dir.resolve("request_item.author_pl"), params(null, null, null, handle, "Tytuł"),
+                Map.of("iplweb.handle.internal-only", "true"));
+        check(author[1].contains("„Tytuł”, który"), "request_item.author_pl: title sentence broken: " + author[1]);
 
         if (failures > 0) {
             System.err.println(failures + " failure(s)");

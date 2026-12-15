@@ -12,11 +12,13 @@
 ##             8 corresponding author email
 ##             9 configuration property "dspace.name"
 ##             10 configuration property "mail.helpdesk"
+## dspace-iplweb: with HANDLE_INTERNAL_ONLY=1 (iplweb.handle.internal-only,
+## docs/handle-server.md#handles-internal-only) the handle {3} is left out.
 #set($subject = "${config.get('dspace.name')}: prośba o kopię dokumentu")
 
 Szanowna Pani / Szanowny Panie (${params[7]}),
 
-użytkownik serwisu ${params[9]}, ${params[0]} (adres e-mail: ${params[1]}), prosi o kopię plików dokumentu „${params[4]}” (${params[3]}), który Pani/Pan zgłosiła/zgłosił.
+użytkownik serwisu ${params[9]}, ${params[0]} (adres e-mail: ${params[1]}), prosi o kopię plików dokumentu „${params[4]}”#if( "$!config.get('iplweb.handle.internal-only')" != "true" ) (${params[3]})#end, który Pani/Pan zgłosiła/zgłosił.
 
 Do prośby dołączono następującą wiadomość:
 

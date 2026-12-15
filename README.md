@@ -94,7 +94,10 @@ the unmodified upstream release tags, and everything below is added on top.
   editors accept an authority key (BPP's `bpp:<id>|orcid:<iD>`), which
   standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
   format then return the key with the name, the database schema is the same,
-  and search, facets and the author browse still go by the name. The Polish subject vocabulary (below) uses DSpace's own mechanism
+  and search, facets and the author browse still go by the name.
+  `HANDLE_INTERNAL_ONLY=1` (opt-in) only changes what the plain interface and
+  the Polish e-mails show: handles stay in the REST API, OAI-PMH and the
+  database. The Polish subject vocabulary (below) uses DSpace's own mechanism
   on the same field as upstream's srsc (`dc.subject`), so it changes the values
   new items get, not the schema or the interfaces.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
@@ -216,6 +219,17 @@ the unmodified upstream release tags, and everything below is added on top.
   server's locale; `MAIL_LANGUAGE=en` keeps upstream's choice, and English
   sites are unchanged. Own templates in `site/dspace-config/emails/` still win
   (see [docs/configuration.md](docs/configuration.md#e-mails)).
+- **Handles internal only** (`HANDLE_INTERNAL_ONLY=1`, for repositories that
+  cite their works by DOI; in development, needs the next
+  dspace-plain-frontend release, `FRONTEND=plain`). Visitors and editors see
+  no handle anywhere: no `/handle/<prefix>/<n>` or `hdl.handle.net` URI on
+  item, community and collection pages, never a `123456789/…`. Citation
+  export, share buttons and Signposting `cite-as` in the pages give the DOI,
+  else the item's own address `/items/<uuid>`; the Polish e-mails leave the
+  handle out. Old `/handle/…` links still redirect. Upstream has no such
+  mode. The REST API, OAI-PMH (`dc.identifier.uri`) and the database are
+  unchanged, so harvesters see the same records
+  ([docs/handle-server.md](docs/handle-server.md#handles-internal-only)).
 - **Readable thumbnails.** Thumbnails of PDFs and images are made by
   ImageMagick and Ghostscript (installed in the backend image) at 144 dpi, up
   to 600 × 800 px, instead of upstream's PDFBox thumbnails of 175 × 175 px,
@@ -311,7 +325,8 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **Backups** with `make backup`.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
-- **Optional handle server** in the stack, switched on in the configurator.
+- **Optional handle server** in the stack, switched on in the configurator;
+  or no public handles at all (`HANDLE_INTERNAL_ONLY`, above).
 - **Optional error reporting** to GlitchTip or Sentry for the REST API,
   scheduled tasks, the browser and server-side rendering. It stays off until a
   DSN is pasted in the configurator, and personal data is removed

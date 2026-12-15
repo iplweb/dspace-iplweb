@@ -198,6 +198,9 @@ _PREFIX_RULES = (
     (("SENTRY_DSN_FRONTEND",), ("frontend", "plain")),
     (("SENTRY_",), ("backend", "cron", "frontend", "plain")),
     (("DSPACE_", "UI_"), ("frontend", "plain")),
+    # Handles internal only: the plain interface, and the e-mails of the REST
+    # API and the CLI (site-env.sh; docs/handle-server.md#handles-internal-only).
+    (("HANDLE_INTERNAL_ONLY",), ("backend", "cron", "plain")),
 )
 
 

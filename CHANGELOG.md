@@ -6,6 +6,22 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Handles internal only: `HANDLE_INTERNAL_ONLY=1` (default `0`, configurator
+  *Identifiers*) for repositories that cite their works by DOI. The plain
+  frontend gets it and shows no handle to visitors or editors (item, full
+  record, community and collection pages, citation export, share buttons,
+  Signposting `cite-as` in the pages, edit screens); items are cited by DOI,
+  else by `/items/<uuid>`, and old `/handle/…` links still redirect. Needs
+  the next dspace-plain-frontend release. The backend's `site-env.sh` turns
+  it into `iplweb.handle.internal-only` (added to
+  `message.templates.allowed-config`), and the Polish e-mails
+  `submit_archive`, `request_item.author`, `request_item.granted`,
+  `request_item.granted_token` and `request_item.rejected` leave the handle
+  out. The REST API, OAI-PMH and the database are unchanged. See
+  docs/handle-server.md#handles-internal-only.
+
 ### Changed
 
 - Releases publish the images for `linux/amd64` only. The arm64 build job of

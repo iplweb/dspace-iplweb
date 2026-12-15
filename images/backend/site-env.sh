@@ -28,3 +28,13 @@ if [ "${GEOIP_SOURCE:-}" != off ] && [ -z "${usage__D__statistics__P__dbfile:-}"
     export usage__D__statistics__P__dbfile="${GEOIP_FILE:-/dspace/geoip/city.mmdb}"
     export DSPACE_IPLWEB_GEOIP_MANAGED=1
 fi
+
+# Handles internal only (docs/handle-server.md#handles-internal-only):
+# HANDLE_INTERNAL_ONLY=1 sets iplweb.handle.internal-only, which the Polish
+# e-mail templates read (message.templates.allowed-config, Dockerfile) to leave
+# out the item's handle address. An explicit key in .env wins.
+if [ -z "${iplweb__P__handle__P__internal__D__only:-}" ]; then
+    case "$(printf '%s' "${HANDLE_INTERNAL_ONLY:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in
+        1|true|yes|on) export iplweb__P__handle__P__internal__D__only=true ;;
+    esac
+fi
