@@ -6,6 +6,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Angular UI: the profile page (`/profile`) shows the user's groups as a
+  table of roles (where, role, what it allows) with a text search and
+  filters by place and role, instead of `COLLECTION_<uuid>_…` group names,
+  20 per page; as dspace-plain-frontend does since 0.1.16. Written for
+  upstream dspace-angular, applied as `images/frontend/patches/profile-groups-table.patch`.
+
 ## [0.4.10] - 2026-12-16
 
 ### Added

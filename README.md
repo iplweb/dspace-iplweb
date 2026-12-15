@@ -193,6 +193,14 @@ the unmodified upstream release tags, and everything below is added on top.
   `AUTHOR_AUTHORITY_KEYS=true` (the backend accepts the keys; upstream refuses
   them on authors) and `BPP_URL` (see
   [docs/configuration.md](docs/configuration.md#authors-with-authority-keys-bpp)).
+- **Your roles on the profile page** (Angular UI, in development): instead of
+  group names like `COLLECTION_<uuid>_WORKFLOW_ROLE_reviewer`, `/profile` shows
+  a table of where each role applies (the collection or community by name,
+  linked), the role and what it allows, with a text search and filters by place
+  and role once the list is long. All of the user's groups are shown, not 20
+  per page; special groups of the login are in the same table. Written for
+  upstream and applied as a patch (see
+  [below](#fixes-from-upstream-not-yet-released)); no change to the REST API.
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 - **Result lists without abstracts** (dspace-plain, since 0.4.1):
@@ -363,6 +371,9 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   times), with a notice, instead of leaving the page half-loaded or sending the
   visitor to the error page. Setting `rateLimitRetry` (`DSPACE_RATELIMITRETRY_ENABLED`,
   in the configurator's *Address and proxy* group); texts in English and Polish.
+- **Roles table on the profile page** (UI, `profile-groups-table.patch`, not
+  sent upstream yet): see [above](#for-visitors-and-repository-staff-user-interface).
+  Texts in English and Polish.
 - **OAI-PMH file links to the REST API** (backend, [DSpace#12987](https://github.com/DSpace/DSpace/issues/12987),
   [PR 13468](https://github.com/DSpace/DSpace/pull/13468)): new setting
   `oai.bitstream.url.type` (`ui`, the default, or `rest`), in the configurator's

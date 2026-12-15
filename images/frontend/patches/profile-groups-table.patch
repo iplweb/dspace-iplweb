@@ -1,0 +1,968 @@
+dspace-iplweb: DSpace/dspace-angular commit b14f07cd8 (branch profile-roles,
+against main / 11.0-next; not sent upstream yet), applies unchanged to the
+dspace-10.1 tag. Left out: the unit tests (group-role.utils.spec.ts,
+profile-page-groups.component.spec.ts, profile-page.component.spec.ts).
+The Polish texts are in ../i18n/pl.overrides.json5.
+
+Profile page: show the user's groups as roles (where, role, what it allows)
+
+The profile page listed the user's groups by name, so the groups DSpace
+creates for collection and community roles appeared as
+COLLECTION_<uuid>_SUBMIT, COLLECTION_<uuid>_WORKFLOW_ROLE_reviewer and the
+like. The new ds-profile-page-groups component shows them as a table: the
+collection or community (by name, linked), the role and a sentence on what
+it allows. Special groups of the login are in the same table. A text search
+and menus for the place and the role filter the table from six rows on.
+
+All pages of the user's groups are read (the old list showed 20 per page);
+the collection or community is found by the UUID in the group name, since
+the group's object link names the object that manages the group, which by
+configuration can be the parent community.
+
+
+diff --git a/src/app/profile-page/profile-page-groups/group-role.utils.ts b/src/app/profile-page/profile-page-groups/group-role.utils.ts
+new file mode 100644
+index 000000000..30eaf55ea
+--- /dev/null
++++ b/src/app/profile-page/profile-page-groups/group-role.utils.ts
+@@ -0,0 +1,194 @@
++/**
++ * The roles that the groups of a user give, as shown on the profile page.
++ *
++ * DSpace names the groups of collection and community roles itself:
++ *   COLLECTION_<uuid>_ADMIN, COLLECTION_<uuid>_SUBMIT,
++ *   COLLECTION_<uuid>_WORKFLOW_ROLE_<role id from workflow.xml>,
++ *   COLLECTION_<uuid>_WORKFLOW_STEP_<1-3> (the old workflow, mapped to the same roles),
++ *   COLLECTION_<uuid>_ITEM_DEFAULT_READ, COLLECTION_<uuid>_BITSTREAM_DEFAULT_READ,
++ *   COMMUNITY_<uuid>_ADMIN,
++ * plus the permanent groups Administrator and Anonymous, and repository-wide
++ * workflow role groups named after the role (ReviewManagers).
++ * These functions turn such a name into the place the role applies to and
++ * the role itself, so the page can show the collection's name and what the
++ * role allows instead of the UUID.
++ */
++import {
++  getCollectionPageRoute,
++  getCommunityPageRoute,
++} from '@dspace/core/router/utils/dso-route.utils';
++
++/** Where a role applies. */
++export type GroupRoleScope = 'collection' | 'community' | 'repository' | 'group';
++
++/** Roles with their own label and description (i18n profile.groups.role.<key>). */
++export const GROUP_ROLE_KEYS = [
++  'site-admin',
++  'community-admin',
++  'collection-admin',
++  'submitter',
++  'reviewer',
++  'editor',
++  'finaleditor',
++  'scorereviewers',
++  'reviewmanagers',
++  'workflow',
++  'item-read',
++  'bitstream-read',
++  'anonymous',
++  'special',
++  'group',
++] as const;
++export type GroupRoleKey = typeof GROUP_ROLE_KEYS[number];
++
++export interface GroupRole {
++  scope: GroupRoleScope;
++  role: GroupRoleKey;
++  /** collection or community the role belongs to */
++  uuid?: string;
++  /** workflow role id from workflow.xml when it has no label of its own */
++  workflowRole?: string;
++}
++
++const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
++const ROLE_GROUP = new RegExp(`^(COLLECTION|COMMUNITY)_(${UUID})_(.+)$`, 'i');
++/** the steps of the old workflow became these roles (CollectionRoleService.LEGACY_WORKFLOW_STEP*_NAME) */
++const LEGACY_STEPS: Record<string, GroupRoleKey> = { 1: 'reviewer', 2: 'editor', 3: 'finaleditor' };
++const WORKFLOW_ROLES: Record<string, GroupRoleKey> = {
++  reviewer: 'reviewer',
++  editor: 'editor',
++  finaleditor: 'finaleditor',
++  scorereviewers: 'scorereviewers',
++  reviewmanagers: 'reviewmanagers',
++};
++
++/** What a group's name says about the role it gives. */
++export function parseGroupRole(name: string | undefined | null, special = false): GroupRole {
++  const text = (name ?? '').trim();
++  if (special) {
++    return { scope: 'group', role: 'special' };
++  }
++  const m = ROLE_GROUP.exec(text);
++  if (m) {
++    const scope: GroupRoleScope = m[1].toUpperCase() === 'COMMUNITY' ? 'community' : 'collection';
++    const uuid = m[2].toLowerCase();
++    const suffix = m[3];
++    const upper = suffix.toUpperCase();
++    if (upper === 'ADMIN') {
++      return { scope, uuid, role: scope === 'community' ? 'community-admin' : 'collection-admin' };
++    }
++    if (scope === 'collection') {
++      if (upper === 'SUBMIT') {
++        return { scope, uuid, role: 'submitter' };
++      }
++      if (upper === 'ITEM_DEFAULT_READ' || upper === 'DEFAULT_ITEM_READ') {
++        return { scope, uuid, role: 'item-read' };
++      }
++      if (upper === 'BITSTREAM_DEFAULT_READ' || upper === 'DEFAULT_BITSTREAM_READ') {
++        return { scope, uuid, role: 'bitstream-read' };
++      }
++      const step = /^WORKFLOW_STEP_(\d+)$/i.exec(suffix);
++      if (step && LEGACY_STEPS[step[1]]) {
++        return { scope, uuid, role: LEGACY_STEPS[step[1]] };
++      }
++      const role = /^WORKFLOW_ROLE_(.+)$/i.exec(suffix);
++      if (role) {
++        const known = WORKFLOW_ROLES[role[1].toLowerCase()];
++        return known ? { scope, uuid, role: known } : { scope, uuid, role: 'workflow', workflowRole: role[1] };
++      }
++    }
++    // a name of this shape DSpace does not create: show it as a plain group
++    return { scope: 'group', role: 'group' };
++  }
++  if (text === 'Administrator') {
++    return { scope: 'repository', role: 'site-admin' };
++  }
++  if (text === 'Anonymous') {
++    return { scope: 'repository', role: 'anonymous' };
++  }
++  if (text.toLowerCase() === 'reviewmanagers') {
++    return { scope: 'repository', role: 'reviewmanagers' };
++  }
++  return { scope: 'group', role: 'group' };
++}
++
++/** One row of the table. */
++export interface GroupRoleRow extends GroupRole {
++  /** the group's own name, shown for plain groups and as a hint */
++  groupName: string;
++  /** name of the collection or community; undefined: still loading or not found */
++  where?: string;
++  /** the collection or community could not be read (deleted, no access) */
++  whereMissing?: boolean;
++}
++
++/** Translated texts of a row, as the filter's text search sees them. */
++export interface GroupRoleTexts {
++  where: string;
++  role: string;
++  description: string;
++}
++
++/** The filter of the table; empty values do not filter. */
++export interface GroupRoleFilter {
++  text: string;
++  scope: GroupRoleScope | '';
++  role: GroupRoleKey | '';
++}
++
++export const EMPTY_GROUP_ROLE_FILTER: GroupRoleFilter = { text: '', scope: '', role: '' };
++
++/** Lower case without diacritics, so "lodz" finds "Łódź". */
++export function fold(text: string): string {
++  return text
++    .toLowerCase()
++    .replace(/ł/g, 'l')
++    .normalize('NFD')
++    .replace(/[̀-ͯ]/g, '');
++}
++
++/** Whether a row passes the filter; every word of the text must appear somewhere in it. */
++export function matches(row: GroupRoleRow, texts: GroupRoleTexts, filter: GroupRoleFilter): boolean {
++  if (filter.scope && row.scope !== filter.scope) {
++    return false;
++  }
++  if (filter.role && row.role !== filter.role) {
++    return false;
++  }
++  const words = fold(filter.text).split(/\s+/).filter(Boolean);
++  if (!words.length) {
++    return true;
++  }
++  const hay = fold([texts.where, texts.role, texts.description, row.groupName].join(' '));
++  return words.every((w) => hay.includes(w));
++}
++
++const SCOPE_ORDER: GroupRoleScope[] = ['repository', 'community', 'collection', 'group'];
++
++/** Repository-wide first, then communities, collections and plain groups; by name, then role. */
++export function compareRows(a: GroupRoleRow, b: GroupRoleRow, collator: Intl.Collator): number {
++  return SCOPE_ORDER.indexOf(a.scope) - SCOPE_ORDER.indexOf(b.scope)
++    || collator.compare(a.where ?? a.groupName, b.where ?? b.groupName)
++    || GROUP_ROLE_KEYS.indexOf(a.role) - GROUP_ROLE_KEYS.indexOf(b.role)
++    || collator.compare(a.groupName, b.groupName);
++}
++
++/** The options of a filter menu: only values some row has, in a fixed order. */
++export function presentScopes(rows: GroupRoleRow[]): GroupRoleScope[] {
++  return SCOPE_ORDER.filter((s) => rows.some((r) => r.scope === s));
++}
++
++export function presentRoles(rows: GroupRoleRow[]): GroupRoleKey[] {
++  return GROUP_ROLE_KEYS.filter((k) => rows.some((r) => r.role === k));
++}
++
++/** Route of the page of a row's collection or community, if it has one. */
++export function wherePath(row: GroupRoleRow): string | undefined {
++  if (!row.uuid || row.whereMissing) {
++    return undefined;
++  }
++  return row.scope === 'community' ? getCommunityPageRoute(row.uuid) : getCollectionPageRoute(row.uuid);
++}
++
++/** The table shows its filter only from this many rows on. */
++export const FILTER_FROM_ROWS = 6;
+diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.html b/src/app/profile-page/profile-page-groups/profile-page-groups.component.html
+new file mode 100644
+index 000000000..a9b4d9d2c
+--- /dev/null
++++ b/src/app/profile-page/profile-page-groups/profile-page-groups.component.html
+@@ -0,0 +1,95 @@
++<section class="mt-4" data-test="groups" [attr.aria-labelledby]="id + '-head'">
++  <h2 [id]="id + '-head'">{{ 'profile.groups.head' | translate }}</h2>
++
++  @if (loading()) {
++    <ds-loading [showMessage]="false"></ds-loading>
++  } @else {
++    @if (failed()) {
++      <ds-error message="{{ 'error.profile-groups' | translate }}"></ds-error>
++    }
++    @if (rows().length === 0) {
++      @if (!failed()) {
++        <p>{{ 'profile.groups.none' | translate }}</p>
++      }
++    } @else {
++      <p class="text-muted">{{ 'profile.groups.intro' | translate }}</p>
++
++      @if (showFilter()) {
++        <form class="profile-page-groups__filter row g-2 align-items-end mb-3" role="search"
++              [attr.aria-label]="'profile.groups.filter' | translate"
++              (submit)="$event.preventDefault()">
++          <div class="col-12 col-md-5">
++            <label class="form-label" [for]="id + '-text'">{{ 'profile.groups.filter.text' | translate }}</label>
++            <input type="search" class="form-control" [id]="id + '-text'"
++                   [value]="filter().text" (input)="setText($any($event.target).value)"
++                   [placeholder]="'profile.groups.filter.text.placeholder' | translate">
++          </div>
++          <div class="col-6 col-md-3">
++            <label class="form-label" [for]="id + '-scope'">{{ 'profile.groups.col.where' | translate }}</label>
++            <select class="form-select" [id]="id + '-scope'" (change)="setScope($any($event.target).value)">
++              <option value="" [selected]="!filter().scope">{{ 'profile.groups.filter.all' | translate }}</option>
++              @for (scope of scopes(); track scope) {
++                <option [value]="scope" [selected]="filter().scope === scope">{{ scopeLabel(scope) }}</option>
++              }
++            </select>
++          </div>
++          <div class="col-6 col-md-3">
++            <label class="form-label" [for]="id + '-role'">{{ 'profile.groups.col.role' | translate }}</label>
++            <select class="form-select" [id]="id + '-role'" (change)="setRole($any($event.target).value)">
++              <option value="" [selected]="!filter().role">{{ 'profile.groups.filter.all' | translate }}</option>
++              @for (role of roles(); track role) {
++                <option [value]="role" [selected]="filter().role === role">{{ roleLabel(role) }}</option>
++              }
++            </select>
++          </div>
++          <div class="col-12 col-md-1">
++            <button type="button" class="btn btn-outline-secondary w-100" [dsBtnDisabled]="!filtered()" (click)="reset()">
++              {{ 'profile.groups.filter.reset' | translate }}
++            </button>
++          </div>
++        </form>
++        <p class="text-muted small mb-2" aria-live="polite">
++          {{ 'profile.groups.filter.count' | translate: { shown: visible().length, total: rows().length } }}
++        </p>
++      }
++
++      @if (visible().length === 0) {
++        <p>{{ 'profile.groups.filter.empty' | translate }}</p>
++      } @else {
++        <div class="table-responsive">
++          <table class="table profile-page-groups__table">
++            <caption class="visually-hidden">{{ 'profile.groups.head' | translate }}</caption>
++            <thead>
++              <tr>
++                <th scope="col">{{ 'profile.groups.col.where' | translate }}</th>
++                <th scope="col">{{ 'profile.groups.col.role' | translate }}</th>
++                <th scope="col">{{ 'profile.groups.col.allows' | translate }}</th>
++              </tr>
++            </thead>
++            <tbody>
++              @for (row of visible(); track row.groupName + row.role) {
++                <tr>
++                  <td>
++                    @if (row.scope === 'group') {
++                      <span class="text-muted">{{ 'profile.groups.where.group' | translate }}</span>
++                    } @else {
++                      <span class="d-block small text-muted">{{ scopeLabel(row.scope) }}</span>
++                      @if (path(row); as link) {
++                        <a [routerLink]="link">{{ whereText(row) }}</a>
++                      } @else {
++                        <span>{{ whereText(row) }}</span>
++                      }
++                    }
++                  </td>
++                  <th scope="row" [attr.title]="row.groupName">{{ roleName(row) }}</th>
++                  <td>{{ ('profile.groups.role.' + row.role + '.description') | translate }}</td>
++                </tr>
++              }
++            </tbody>
++          </table>
++        </div>
++      }
++      <p class="text-muted small">{{ 'profile.groups.direct' | translate }}</p>
++    }
++  }
++</section>
+diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.scss b/src/app/profile-page/profile-page-groups/profile-page-groups.component.scss
+new file mode 100644
+index 000000000..6979d64ce
+--- /dev/null
++++ b/src/app/profile-page/profile-page-groups/profile-page-groups.component.scss
+@@ -0,0 +1,20 @@
++// Layout only: the colours come from the theme.
++:host {
++  display: block;
++}
++
++.profile-page-groups__table {
++  th,
++  td {
++    vertical-align: top;
++  }
++
++  // "Role" is the row header (th): semibold, not bold
++  tbody th {
++    font-weight: 600;
++  }
++
++  td:last-child {
++    min-width: 16rem;
++  }
++}
+diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.ts b/src/app/profile-page/profile-page-groups/profile-page-groups.component.ts
+new file mode 100644
+index 000000000..8688efa44
+--- /dev/null
++++ b/src/app/profile-page/profile-page-groups/profile-page-groups.component.ts
+@@ -0,0 +1,269 @@
++/**
++ * The groups of the logged-in user on the profile page, as a table: where the
++ * role applies (collection or community, linked), the role and what it allows,
++ * with a filter once the table is long. Special groups of the current login
++ * are listed too.
++ *
++ * The groups come from the user's own "groups" link (all pages; the REST API
++ * lists the groups the user is a direct member of). The collection or
++ * community of a role group is found by the UUID in the group's name: the
++ * group's "object" link names the object that manages the group, which by
++ * configuration can be the parent community.
++ */
++import {
++  ChangeDetectionStrategy,
++  Component,
++  computed,
++  DestroyRef,
++  inject,
++  Input,
++  OnInit,
++  signal,
++} from '@angular/core';
++import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
++import { RouterLink } from '@angular/router';
++import { AuthService } from '@dspace/core/auth/auth.service';
++import { DSONameService } from '@dspace/core/breadcrumbs/dso-name.service';
++import { DSpaceObjectDataService } from '@dspace/core/data/dspace-object-data.service';
++import { PaginatedList } from '@dspace/core/data/paginated-list.model';
++import { RemoteData } from '@dspace/core/data/remote-data';
++import { GroupDataService } from '@dspace/core/eperson/group-data.service';
++import { EPerson } from '@dspace/core/eperson/models/eperson.model';
++import { Group } from '@dspace/core/eperson/models/group.model';
++import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
++import {
++  TranslateModule,
++  TranslateService,
++} from '@ngx-translate/core';
++import {
++  combineLatest,
++  forkJoin,
++  Observable,
++  of,
++} from 'rxjs';
++import {
++  map,
++  switchMap,
++} from 'rxjs/operators';
++
++import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
++import { ErrorComponent } from '../../shared/error/error.component';
++import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
++import {
++  compareRows,
++  EMPTY_GROUP_ROLE_FILTER,
++  FILTER_FROM_ROWS,
++  GroupRoleFilter,
++  GroupRoleKey,
++  GroupRoleRow,
++  GroupRoleScope,
++  GroupRoleTexts,
++  matches,
++  parseGroupRole,
++  presentRoles,
++  presentScopes,
++  wherePath,
++} from './group-role.utils';
++
++const PAGE_SIZE = 100;
++const PREFIX = 'profile.groups.';
++
++let nextId = 0;
++
++interface Loaded {
++  groups: Group[];
++  special: Group[];
++  failed: boolean;
++}
++
++@Component({
++  selector: 'ds-profile-page-groups',
++  templateUrl: './profile-page-groups.component.html',
++  styleUrls: ['./profile-page-groups.component.scss'],
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [
++    BtnDisabledDirective,
++    ErrorComponent,
++    RouterLink,
++    ThemedLoadingComponent,
++    TranslateModule,
++  ],
++})
++export class ProfilePageGroupsComponent implements OnInit {
++  /** The logged-in user. */
++  @Input() user?: EPerson;
++
++  readonly id = `profile-page-groups-${nextId++}`;
++  readonly loading = signal(true);
++  readonly failed = signal(false);
++  readonly rows = signal<GroupRoleRow[]>([]);
++  readonly filter = signal<GroupRoleFilter>(EMPTY_GROUP_ROLE_FILTER);
++  /** changes with the language, so translated texts are searched in the current one */
++  private readonly lang = signal('');
++
++  readonly scopes = computed(() => presentScopes(this.rows()));
++  readonly roles = computed(() => presentRoles(this.rows()));
++  readonly showFilter = computed(() => this.rows().length >= FILTER_FROM_ROWS);
++  readonly visible = computed(() => {
++    this.lang();
++    const f = this.filter();
++    return this.rows().filter((r) => matches(r, this.texts(r), f));
++  });
++  readonly filtered = computed(() => {
++    const f = this.filter();
++    return !!(f.text.trim() || f.scope || f.role);
++  });
++
++  private readonly groupService = inject(GroupDataService);
++  private readonly dsoService = inject(DSpaceObjectDataService);
++  private readonly authService = inject(AuthService);
++  private readonly dsoNameService = inject(DSONameService);
++  private readonly translate = inject(TranslateService);
++  private readonly destroyRef = inject(DestroyRef);
++
++  ngOnInit(): void {
++    this.lang.set(this.translate.getCurrentLang() ?? '');
++    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe((e) => this.lang.set(e.lang));
++
++    combineLatest([this.allGroups(), this.specialGroups()]).pipe(
++      map(([groups, special]): Loaded => ({
++        groups: groups ?? [],
++        special,
++        failed: groups === undefined,
++      })),
++      switchMap((loaded) => this.withPlaces(loaded)),
++      takeUntilDestroyed(this.destroyRef),
++    ).subscribe(({ rows, failed }) => {
++      const collator = new Intl.Collator(this.lang() || undefined, { sensitivity: 'base', numeric: true });
++      this.rows.set([...rows].sort((a, b) => compareRows(a, b, collator)));
++      this.failed.set(failed);
++      this.loading.set(false);
++    });
++  }
++
++  setText(text: string): void {
++    this.filter.update((f) => ({ ...f, text }));
++  }
++
++  setScope(scope: string): void {
++    this.filter.update((f) => ({ ...f, scope: scope as GroupRoleScope | '' }));
++  }
++
++  setRole(role: string): void {
++    this.filter.update((f) => ({ ...f, role: role as GroupRoleKey | '' }));
++  }
++
++  reset(): void {
++    this.filter.set(EMPTY_GROUP_ROLE_FILTER);
++  }
++
++  path(row: GroupRoleRow): string | undefined {
++    return wherePath(row);
++  }
++
++  /** The translated where / role / description of a row. */
++  texts(row: GroupRoleRow): GroupRoleTexts {
++    return {
++      where: this.whereText(row),
++      role: this.roleName(row),
++      description: this.t(`role.${row.role}.description`),
++    };
++  }
++
++  whereText(row: GroupRoleRow): string {
++    if (row.scope === 'repository') {
++      return this.t('where.repository');
++    }
++    if (row.scope === 'group') {
++      return '';
++    }
++    return row.where ?? this.t('where.missing');
++  }
++
++  roleName(row: GroupRoleRow): string {
++    if (row.role === 'group' || row.role === 'special') {
++      return row.groupName;
++    }
++    return this.t(`role.${row.role}.name`, { role: row.workflowRole ?? '' });
++  }
++
++  scopeLabel(scope: GroupRoleScope): string {
++    return this.t(`scope.${scope}`);
++  }
++
++  roleLabel(role: GroupRoleKey): string {
++    return this.t(`role.${role}.name`, { role: '…' });
++  }
++
++  private t(key: string, params?: Record<string, string>): string {
++    return this.translate.instant(PREFIX + key, params);
++  }
++
++  /** Every group of the user, all pages; undefined when the list could not be read. */
++  private allGroups(): Observable<Group[] | undefined> {
++    const href = this.user?._links?.groups?.href;
++    if (!href) {
++      return of(undefined);
++    }
++    const page = (n: number) => this.groupService.findListByHref(
++      href, { elementsPerPage: PAGE_SIZE, currentPage: n }, true, true,
++    ).pipe(getFirstCompletedRemoteData());
++    return page(1).pipe(
++      switchMap((first: RemoteData<PaginatedList<Group>>) => {
++        if (!first.hasSucceeded) {
++          return of(undefined);
++        }
++        const pages = first.payload.totalPages ?? 1;
++        if (pages <= 1) {
++          return of(first.payload.page);
++        }
++        const rest = Array.from({ length: pages - 1 }, (_, i) => page(i + 2));
++        return forkJoin(rest).pipe(map((more) => more.some((rd) => !rd.hasSucceeded)
++          ? undefined
++          : first.payload.page.concat(...more.map((rd) => rd.payload.page))));
++      }),
++    );
++  }
++
++  /** The special groups of this login (IP address, authentication method); none when unknown. */
++  private specialGroups(): Observable<Group[]> {
++    return this.authService.getSpecialGroupsFromAuthStatus().pipe(
++      getFirstCompletedRemoteData(),
++      map((rd) => (rd.hasSucceeded ? rd.payload?.page ?? [] : [])),
++    );
++  }
++
++  /** The rows, with the names of their collections and communities. */
++  private withPlaces(loaded: Loaded): Observable<{ rows: GroupRoleRow[]; failed: boolean }> {
++    const rows: GroupRoleRow[] = [
++      ...loaded.groups.map((g) => this.row(g, false)),
++      ...loaded.special.map((g) => this.row(g, true)),
++    ];
++    const uuids = [...new Set(rows.map((r) => r.uuid).filter((u): u is string => !!u))];
++    if (!uuids.length) {
++      return of({ rows, failed: loaded.failed });
++    }
++    return forkJoin(uuids.map((uuid) => this.dsoService.findById(uuid).pipe(
++      getFirstCompletedRemoteData(),
++      map((rd) => [uuid, rd.hasSucceeded && rd.payload ? this.dsoNameService.getName(rd.payload) : undefined] as const),
++    ))).pipe(map((names) => {
++      const byUuid = new Map(names);
++      return {
++        rows: rows.map((r) => {
++          if (!r.uuid) {
++            return r;
++          }
++          const where = byUuid.get(r.uuid);
++          return where ? { ...r, where } : { ...r, whereMissing: true };
++        }),
++        failed: loaded.failed,
++      };
++    }));
++  }
++
++  private row(group: Group, special: boolean): GroupRoleRow {
++    const groupName = this.dsoNameService.getName(group);
++    return { ...parseGroupRole(groupName, special), groupName };
++  }
++}
+diff --git a/src/app/profile-page/profile-page.component.html b/src/app/profile-page/profile-page.component.html
+index 117ed7b08..efa9be817 100644
+--- a/src/app/profile-page/profile-page.component.html
++++ b/src/app/profile-page/profile-page.component.html
+@@ -44,52 +44,7 @@
+         </div>
+       </div>
+ 
+-      @if ((groupsRD$ | async); as groupsRD;) {
+-        <ng-container *ngTemplateOutlet="groupsRD?.isLoading ? loader : content"></ng-container>
+-        <ng-template #content>
+-          @if (groupsRD?.payload) {
+-            <ds-pagination
+-              [hideGear]="true"
+-              [hidePagerWhenSinglePage]="true"
+-              [hidePaginationDetail]="true"
+-              [paginationOptions]="optionsGroupsPagination"
+-              [collectionSize]="groupsRD?.payload?.totalElements">
+-              @if (groupsRD?.payload?.page; as groups) {
+-                @if (groups?.length > 0) {
+-                  <div>
+-                    <h2 class="mt-4">{{ 'profile.groups.head' | translate }}</h2>
+-                    <ul class="list-group list-group-flush">
+-                      @for (group of groups; track group) {
+-                        <li class="list-group-item">{{ dsoNameService.getName(group) }}</li>
+-                      }
+-                    </ul>
+-                  </div>
+-                }
+-              }
+-            </ds-pagination>
+-          }
+-        </ng-template>
+-        <ng-template #loader>
+-          <ds-loading [showMessage]="false"></ds-loading>
+-        </ng-template>
+-        @if (groupsRD?.hasFailed) {
+-          <ds-error message="{{ 'error.profile-groups' | translate }}"></ds-error>
+-        }
+-      }
+-      <ng-container *ngVar="(specialGroupsRD$ | async)?.payload?.page as specialGroups">
+-        @if (specialGroups?.length > 0) {
+-          <div data-test="specialGroups">
+-            <h2 class="mt-4">{{'profile.special.groups.head' | translate}}</h2>
+-            <ul class="list-group list-group-flush">
+-              @for (specialGroup of specialGroups; track specialGroup) {
+-                <li class="list-group-item">
+-                  {{ dsoNameService.getName(specialGroup) }}
+-                </li>
+-              }
+-            </ul>
+-          </div>
+-        }
+-      </ng-container>
++      <ds-profile-page-groups [user]="user"></ds-profile-page-groups>
+     </div>
+   }
+ </ng-container>
+diff --git a/src/app/profile-page/profile-page.component.ts b/src/app/profile-page/profile-page.component.ts
+index 38013a0f5..1e862058c 100644
+--- a/src/app/profile-page/profile-page.component.ts
++++ b/src/app/profile-page/profile-page.component.ts
+@@ -1,7 +1,4 @@
+-import {
+-  AsyncPipe,
+-  NgTemplateOutlet,
+-} from '@angular/common';
++import { AsyncPipe } from '@angular/common';
+ import {
+   Component,
+   OnInit,
+@@ -9,22 +6,15 @@ import {
+ } from '@angular/core';
+ import { RouterModule } from '@angular/router';
+ import { AuthService } from '@dspace/core/auth/auth.service';
+-import { DSONameService } from '@dspace/core/breadcrumbs/dso-name.service';
+ import { ConfigurationDataService } from '@dspace/core/data/configuration-data.service';
+ import { AuthorizationDataService } from '@dspace/core/data/feature-authorization/authorization-data.service';
+ import { FeatureID } from '@dspace/core/data/feature-authorization/feature-id';
+-import { PaginatedList } from '@dspace/core/data/paginated-list.model';
+ import { RemoteData } from '@dspace/core/data/remote-data';
+ import { EPersonDataService } from '@dspace/core/eperson/eperson-data.service';
+ import { EPerson } from '@dspace/core/eperson/models/eperson.model';
+-import { Group } from '@dspace/core/eperson/models/group.model';
+ import { NotificationsService } from '@dspace/core/notification-system/notifications.service';
+-import { PaginationService } from '@dspace/core/pagination/pagination.service';
+-import { PaginationComponentOptions } from '@dspace/core/pagination/pagination-component-options.model';
+ import { ConfigurationProperty } from '@dspace/core/shared/configuration-property.model';
+-import { followLink } from '@dspace/core/shared/follow-link-config.model';
+ import {
+-  getAllCompletedRemoteData,
+   getAllSucceededRemoteData,
+   getFirstCompletedRemoteData,
+   getRemoteDataPayload,
+@@ -50,10 +40,8 @@ import {
+ 
+ import { SuggestionsNotificationComponent } from '../notifications/suggestions/notification/suggestions-notification.component';
+ import { AlertComponent } from '../shared/alert/alert.component';
+-import { ErrorComponent } from '../shared/error/error.component';
+-import { ThemedLoadingComponent } from '../shared/loading/themed-loading.component';
+-import { PaginationComponent } from '../shared/pagination/pagination.component';
+ import { VarDirective } from '../shared/utils/var.directive';
++import { ProfilePageGroupsComponent } from './profile-page-groups/profile-page-groups.component';
+ import { ThemedProfilePageMetadataFormComponent } from './profile-page-metadata-form/themed-profile-page-metadata-form.component';
+ import { ProfilePageResearcherFormComponent } from './profile-page-researcher-form/profile-page-researcher-form.component';
+ import { ProfilePageSecurityFormComponent } from './profile-page-security-form/profile-page-security-form.component';
+@@ -65,14 +53,11 @@ import { ProfilePageSecurityFormComponent } from './profile-page-security-form/p
+   imports: [
+     AlertComponent,
+     AsyncPipe,
+-    ErrorComponent,
+-    NgTemplateOutlet,
+-    PaginationComponent,
++    ProfilePageGroupsComponent,
+     ProfilePageResearcherFormComponent,
+     ProfilePageSecurityFormComponent,
+     RouterModule,
+     SuggestionsNotificationComponent,
+-    ThemedLoadingComponent,
+     ThemedProfilePageMetadataFormComponent,
+     TranslateModule,
+     VarDirective,
+@@ -92,16 +77,6 @@ export class ProfilePageComponent implements OnInit {
+    */
+   user$: Observable<EPerson>;
+ 
+-  /**
+-   * The groups the user belongs to
+-   */
+-  groupsRD$: Observable<RemoteData<PaginatedList<Group>>>;
+-
+-  /**
+-   * The special groups the user belongs to
+-   */
+-  specialGroupsRD$: Observable<RemoteData<PaginatedList<Group>>>;
+-
+   /**
+    * Prefix for the notification messages of this component
+    */
+@@ -132,15 +107,6 @@ export class ProfilePageComponent implements OnInit {
+   private currentUser: EPerson;
+   canChangePassword$: Observable<boolean>;
+ 
+-  /**
+-   * Default configuration for group pagination
+-   **/
+-  optionsGroupsPagination = Object.assign(new PaginationComponentOptions(),{
+-    id: 'page_groups',
+-    currentPage: 1,
+-    pageSize: 20,
+-  });
+-
+   isResearcherProfileEnabled$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+ 
+   constructor(private authService: AuthService,
+@@ -149,33 +115,18 @@ export class ProfilePageComponent implements OnInit {
+               private epersonService: EPersonDataService,
+               private authorizationService: AuthorizationDataService,
+               private configurationService: ConfigurationDataService,
+-              public dsoNameService: DSONameService,
+-              private paginationService: PaginationService,
+   ) {
+   }
+ 
+   ngOnInit(): void {
+     this.user$ = this.authService.getAuthenticatedUserFromStore().pipe(
+       filter((user: EPerson) => hasValue(user.id)),
+-      switchMap((user: EPerson) => this.epersonService.findById(user.id, true, true, followLink('groups'))),
++      switchMap((user: EPerson) => this.epersonService.findById(user.id, true, true)),
+       getAllSucceededRemoteData(),
+       getRemoteDataPayload(),
+       tap((user: EPerson) => this.currentUser = user),
+     );
+-    this.groupsRD$ = this.paginationService.getCurrentPagination(this.optionsGroupsPagination.id, this.optionsGroupsPagination).pipe(
+-      switchMap((pageOptions: PaginationComponentOptions) => {
+-        return this.epersonService.findById(this.currentUser.id, true, true, followLink('groups',{
+-          findListOptions: {
+-            elementsPerPage: pageOptions.pageSize,
+-            currentPage: pageOptions.currentPage,
+-          } }));
+-      }),
+-      getAllCompletedRemoteData(),
+-      getRemoteDataPayload(),
+-      switchMap((user: EPerson) => user?.groups),
+-    );
+     this.canChangePassword$ = this.user$.pipe(switchMap((user: EPerson) => this.authorizationService.isAuthorized(FeatureID.CanChangePassword, user._links.self.href)));
+-    this.specialGroupsRD$ = this.authService.getSpecialGroupsFromAuthStatus();
+ 
+     this.configurationService.findByPropertyName('researcher-profile.entity-type').pipe(
+       getFirstCompletedRemoteData(),
+diff --git a/src/assets/i18n/en.json5 b/src/assets/i18n/en.json5
+index d700c4b6f..fc291066c 100644
+--- a/src/assets/i18n/en.json5
++++ b/src/assets/i18n/en.json5
+@@ -4401,6 +4401,106 @@
+ 
+   "profile.groups.head": "Authorization groups you belong to",
+ 
++  "profile.groups.intro": "The groups you belong to: where they apply and what they let you do.",
++
++  "profile.groups.none": "You do not belong to any group with extra permissions.",
++
++  "profile.groups.direct": "The list shows the groups you were added to directly. If one of them is itself a member of another group, you have that group's permissions too, although they are not in the table.",
++
++  "profile.groups.col.where": "Where",
++
++  "profile.groups.col.role": "Role",
++
++  "profile.groups.col.allows": "What you can do",
++
++  "profile.groups.filter": "Filter roles",
++
++  "profile.groups.filter.text": "Search",
++
++  "profile.groups.filter.text.placeholder": "Collection name, role…",
++
++  "profile.groups.filter.all": "All",
++
++  "profile.groups.filter.reset": "Clear",
++
++  "profile.groups.filter.count": "Showing {{ shown }} of {{ total }}",
++
++  "profile.groups.filter.empty": "No role matches the filter.",
++
++  "profile.groups.scope.repository": "Whole repository",
++
++  "profile.groups.scope.community": "Community",
++
++  "profile.groups.scope.collection": "Collection",
++
++  "profile.groups.scope.group": "Other groups",
++
++  "profile.groups.where.repository": "Whole repository",
++
++  "profile.groups.where.missing": "(not available or deleted)",
++
++  "profile.groups.where.group": "—",
++
++  "profile.groups.role.site-admin.name": "Repository administrator",
++
++  "profile.groups.role.site-admin.description": "Full access: manages all communities, collections, items, users, groups and settings.",
++
++  "profile.groups.role.community-admin.name": "Community administrator",
++
++  "profile.groups.role.community-admin.description": "Creates and manages sub-communities and collections in this community, decides who can submit to them, edits item metadata.",
++
++  "profile.groups.role.collection-admin.name": "Collection administrator",
++
++  "profile.groups.role.collection-admin.description": "Decides who can submit to the collection, edits item metadata, maps items from other collections into it.",
++
++  "profile.groups.role.submitter.name": "Submitter",
++
++  "profile.groups.role.submitter.description": "Can add new items to this collection.",
++
++  "profile.groups.role.reviewer.name": "Reviewer",
++
++  "profile.groups.role.reviewer.description": "Accepts or rejects new submissions; cannot change their metadata.",
++
++  "profile.groups.role.editor.name": "Editor",
++
++  "profile.groups.role.editor.description": "Corrects the metadata of new submissions, then accepts or rejects them.",
++
++  "profile.groups.role.finaleditor.name": "Final editor",
++
++  "profile.groups.role.finaleditor.description": "Corrects the metadata of new submissions before they are published; cannot reject them.",
++
++  "profile.groups.role.scorereviewers.name": "Score reviewer",
++
++  "profile.groups.role.scorereviewers.description": "Scores new submissions; the score decides whether a submission is accepted.",
++
++  "profile.groups.role.reviewmanagers.name": "Review manager",
++
++  "profile.groups.role.reviewmanagers.description": "Assigns new submissions to reviewers.",
++
++  "profile.groups.role.workflow.name": "Workflow role: {{ role }}",
++
++  "profile.groups.role.workflow.description": "Takes part in the review of new submissions to this collection, in this role's step.",
++
++  "profile.groups.role.item-read.name": "Reads new items",
++
++  "profile.groups.role.item-read.description": "Sees the items added to this collection, also when they are not public.",
++
++  "profile.groups.role.bitstream-read.name": "Reads new files",
++
++  "profile.groups.role.bitstream-read.description": "Can download the files of items added to this collection, also when they are not public.",
++
++  "profile.groups.role.anonymous.name": "Everyone (Anonymous)",
++
++  "profile.groups.role.anonymous.description": "What every visitor sees, logged in or not.",
++
++  "profile.groups.role.special.name": "Group given at login",
++
++  "profile.groups.role.special.description": "A group given for this session, e.g. by IP address or login method.",
++
++  "profile.groups.role.group.name": "Group",
++
++  "profile.groups.role.group.description": "A group set up by the repository administrator; what it lets you do depends on the permissions given to it.",
++
+   "profile.special.groups.head": "Authorization special groups you belong to",
+ 
+   "profile.metadata.form.error.firstname.required": "First Name is required",
+diff --git a/src/themes/custom/app/profile-page/profile-page.component.ts b/src/themes/custom/app/profile-page/profile-page.component.ts
+index 3ffec1b6f..75aec7c45 100644
+--- a/src/themes/custom/app/profile-page/profile-page.component.ts
++++ b/src/themes/custom/app/profile-page/profile-page.component.ts
+@@ -1,20 +1,15 @@
+-import {
+-  AsyncPipe,
+-  NgTemplateOutlet,
+-} from '@angular/common';
++import { AsyncPipe } from '@angular/common';
+ import { Component } from '@angular/core';
+ import { RouterModule } from '@angular/router';
+ import { TranslateModule } from '@ngx-translate/core';
+ 
+ import { SuggestionsNotificationComponent } from '../../../../app/notifications/suggestions/notification/suggestions-notification.component';
+ import { ProfilePageComponent as BaseComponent } from '../../../../app/profile-page/profile-page.component';
++import { ProfilePageGroupsComponent } from '../../../../app/profile-page/profile-page-groups/profile-page-groups.component';
+ import { ThemedProfilePageMetadataFormComponent } from '../../../../app/profile-page/profile-page-metadata-form/themed-profile-page-metadata-form.component';
+ import { ProfilePageResearcherFormComponent } from '../../../../app/profile-page/profile-page-researcher-form/profile-page-researcher-form.component';
+ import { ProfilePageSecurityFormComponent } from '../../../../app/profile-page/profile-page-security-form/profile-page-security-form.component';
+ import { AlertComponent } from '../../../../app/shared/alert/alert.component';
+-import { ErrorComponent } from '../../../../app/shared/error/error.component';
+-import { ThemedLoadingComponent } from '../../../../app/shared/loading/themed-loading.component';
+-import { PaginationComponent } from '../../../../app/shared/pagination/pagination.component';
+ import { VarDirective } from '../../../../app/shared/utils/var.directive';
+ 
+ @Component({
+@@ -26,14 +21,11 @@ import { VarDirective } from '../../../../app/shared/utils/var.directive';
+   imports: [
+     AlertComponent,
+     AsyncPipe,
+-    ErrorComponent,
+-    NgTemplateOutlet,
+-    PaginationComponent,
++    ProfilePageGroupsComponent,
+     ProfilePageResearcherFormComponent,
+     ProfilePageSecurityFormComponent,
+     RouterModule,
+     SuggestionsNotificationComponent,
+-    ThemedLoadingComponent,
+     ThemedProfilePageMetadataFormComponent,
+     TranslateModule,
+     VarDirective,

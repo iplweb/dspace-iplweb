@@ -377,7 +377,8 @@ facet prefixes and browse "starts with" match and sort. The patched
 ## User interface
 
 The UI image has its own patch directory, `images/frontend/patches/`
-(currently `6365-retry-on-429.patch`, [dspace-angular#6365](https://github.com/DSpace/dspace-angular/issues/6365)),
+(currently `6365-retry-on-429.patch`, [dspace-angular#6365](https://github.com/DSpace/dspace-angular/issues/6365),
+and `profile-groups-table.patch`, the roles table of the profile page, not sent upstream yet),
 and its additions in `images/frontend/overlay/`; they are described with each
 feature in this documentation and in the README. Polish translation fixes and
 additions are merged into upstream `pl.json5` at build time
