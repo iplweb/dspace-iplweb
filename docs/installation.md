@@ -15,12 +15,19 @@ Requirements: a Linux host with Docker (with the Compose plugin) and `make`;
     make up
     make create-admin    # asks for the password
 
-Each release publishes its images on `ghcr.io/iplweb` for `linux/amd64` and
-`linux/arm64` (`dspace-backend`, `dspace-frontend`, `dspace-solr`, `dspace-cron`,
+Each release publishes its images on `ghcr.io/iplweb` for `linux/amd64`
+(`dspace-backend`, `dspace-frontend`, `dspace-solr`, `dspace-cron`,
 `dspace-configurator`, tagged `<version>-dspace<DSpace version>`, see
 [Releasing](releasing.md)). The dspace-plain web interface
 (`FRONTEND=plain`, the default of a new `.env`) is published for `linux/amd64`
-only: on an arm64 host set `FRONTEND=angular` ([Web interface](frontend.md)).
+only as well.
+
+**arm64 hosts** (Ampere, Graviton, Raspberry Pi): releases after 0.4.0 publish
+no arm64 images, so `make pull` fails there (*no matching manifest*). Set
+`FRONTEND=angular` (`make init` does it on arm64) and build the images on the
+host with `make build` instead of `make pull`. 0.4.0 and earlier releases still
+have arm64 images on ghcr.io.
+
 `make pull` fetches exactly the tags
 `docker-compose.yml` names. `make build` builds them locally instead (needed only
 for code changes in `images/`; the frontend build takes several GB of memory).

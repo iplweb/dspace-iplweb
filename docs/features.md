@@ -151,8 +151,8 @@ look, also in dark mode (standard DSpace paints white table rows there).
   hundreds of DSpace settings grouped by topic, starting with a short list of
   essentials, with a snapshot before each change, diff and restore
   ([Configurator](configurator.md)).
-- **One versioned release** of the whole stack, with images for `amd64` and
-  `arm64`; HTTPS out of the box (or behind your own proxy).
+- **One versioned release** of the whole stack, with images for `amd64`
+  (arm64: `make build` on the host); HTTPS out of the box (or behind your own proxy).
 - **Backups** with `make backup`, **database tuning** with `make db-autotune`.
 - **Scheduled tasks** in a web panel (Cronicle) ([Scheduled tasks](cronicle.md)).
 - **Optional handle server** and **optional error reporting** to

@@ -72,7 +72,7 @@ push: check-version
 	$(COMPOSE) push solr backend frontend cron
 	$(COMPOSE) --profile tools push configurator
 
-# Published images (ghcr.io, linux/amd64 + linux/arm64, see docs/releasing.md),
+# Published images (ghcr.io, linux/amd64; arm64 hosts: make build; see docs/releasing.md),
 # the configurator included.
 pull: check-version
 	$(COMPOSE) --profile tools pull

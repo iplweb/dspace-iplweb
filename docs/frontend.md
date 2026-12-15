@@ -107,7 +107,9 @@ The image is `PLAIN_IMAGE`, by default
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
-use `FRONTEND=angular` there.
+use `FRONTEND=angular` there. Releases after 0.4.0 publish the stack's own
+images for `linux/amd64` only too, so an arm64 host also builds them with
+`make build` ([Installation](installation.md)).
 
 ## The scheduled tasks panel with plain
 

@@ -3,14 +3,16 @@ name: Release
 # Push a tag v<VERSION> to publish all five images of the stack on ghcr.io as
 # <VERSION>-dspace<DSPACE_VERSION> (the tags docker-compose.yml uses), plus
 # <VERSION> and latest unless VERSION is a pre-release (0.2.0-rc.1), for
-# linux/amd64 and linux/arm64, and create the GitHub release from CHANGELOG.md.
-# See docs/releasing.md.
+# linux/amd64 only, and create the GitHub release from CHANGELOG.md.
+# See docs/releasing.md. (Until 0.4.0 the images were also built for
+# linux/arm64; to bring that back, add the arm64 row to the build matrix and
+# to ARCHES below.)
 #
 #   prepare  tag == v$(cat VERSION), compose tags agree, CHANGELOG section,
 #            tests, none of the image tags exists yet
-#   build    per architecture on a native runner (no QEMU): all images pushed
-#            by digest, untagged, with provenance and SBOM attestations
-#   publish  per image: the two digests merged into one tagged manifest list
+#   build    per architecture (now amd64 only) on a native runner: all images
+#            pushed by digest, untagged, with provenance and SBOM attestations
+#   publish  per image: the digest(s) tagged as one manifest list
 #   release  GitHub release with the CHANGELOG section as notes
 
 on:
@@ -94,8 +96,6 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     permissions:
@@ -206,16 +206,17 @@ jobs:
             done
           done
           .github/scripts/check-not-published.sh "${refs[@]}"
-      - name: Tag the multi-arch images
+      - name: Tag the images
         env:
           REGISTRY: ${{ needs.prepare.outputs.registry }}
           TAGS: ${{ needs.prepare.outputs.tags }}
+          ARCHES: amd64  # the architectures of the build matrix
         run: |
           for image in solr backend frontend cron configurator; do
             repo="${REGISTRY}/dspace-${image}"
             args=()
             for tag in $TAGS; do args+=(-t "${repo}:${tag}"); done
-            for arch in amd64 arm64; do
+            for arch in $ARCHES; do
               digest=$(jq -er --arg i "$image" '.[$i]' "digests/${arch}.json")
               args+=("${repo}@${digest}")
             done
@@ -250,7 +251,7 @@ jobs:
             echo
             echo "## Images"
             echo
-            echo "\`linux/amd64\` and \`linux/arm64\`, tag \`${TAG}\`:"
+            echo "\`linux/amd64\`, tag \`${TAG}\`:"
             echo
             for image in solr backend frontend cron configurator; do
               echo "- \`${REGISTRY}/dspace-${image}:${TAG}\`"
