@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.4.4 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.4.5 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -212,7 +212,7 @@ the unmodified upstream release tags, and everything below is added on top.
   przez Microsoft 365"), on the login page and in the header menu. Only the
   button's text changes; login itself works as upstream
   ([docs/frontend.md](docs/frontend.md#text-of-the-oidc-login-button)).
-- **Home page editor** (dspace-plain's portal home page, in development):
+- **Home page editor** (dspace-plain's portal home page, since 0.4.5):
   Administration > Home page edits every part of the home page in the
   browser: texts in each language (banner, chips, counters, cards, boxes,
   top bar, menu, footer), which parts show, the collection cards' icons and
@@ -224,6 +224,7 @@ the unmodified upstream release tags, and everything below is added on top.
   fields more in the registry file; the database schema, REST API and
   OAI-PMH are the same. "Online now" is counted in plain's memory from a
   salted hash of address and browser (no cookie, nothing stored)
+  `PORTAL_EDITOR=content` keeps it to the content, the look stays as set
   ([docs/frontend.md](docs/frontend.md#home-page-editor)).
 - **Phone menu** (dspace-plain's portal header, since 0.4.3): with
   `"phone": "menu"` in the `nav` part of `site/portal.json` the header on a
@@ -426,7 +427,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.4.4  # a release tag, see Releases
+    git checkout v0.4.5  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -443,7 +444,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.4-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.5-dspace10.1
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it

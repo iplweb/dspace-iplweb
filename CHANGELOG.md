@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-15
+
 ### Added
 
 - Home page editor (dspace-plain's portal, Admin > Home page): every part of
@@ -30,6 +32,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   inside the backend container, which an upgrade recreates. They are now on a
   volume (`sitemaps`), and the backend makes them once at start when there
   are none yet (a new installation, the first start after this upgrade).
+
+### Changed
+
+- dspace-plain-frontend 0.1.14 (was 0.1.11): the home page editor
+  (`PORTAL_EDITOR`, `content` for the content only), more counters, and the
+  changes of 0.1.12 and 0.1.13.
 
 ## [0.4.4] - 2026-12-15
 
