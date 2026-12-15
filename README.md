@@ -206,6 +206,12 @@ the unmodified upstream release tags, and everything below is added on top.
   (`"show": "collections"` in `site/portal.json`; default the top
   communities, as before). Only the home page changes: the DSpace structure,
   the REST API and OAI-PMH are the same.
+- **Text of the OIDC login button** (dspace-plain; in development, needs
+  dspace-plain-frontend 0.1.10): `LOGIN_LABEL_OIDC` replaces
+  "Log in with OIDC" with the site's own text, by language (e.g. "Zaloguj
+  przez Microsoft 365"), on the login page and in the header menu. Only the
+  button's text changes; login itself works as upstream
+  ([docs/frontend.md](docs/frontend.md#text-of-the-oidc-login-button)).
 
 - **Cite** on item pages: the reference in APA, MLA, Chicago, Harvard, IEEE,
   Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for

@@ -450,6 +450,8 @@
   "featured.backend.authentication-oidc.can-self-register.help": "Yes: anyone the provider lets in gets an account. No: only people who already have an account with that e-mail address can log in.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: group for logged-in users",
   "featured.backend.authentication-oidc.login.specialgroup.help": "Name of a DSpace group every user logged in through OIDC belongs to for the session (e.g. \"Staff\").",
+  "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: text of the login button",
+  "featured.stack.LOGIN_LABEL_OIDC.help": "dspace-plain only: text of the \"Log in with OIDC\" button on the login page and in the header menu, e.g. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. One text without \"lang=\" is used for every language; empty = \"Log in with OIDC\". See docs/frontend.md#text-of-the-oidc-login-button.",
   "featured.backend.orcid.domain-url.label": "ORCID: environment",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Test (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Production",

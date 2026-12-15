@@ -155,6 +155,24 @@ still changes it, and `/search` keeps sorting by relevance. Apply with
 lists by date added as before), since dspace-iplweb 0.4.2
 (dspace-plain-frontend 0.1.9).
 
+### Text of the OIDC login button
+
+With OIDC login on (e.g. Microsoft 365 through Entra ID,
+[reference/backend/authentication-oidc.md](reference/backend/authentication-oidc.md)),
+the login page and the header's login menu show standard DSpace's "Log in
+with OIDC" button, which means little to the people of the institution.
+`LOGIN_LABEL_OIDC` in `.env` (configurator *Accounts*) gives it the site's own
+text:
+
+    LOGIN_LABEL_OIDC=pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365
+
+Texts by language are separated by `|`; one text without `lang=` is used for
+every language; a language left out, and an empty value, keep "Log in with
+OIDC". Apply with `make up` (recreates `plain`). Only dspace-plain has it (in
+the Angular frontend the text is the translation key `login.form.oidc` in
+`site/i18n/<lang>.json`), since dspace-iplweb 0.4.3 (dspace-plain-frontend
+0.1.10).
+
 ## The scheduled tasks panel with plain
 
 Administrators logged in through plain open `/cronicle/` as with Angular. The

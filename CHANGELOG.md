@@ -6,6 +6,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Text of the OIDC login button (dspace-plain): `LOGIN_LABEL_OIDC`, e.g.
+  `pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365`, replaces
+  standard DSpace's "Log in with OIDC" on the login page and in the header
+  menu; empty (default) keeps it. Configurator *Accounts*; passed to the plain
+  service, which `make up` recreates. Needs dspace-plain-frontend 0.1.10.
+  See docs/frontend.md#text-of-the-oidc-login-button.
+
 ## [0.4.2] - 2026-12-15
 
 ### Added

@@ -178,6 +178,7 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "authentication-oidc.user-info-endpoint"),
             F(BACKEND, "authentication-oidc.can-self-register"),
             F(BACKEND, "authentication-oidc.login.specialgroup"),
+            F(STACK, "LOGIN_LABEL_OIDC"),
             F(
                 BACKEND,
                 "orcid.domain-url",
@@ -466,7 +467,7 @@ _STACK_RULES = (
     (re.compile(r"^(HANDLE_\w+|AUTHOR_AUTHORITY_KEYS|BPP_URL)$"), "identifiers"),
     (re.compile(r"^(SITE_DIR|HIDE_RESULT_ABSTRACTS)$"), "appearance"),
     (re.compile(r"^(SUBJECT_VOCABULARY|COLLECTION_SORT)$"), "search"),
-    (re.compile(r"^ADMIN_\w+$"), "accounts"),
+    (re.compile(r"^(ADMIN_\w+|LOGIN_LABEL_OIDC)$"), "accounts"),
     (re.compile(r"^(UI_(DEFAULT_)?LANGUAGES?|MAIL_LANGUAGE)$"), "languages"),
     (re.compile(r"^(\w+_JAVA_OPTS|UI_INSTANCES|\w+_MEM_LIMIT|\w+_CPU_LIMIT)$"), "resources"),
     (re.compile(r"^CRON_\w+$"), "tasks"),
