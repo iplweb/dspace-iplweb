@@ -213,6 +213,9 @@ _PREFIX_RULES = (
     # Versions in the footer credit: only the plain interface reads it
     # (docs/frontend.md#versions-in-the-footer).
     (("CREDIT_VERSIONS",), ("plain",)),
+    # The portal's home page editor and the Solr of its counters: only the
+    # plain interface reads them (docs/frontend.md#home-page-editor).
+    (("PORTAL_EDITOR", "PORTAL_SOLR"), ("plain",)),
 )
 
 

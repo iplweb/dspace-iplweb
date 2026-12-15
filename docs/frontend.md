@@ -185,6 +185,42 @@ as `DSPACE_IPLWEB_VERSION`; plain knows its own. `CREDIT_VERSIONS=0` in
 Angular frontend's credit has no versions. Since dspace-iplweb 0.4.4
 (dspace-plain-frontend 0.1.11).
 
+### Home page editor
+
+With the portal home page (`iplweb-portal` in `PLAIN_PLUGINS`), site
+administrators edit the home page in the browser: **Administration → Home
+page** (`/admin/home-page`). Every part is a form: the banner, the
+"Popular" chips, the counters, the collection cards, recent items, Browse,
+the "For authors" box, the top bar, the name next to the logo, the header
+menu, the footer and the page width. Texts have a Polish and an English
+field. The preview on the right shows the home page with the draft;
+**Publish** makes it the site's, at once, without restarting anything.
+
+- The cards are the repository's own collections (or communities): pick an
+  icon, move them up and down. Their names and descriptions stay in DSpace
+  (the link "name and description in DSpace" opens the collection's edit
+  page); a new collection shows by itself.
+- The counters: tick, order, own label, "hide below". "Online now" counts
+  people who opened a page in the last 15 minutes (5–60), in plain's memory
+  only: a salted hash of address and browser, no cookie, nothing written,
+  reset on a restart. Downloads and views come from the statistics Solr
+  (`PORTAL_SOLR`, the stack's Solr by default; empty in `.env` = these
+  counters are off). The address is a server setting: the editor cannot
+  change it.
+- **History, file, JSON**: earlier published versions to load back, the
+  draft as JSON or a file in the format of `site/portal.json`, and "Remove
+  the settings from DSpace", after which the site shows `site/portal.json`
+  again.
+
+Storage: the Site object's `dspace.cms.portal` (one JSON value), the
+earlier versions on the Administrator group's `dspace.cms.portal-history`
+(not sent to visitors), as the appearance designer keeps the theme. Both
+fields come from `iplweb-cms-types.xml`, loaded at every start, so an
+upgraded installation has them. While nothing is published the site shows
+`site/portal.json`, as before; a published version replaces the file as a
+whole. `PORTAL_EDITOR=false` hides the editor. Details: dspace-plain's
+`docs/portal.md`.
+
 ## The scheduled tasks panel with plain
 
 Administrators logged in through plain open `/cronicle/` as with Angular. The

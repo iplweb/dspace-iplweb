@@ -72,4 +72,18 @@
         <scope_note>Previously published looks (JSON, newest first), kept on the Administrator group so they are not sent to visitors (dspace-iplweb, docs/appearance.md)</scope_note>
     </dc-type>
 
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>portal</qualifier>
+        <scope_note>Settings of dspace-plain's portal home page (one JSON value in the format of site/portal.json, without a metadata language): texts per language, parts, counters, cards; written by Administration > Home page (dspace-iplweb, docs/frontend.md)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
+        <qualifier>portal-history</qualifier>
+        <scope_note>Previously published home page settings (JSON, newest first), kept on the Administrator group so they are not sent to visitors (dspace-iplweb, docs/frontend.md)</scope_note>
+    </dc-type>
+
 </dspace-dc-types>
