@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
 ### Added
 
 - Order of community and collection pages (dspace-plain):
@@ -14,8 +16,26 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   option of the discovery configuration works (e.g. `dc.title,ASC`). Default
   `dc.date.accessioned,DESC` (date added), as before. The page's sort menu
   shows it and still changes it. Configurator *Search*; passed to the plain
-  service, which `make up` recreates. Needs the next dspace-plain-frontend
-  release. See docs/frontend.md#order-of-community-and-collection-pages.
+  service, which `make up` recreates. See
+  docs/frontend.md#order-of-community-and-collection-pages.
+- Collections as the home page's cards (dspace-plain's `iplweb-portal`):
+  `"show": "collections"` in the `communities` part of `site/portal.json`
+  shows the collections of the top communities instead of the communities
+  (a repository with one community, e.g. a university press), `"auto"` does
+  so when there is exactly one top community; `"order"` puts named
+  collections first, and the banner's "Search in:" offers the same
+  collections. Default `"communities"`, as before.
+
+### Fixed
+
+- The portal home page (`iplweb-portal`) shows the counters "items in the
+  repository" and "items with full text" and the item count of a community
+  card again: they were read from a part of DSpace's search answer that
+  DSpace does not send, so they were left out.
+
+### Changed
+
+- dspace-plain-frontend 0.1.9.
 
 ## [0.4.1] - 2026-12-15
 

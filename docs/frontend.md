@@ -92,7 +92,7 @@ secrets reach it). `docker-compose.yml` passes what it needs:
 | `BPP_URL` | the same name: authors with a `bpp:` authority key link to their BPP page ([Configuration](configuration.md#authors-with-authority-keys-bpp)) |
 | `HANDLE_INTERNAL_ONLY` | the same name: `1` = no handles shown to people, items cited by DOI or `/items/<uuid>` ([Handles internal only](handle-server.md#handles-internal-only)) |
 | `HIDE_RESULT_ABSTRACTS` | the same name: `off`, `collections` or `all` ([Abstracts in result lists](#abstracts-in-result-lists)) |
-| `COLLECTION_SORT` | the same name: the order of community and collection pages, e.g. `dc.date.issued,DESC` ([Order of community and collection pages](#order-of-community-and-collection-pages); needs the next dspace-plain-frontend release) |
+| `COLLECTION_SORT` | the same name: the order of community and collection pages, e.g. `dc.date.issued,DESC` ([Order of community and collection pages](#order-of-community-and-collection-pages)) |
 | `STATISTICS_SOLR` | the same name, default `http://solr:8983/solr` (the stack's Solr): `/statistics` shows the countries, with a world map, and cities of the whole repository from the statistics core, which DSpace's usage reports do not give for the Site. `STATISTICS_SOLR=` (empty) in `.env` leaves them out |
 | `TRUST_PROXY` | `private` (Caddy, on the stack's network) |
 | yes/no settings | `MARKDOWN_ENABLED`, `COOKIE_CONSENT`, `END_USER_AGREEMENT`, `RATE_LIMIT_RETRY`, or when unset Angular's `DSPACE_MARKDOWN_ENABLED`, `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`, `DSPACE_INFO_ENABLEENDUSERAGREEMENT`, `DSPACE_RATELIMITRETRY_ENABLED` |
@@ -106,7 +106,7 @@ as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line 
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.8`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.9`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
@@ -131,7 +131,7 @@ Item pages always keep the abstract; so do MyDSpace, the workflow and the
 administrators' search. The short descriptions of communities and collections
 in a list are not abstracts and stay. Apply with `make up` (recreates `plain`).
 Only dspace-plain has it (the Angular frontend shows the abstract as before),
-and it needs the dspace-plain-frontend release after 0.1.7.
+since dspace-iplweb 0.4.1 (dspace-plain-frontend 0.1.8).
 
 ### Order of community and collection pages
 
@@ -152,8 +152,8 @@ another field or order means the date added, and a malformed value is
 reported in plain's log at start. The sort menu shows the order in use and
 still changes it, and `/search` keeps sorting by relevance. Apply with
 `make up` (recreates `plain`). Only dspace-plain has it (the Angular frontend
-lists by date added as before), and it needs the dspace-plain-frontend
-release after 0.1.8.
+lists by date added as before), since dspace-iplweb 0.4.2
+(dspace-plain-frontend 0.1.9).
 
 ## The scheduled tasks panel with plain
 

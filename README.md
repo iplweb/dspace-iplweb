@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.4.1 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.4.2 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -191,14 +191,21 @@ the unmodified upstream release tags, and everything below is added on top.
   Default `off`, as upstream. Only what the pages show changes: the REST API
   and OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#abstracts-in-result-lists)).
-- **Order of community and collection pages** (dspace-plain; in development,
-  needs the next dspace-plain-frontend release): `COLLECTION_SORT` lists their
+- **Order of community and collection pages** (dspace-plain, since 0.4.2):
+  `COLLECTION_SORT` lists their
   items by another sort option than the date added, e.g.
   `dc.date.issued,DESC` = publication date, newest first. The sort menu still
   changes it; default `dc.date.accessioned,DESC`, as upstream. Only the order
   the pages ask for changes: the REST API, the discovery configuration and
   OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#order-of-community-and-collection-pages)).
+- **Collections on the home page** (dspace-plain's portal home page, since
+  0.4.2): a repository whose collections all sit in one community (e.g. a
+  university press) shows the collections as the home page's cards, with
+  icons and item counts, and offers them in the banner's "Search in:"
+  (`"show": "collections"` in `site/portal.json`; default the top
+  communities, as before). Only the home page changes: the DSpace structure,
+  the REST API and OAI-PMH are the same.
 
 - **Cite** on item pages: the reference in APA, MLA, Chicago, Harvard, IEEE,
   Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for
@@ -392,7 +399,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.4.1  # a release tag, see Releases
+    git checkout v0.4.2  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -409,7 +416,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.1-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.2-dspace10.1
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it
