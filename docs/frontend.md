@@ -173,6 +173,18 @@ the Angular frontend the text is the translation key `login.form.oidc` in
 `site/i18n/<lang>.json`), since dspace-iplweb 0.4.3 (dspace-plain-frontend
 0.1.10).
 
+### Versions in the footer
+
+The footer's line "DSpace software copyright © 2002-… LYRASIS" goes on in
+plain with the stack's credit, and the names carry the versions the site
+runs: "with dspace-iplweb 0.4.3 improvements and the dspace-plain 0.1.10 front
+end" (in Polish "wraz z poprawkami dspace-iplweb 0.4.3 i front-endem
+dspace-plain 0.1.10"). `docker-compose.yml` gives plain the stack's version
+as `DSPACE_IPLWEB_VERSION`; plain knows its own. `CREDIT_VERSIONS=0` in
+`.env` leaves the versions out (apply with `make up`, recreates `plain`). The
+Angular frontend's credit has no versions. Needs the next
+dspace-plain-frontend release.
+
 ## The scheduled tasks panel with plain
 
 Administrators logged in through plain open `/cronicle/` as with Angular. The

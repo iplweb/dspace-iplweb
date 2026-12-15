@@ -210,6 +210,9 @@ _PREFIX_RULES = (
     # Text of the OIDC login button: only the plain interface reads it
     # (docs/frontend.md#text-of-the-oidc-login-button).
     (("LOGIN_LABEL_OIDC",), ("plain",)),
+    # Versions in the footer credit: only the plain interface reads it
+    # (docs/frontend.md#versions-in-the-footer).
+    (("CREDIT_VERSIONS",), ("plain",)),
 )
 
 
