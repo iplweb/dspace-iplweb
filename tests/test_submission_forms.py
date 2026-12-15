@@ -36,7 +36,7 @@ FIELD_ORDER = ["dc-schema", "dc-element", "dc-qualifier", "language", "repeatabl
                "type-bind", "input-type", "hint", "required", "regex", "vocabulary", "visibility", "readonly"]
 
 ADDED = ["dc.contributor.editor", "dc.relation.ispartof", "oaire.citation.volume", "oaire.citation.issue",
-         "oaire.citation.startPage", "oaire.citation.endPage"]
+         "oaire.citation.startPage", "oaire.citation.endPage", "dc.rights", "dc.rights.uri"]
 
 # traditionalpageone after the script (upstream's 10.1 fields plus ours).
 PAGE_ONE = [
@@ -45,6 +45,9 @@ PAGE_ONE = [
     "oaire.citation.issue", "oaire.citation.startPage", "oaire.citation.endPage",
     "dc.relation.ispartofseries", "dc.identifier", "dc.type", "dc.language.iso",
 ]
+
+# The licence row the script puts at the end of traditionalpagetwo.
+LICENCE_ROW = ["dc.rights", "dc.rights.uri"]
 
 
 # The forms of the "traditional" submission (item-submission.xml): its two
@@ -115,7 +118,7 @@ class InsertedRowsTest(unittest.TestCase):
         self.fields = [f for b in self.blocks for f in ET.fromstring("<rows>" + b + "</rows>").iter("field")]
 
     def test_the_fields(self):
-        self.assertEqual(len(self.blocks), 2)
+        self.assertEqual(len(self.blocks), 3)
         self.assertEqual([key(f) for f in self.fields], ADDED)
 
     def test_dtd_order_no_type_bind(self):
@@ -131,6 +134,13 @@ class InsertedRowsTest(unittest.TestCase):
         self.assertEqual(editor.findtext("input-type"), "onebox")
         self.assertIn("grep -A3 -x '                    <dc-qualifier>author</dc-qualifier>'", read(
             "images", "backend", "patch-submission-forms.sh"))
+
+    def test_licence_one_row(self):
+        row = ET.fromstring("<rows>" + self.blocks[2] + "</rows>").findall("row")
+        self.assertEqual([[key(f) for f in r.findall("field")] for r in row], [LICENCE_ROW])
+        for field in self.fields[-2:]:
+            self.assertEqual(field.findtext("repeatable"), "false")
+            self.assertEqual(field.findtext("input-type"), "onebox")
 
     def test_same_xml_in_docs(self):
         docs = read("docs", "site.md")
@@ -158,9 +168,9 @@ class PolishFormTextsTest(unittest.TestCase):
         self.assertEqual(list(self.texts), ["form " + f for f in DEFAULT_FORMS] + [
             "value-pairs common_identifiers", "value-pairs common_types", "value-pairs common_iso_languages",
             "value-pairs audio_video_media_type"])
-        for block in inserted_blocks():
+        for block, form in zip(inserted_blocks(), ["traditionalpageone", "traditionalpageone", "traditionalpagetwo"]):
             for field in ET.fromstring("<rows>" + block + "</rows>").iter("field"):
-                self.assertIn(field.findtext("label"), self.texts["form traditionalpageone"])
+                self.assertIn(field.findtext("label"), self.texts["form " + form])
 
     def test_every_text_in_polish(self):
         for group, texts in self.texts.items():
@@ -208,10 +218,12 @@ class RealFormTest(unittest.TestCase):
         pairs = [p.findtext("stored-value") for p in root.find(
             "form-value-pairs/value-pairs[@value-pairs-name='common_identifiers']").findall("pair")]
         self.assertEqual(pairs[-2:], ["doi", "bpp"])
+        page_two = root.find("form-definitions/form[@name='traditionalpagetwo']")
+        self.assertEqual([[key(f) for f in row.findall("field")] for row in page_two.findall("row")][-1], LICENCE_ROW)
         # other forms untouched
         original = ET.fromstring(before.encode("utf-8"))
         for form in original.find("form-definitions"):
-            if form.get("name") != "traditionalpageone":
+            if form.get("name") not in ("traditionalpageone", "traditionalpagetwo"):
                 patched = root.find("form-definitions/form[@name='{}']".format(form.get("name")))
                 self.assertEqual(ET.tostring(patched), ET.tostring(form), form.get("name"))
 

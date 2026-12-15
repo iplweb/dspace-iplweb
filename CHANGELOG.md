@@ -6,6 +6,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Licence in the stock submission form: *Licence* and *Licence URL*
+  (`dc.rights`, `dc.rights.uri`), one row at the end of `traditionalpagetwo`,
+  Polish labels and hints. With `FRONTEND=plain` they are one choice from a
+  licence list, which sets both; dspace-angular shows two text boxes.
+  Optional, no stored data changes, no reindex. Installations with their own
+  `site/dspace-config/submission-forms.xml` keep it; the XML to add is in
+  [docs/site.md](docs/site.md#submission-forms-fields-for-published-works).
+
 ## [0.4.7] - 2026-12-15
 
 ### Fixed

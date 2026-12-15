@@ -334,6 +334,7 @@ form lacks. All of them are fields of DSpace's default metadata registries
 | *Identifiers* → **DOI** | `dc.identifier.doi` | the DOI of the work, e.g. `10.1234/abcd.5678` |
 | *Language* → **Polish** (*Polski*), first after *N/A* | `dc.language.iso` = `pl` | upstream's language list has no Polish |
 | *Identifiers* → **BPP** | `dc.identifier.bpp` | the address of the work's record in BPP (Bibliografia Publikacji Pracowników), a full URL, e.g. `https://bpp.example.edu.pl/bpp/rekord/…` |
+| **Licence** (*Licencja*) and **Licence URL** (*Adres licencji*), one row at the end of the second page (`traditionalpagetwo`) | `dc.rights`, `dc.rights.uri` | the licence of the work: its name (`CC BY 4.0`) and address (`https://creativecommons.org/licenses/by/4.0/`) |
 
 All are optional and shown for every type of work: the form does not hide them
 by type (`type-bind`). In DSpace a type-bound field is shown only when the
@@ -342,6 +343,14 @@ item's `dc.type` is literally one of the listed values (`Article`,
 type, which in this form comes below these fields, and for good on a site
 that renamed its types (e.g. to Polish); a value typed before the type changed
 would also vanish from the form. Hints say what each field is for instead.
+
+With `FRONTEND=plain` the two licence fields are one: **Licence**, a choice
+from plain's licence list (CC BY, BY-SA, BY-NC, BY-NC-SA, BY-ND, BY-NC-ND 4.0,
+CC BY-NC-ND 3.0 PL, CC0, "All rights reserved", or none), which sets the
+name and the address together, the same choice as in the *Metadata* tab of
+item editing; another list comes from plain's `LICENSES_FILE` (plain's README,
+"Licence list"). dspace-angular shows them as two text boxes. DSpace saves in a
+submission only the fields of its form, so the form needs both.
 
 DOI and BPP are two more types in the drop-down of the *Identifiers* field
 (after ISBN), so a submitter can add several identifiers of different types.
@@ -456,6 +465,36 @@ and the journal or book with its volume, issue and pages, e.g. before the
                     <style>col-md-6</style>
                     <input-type>onebox</input-type>
                     <hint>The page the work ends on.</hint>
+                    <required></required>
+                </field>
+            </row>
+```
+
+and the licence, e.g. at the end of `traditionalpagetwo` (plain makes one
+choice of the two only when both are in the same form):
+
+```xml
+            <row>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>rights</dc-element>
+                    <dc-qualifier></dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Licence</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The licence the work is published under, e.g. CC BY 4.0.</hint>
+                    <required></required>
+                </field>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>rights</dc-element>
+                    <dc-qualifier>uri</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Licence URL</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The address of the licence, e.g. https://creativecommons.org/licenses/by/4.0/</hint>
                     <required></required>
                 </field>
             </row>
