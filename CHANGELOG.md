@@ -6,14 +6,31 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-15
+
 ### Added
 
 - Text of the OIDC login button (dspace-plain): `LOGIN_LABEL_OIDC`, e.g.
   `pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365`, replaces
   standard DSpace's "Log in with OIDC" on the login page and in the header
   menu; empty (default) keeps it. Configurator *Accounts*; passed to the plain
-  service, which `make up` recreates. Needs dspace-plain-frontend 0.1.10.
-  See docs/frontend.md#text-of-the-oidc-login-button.
+  service, which `make up` recreates. See
+  docs/frontend.md#text-of-the-oidc-login-button.
+- Phone menu (dspace-plain's `iplweb-portal`): `"phone": "menu"` in the `nav`
+  part of `site/portal.json` makes the header on a phone (below 768 px) one
+  row with a search button and a menu button; the menu holds search, the
+  navigation, login and the top bar's tools, and works without JavaScript.
+  Default `"stack"`, as before.
+
+### Fixed
+
+- The OIDC/SAML login button in the header's login menu (dspace-plain,
+  iplweb theme) was dark blue on dark blue in light mode, so its text could
+  not be read; it now has the button's own text colour in both modes.
+
+### Changed
+
+- dspace-plain-frontend 0.1.10.
 
 ## [0.4.2] - 2026-12-15
 
