@@ -18,6 +18,10 @@
   "The page of the journal or book the work starts on.": "Strona czasopisma lub książki, na której zaczyna się praca.",
   "Last page": "Ostatnia strona",
   "The page the work ends on.": "Strona, na której praca się kończy.",
+  "Licence": "Licencja",
+  "The licence the work is published under, e.g. CC BY 4.0.": "Licencja, na której udostępniono pracę, np. CC BY 4.0.",
+  "Licence URL": "Adres licencji",
+  "The address of the licence, e.g. https://creativecommons.org/licenses/by/4.0/": "Adres licencji, np. https://creativecommons.org/licenses/by/4.0/",
   // The same field as added by 0.2.0, still in forms copied out of that image.
   "Journal": "Czasopismo",
   "The journal or other publication this work appeared in.": "Czasopismo lub inna publikacja, w której ukazała się ta praca.",

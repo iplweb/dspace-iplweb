@@ -19,6 +19,10 @@
 #                                   page" (oaire.citation.volume, .issue,
 #                                   .startPage, .endPage) right before
 #                                   "Series/Report No."; no type-bind
+#   form traditionalpagetwo         "Licence" + "Licence URL" (dc.rights,
+#                                   dc.rights.uri), one row at the end; the
+#                                   plain frontend shows them as one choice
+#                                   from its licence list
 #
 # and checks (no edit) the srsc vocabulary of the subject keywords, which
 # apply-site.sh replaces at start with SUBJECT_VOCABULARY.
@@ -239,7 +243,59 @@ cat > "$row" <<EOF
             </row>
 EOF
 insert_rows "$row" relation ispartofseries before
+
+# 3b. Licence (dc.rights) and its address (dc.rights.uri), one row at the end
+# of traditionalpagetwo. DSpace takes in a submission only values of fields of
+# its form (DescribeStep), so both are needed for plain's licence choice, which
+# sets the two together; dspace-angular shows them as two text boxes.
+page_two_rights() {  # how many fields of traditionalpagetwo are dc.rights[.*]
+    sed -n '/^        <form name="traditionalpagetwo">$/,/^        <\/form>$/p' "$forms" \
+        | grep -cx '                    <dc-element>rights</dc-element>' || true
+}
+expect "$forms" '        <form name="traditionalpagetwo">' 1
+if [ "$(page_two_rights)" != 0 ]; then
+    echo "patch-submission-forms: traditionalpagetwo already has a rights field" >&2
+    exit 1
+fi
+cat > "$row" <<EOF
+            <!-- $mark (docs/site.md): the licence of the work, its name and address -->
+            <row>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>rights</dc-element>
+                    <dc-qualifier></dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Licence</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The licence the work is published under, e.g. CC BY 4.0.</hint>
+                    <required></required>
+                </field>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>rights</dc-element>
+                    <dc-qualifier>uri</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Licence URL</label>
+                    <style>col-md-6</style>
+                    <input-type>onebox</input-type>
+                    <hint>The address of the licence, e.g. https://creativecommons.org/licenses/by/4.0/</hint>
+                    <required></required>
+                </field>
+            </row>
+EOF
+awk -v rowfile="$row" '
+    $0 == "        <form name=\"traditionalpagetwo\">" { inform = 1 }
+    inform && $0 == "        </form>" { while ((getline l < rowfile) > 0) print l; inform = 0; done = 1 }
+    { print }
+    END { if (!done) { print "patch-submission-forms: the end of traditionalpagetwo not found" > "/dev/stderr"; exit 1 } }
+' "$forms" > "$forms.new"
+mv "$forms.new" "$forms"
 rm -f "$row"
+if [ "$(page_two_rights)" != 2 ]; then
+    echo "patch-submission-forms: the licence fields are not in traditionalpagetwo" >&2
+    exit 1
+fi
 
 # Each field once, and in traditionalpageone.
 expect "$forms" ' *<dc-qualifier>ispartof</dc-qualifier>' 1
@@ -255,7 +311,7 @@ done
 registries="$config/registries"
 if [ -n "$have_xmllint" ] && [ -d "$registries" ]; then
     for field in dc.contributor.editor dc.relation.ispartof dc.identifier.doi oaire.citation.volume \
-        oaire.citation.issue oaire.citation.startPage oaire.citation.endPage; do
+        oaire.citation.issue oaire.citation.startPage oaire.citation.endPage dc.rights dc.rights.uri; do
         IFS=. read -r schema element qualifier <<<"$field"
         n=0
         for f in "$registries"/*.xml; do
@@ -293,4 +349,4 @@ if [ -n "$have_xmllint" ]; then
 else
     echo "patch-submission-forms: xmllint not installed, DTD check skipped" >&2
 fi
-echo "patch-submission-forms: submission-forms.xml patched (DOI, BPP identifiers; editor, journal or book, volume, issue, pages)"
+echo "patch-submission-forms: submission-forms.xml patched (DOI, BPP identifiers; editor, journal or book, volume, issue, pages; licence)"

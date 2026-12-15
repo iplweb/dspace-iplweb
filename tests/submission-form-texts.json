@@ -46,7 +46,11 @@
     "Sponsors",
     "Enter the names of any sponsors and/or funding codes in the box.",
     "Description",
-    "Enter any other description or comments in this box."
+    "Enter any other description or comments in this box.",
+    "Licence",
+    "The licence the work is published under, e.g. CC BY 4.0.",
+    "Licence URL",
+    "The address of the licence, e.g. https://creativecommons.org/licenses/by/4.0/"
   ],
   "form bitstream-metadata": [
     "Title",

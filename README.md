@@ -278,6 +278,16 @@ the unmodified upstream release tags, and everything below is added on top.
   `oai_openaire`) and ORCID read them without configuration. Installations
   with their own form keep it and add them with a few lines of XML (see
   [docs/site.md](docs/site.md#submission-forms-fields-for-published-works)).
+- **Licence from a list:** the stock form's second page has the licence of
+  the work (`dc.rights`, its name, and `dc.rights.uri`, its address). With
+  `FRONTEND=plain` they are one field, *Licencja*: a choice from a list (CC BY,
+  BY-SA, BY-NC, BY-NC-SA, BY-ND, BY-NC-ND 4.0, CC BY-NC-ND 3.0 PL, CC0,
+  *Wszelkie prawa zastrzeżone*, none) that sets both together, in the
+  submission form and in the *Metadata* tab of item editing, above the raw
+  values, which stay for advanced changes. A licence not on the list is shown
+  as *Inna: …* and kept as it is; the list itself can be replaced
+  (dspace-plain-frontend's `LICENSES_FILE`). The values are the usual
+  `dc.rights` / `dc.rights.uri`, as OAI-PMH and the item page read them.
 - **E-mails in Polish.** The backend image has a Polish version of every
   DSpace e-mail (32 templates: new workflow task, submission approved or
   rejected, registration, password change, request for a copy, export and
