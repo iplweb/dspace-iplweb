@@ -59,7 +59,7 @@ In `.env`:
 | `.env` | settings and secrets (mode 600) | no |
 | `site/` | logo, texts, licence, CSS, config files | no |
 | `backups/` | `make backup` dumps | no |
-| Docker volumes `pgdata`, `assetstore`, `solr_data`, `cronicle_data`, `mcp_data`, `caddy_data` | data | — |
+| Docker volumes `pgdata`, `assetstore`, `solr_data`, `cronicle_data`, `mcp_data`, `caddy_data`, `sitemaps` | data | — |
 
 `.env`, `site/`, the database and the assetstore are what a backup must contain
 (see [Operations](operations.md)).

@@ -23,6 +23,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   (`iplweb-cms-types.xml`, loaded at start: existing installations get them on
   upgrade).
 
+### Fixed
+
+- The sitemaps that robots.txt points at (`/server/sitemaps/sitemap_index.xml`)
+  answered 404 after every upgrade until the nightly run at 01:15: they lived
+  inside the backend container, which an upgrade recreates. They are now on a
+  volume (`sitemaps`), and the backend makes them once at start when there
+  are none yet (a new installation, the first start after this upgrade).
+
 ## [0.4.4] - 2026-12-15
 
 ### Added

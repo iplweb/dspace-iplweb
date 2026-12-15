@@ -39,6 +39,23 @@ if ! dspace-seed-site-texts; then
     echo "site-texts: WARNING: seeding the editable texts failed (see above), continuing" >&2
 fi
 
+# Sitemaps: DSpace makes them only at sitemap.cron (nightly), so a new
+# installation (or the first start with the "sitemaps" volume) would answer
+# robots.txt's Sitemap line with 404 until then. When there is no index yet,
+# make it once in the background, after the REST API is up (the CLI needs
+# Solr and the database, not the web application). A failure only waits for
+# the nightly run.
+if [ ! -s /dspace/sitemaps/sitemap_index.xml ]; then
+    (
+        sleep "${DSPACE_IPLWEB_SITEMAP_DELAY:-120}"
+        if [ ! -s /dspace/sitemaps/sitemap_index.xml ]; then
+            echo "sitemaps: none yet, generating them once (then nightly by sitemap.cron)"
+            JAVA_OPTS="-Xmx512m -Dfile.encoding=UTF-8" /dspace/bin/dspace generate-sitemaps \
+                || echo "sitemaps: WARNING: generating failed (see above); the nightly run tries again" >&2
+        fi
+    ) &
+fi
+
 # JAVA_OPTS is intentionally unquoted: it holds several JVM flags.
 # shellcheck disable=SC2086
 exec java ${JAVA_OPTS} -jar /dspace/webapps/server-boot.jar "$@"

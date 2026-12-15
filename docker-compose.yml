@@ -99,6 +99,9 @@ services:
       - assetstore:/dspace/assetstore
       # IP geolocation database of usage statistics (dspace-geoip-update).
       - geoip:/dspace/geoip
+      # Sitemaps (robots.txt points at sitemap_index.xml): kept across a
+      # recreated container; DSpace regenerates them nightly (sitemap.cron).
+      - sitemaps:/dspace/sitemaps
       - ${SITE_DIR:-./site}:/site:ro
     depends_on:
       db: {condition: service_healthy}
@@ -468,6 +471,7 @@ volumes:
   solr_data:
   assetstore:
   geoip:
+  sitemaps:
   cronicle_data:
   cronicle_logs:
   caddy_data:
