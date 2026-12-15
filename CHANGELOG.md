@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-15
+
 ### Added
 
 - Licence in the stock submission form: *Licence* and *Licence URL*
@@ -15,6 +17,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   Optional, no stored data changes, no reindex. Installations with their own
   `site/dspace-config/submission-forms.xml` keep it; the XML to add is in
   [docs/site.md](docs/site.md#submission-forms-fields-for-published-works).
+
+### Changed
+
+- dspace-plain-frontend 0.1.19 (was 0.1.16): *Licence* in the *Metadata* tab
+  of item editing, one choice from a list (CC BY … BY-NC-ND 4.0, CC BY-NC-ND
+  3.0 PL, CC0, "All rights reserved", none) that sets `dc.rights` and
+  `dc.rights.uri` together, the same field in the submission form, list
+  replaceable with `LICENSES_FILE` (0.1.19); editors (`dc.contributor.editor`)
+  on item pages as *Redakcja* / *Editors* under the authors or in their place,
+  "(red.)" on result cards, `ED` in RIS (0.1.18); a language version of a news
+  item can have its own address (0.1.17).
 
 ## [0.4.7] - 2026-12-15
 
