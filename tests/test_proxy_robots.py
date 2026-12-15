@@ -108,7 +108,7 @@ class CaddyLiveTest(unittest.TestCase):
             try:
                 with urllib.request.urlopen(self.url + "/robots.txt", timeout=2):
                     return
-            except (urllib.error.URLError, ConnectionError):
+            except (urllib.error.URLError, ConnectionError, TimeoutError):  # Caddy still starting
                 if time.monotonic() > deadline:
                     raise
 
