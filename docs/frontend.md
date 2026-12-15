@@ -106,7 +106,7 @@ as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line 
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.10`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.11`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
@@ -182,8 +182,8 @@ end" (in Polish "wraz z poprawkami dspace-iplweb 0.4.3 i front-endem
 dspace-plain 0.1.10"). `docker-compose.yml` gives plain the stack's version
 as `DSPACE_IPLWEB_VERSION`; plain knows its own. `CREDIT_VERSIONS=0` in
 `.env` leaves the versions out (apply with `make up`, recreates `plain`). The
-Angular frontend's credit has no versions. Needs the next
-dspace-plain-frontend release.
+Angular frontend's credit has no versions. Since dspace-iplweb 0.4.4
+(dspace-plain-frontend 0.1.11).
 
 ## The scheduled tasks panel with plain
 
