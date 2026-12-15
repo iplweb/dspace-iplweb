@@ -144,7 +144,7 @@ the unmodified upstream release tags, and everything below is added on top.
   serves the standard rules itself instead of a 502. Needs a dspace-plain
   image after 0.1.6 (field `dspace.cms.robots`, see
   [docs/site.md](docs/site.md#texts-administrators-edit-in-the-ui)).
-- **"Temporarily unavailable" page** while the web interface does not answer
+- **"Temporarily unavailable" page** (since 0.4.5) while the web interface does not answer
   (starting, restarting, down): the proxy shows a short Polish and English
   apology instead of an empty 502, with status 503 and `Retry-After`, so
   search engines keep their copy and come back later. `site/maintenance.html`
