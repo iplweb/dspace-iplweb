@@ -287,8 +287,9 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   hundreds of DSpace and UI settings by topic, starting with a short "most important" list.
   It keeps a snapshot of the configuration before each change, with diff and
   restore. It runs with a single `docker run` (see [docs/configurator.md](docs/configurator.md)).
-- **Versioned releases** of the whole stack, with multi-arch images
-  (`linux/amd64`, `linux/arm64`) on ghcr.io.
+- **Versioned releases** of the whole stack, with images for `linux/amd64`
+  on ghcr.io (0.4.0 and earlier also for `linux/arm64`; on arm64 hosts
+  `make build`).
 - **HTTPS out of the box** (Caddy) or behind your own proxy.
 - **Security headers on the web interface.** The proxy sends a
   Content-Security-Policy that keeps the interface's scripts, styles, fonts and
@@ -352,12 +353,13 @@ Rules:
 ## Installation
 
 Every release publishes ready-made images on the GitHub Container Registry,
-for `linux/amd64` and `linux/arm64`: `ghcr.io/iplweb/dspace-backend`,
+for `linux/amd64`: `ghcr.io/iplweb/dspace-backend`,
 `dspace-frontend`, `dspace-solr`, `dspace-cron` and `dspace-configurator`, tagged
 `<version>-dspace<DSpace version>` (also `<version>` and `latest`). The
 dspace-plain web interface (`FRONTEND=plain`, the default of a new `.env`) is
-published for `linux/amd64` only: on an arm64 host set `FRONTEND=angular`.
-Nothing has to be built:
+published for `linux/amd64` only as well. On an arm64 host set
+`FRONTEND=angular` and build the images with `make build` (releases after 0.4.0
+have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     git checkout v0.4.0  # a release tag, see Releases

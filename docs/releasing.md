@@ -1,7 +1,8 @@
 # Releasing
 
 A release publishes all five images of the stack on the GitHub Container
-Registry, for `linux/amd64` and `linux/arm64`:
+Registry, for `linux/amd64` only (0.4.0 and earlier were also built for
+`linux/arm64`; on an arm64 host build the images yourself with `make build`):
 
 | Image | Tags |
 |---|---|

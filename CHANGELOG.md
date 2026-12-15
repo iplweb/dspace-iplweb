@@ -6,6 +6,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Changed
+
+- Releases publish the images for `linux/amd64` only. The arm64 build job of
+  the release workflow is gone, which roughly halves the time to a release.
+  0.4.0 and earlier keep their arm64 images on ghcr.io. On an arm64 host set
+  `FRONTEND=angular` (as before, dspace-plain has no arm64 image) and build
+  the images with `make build` instead of `make pull`
+  ([Installation](docs/installation.md)).
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
