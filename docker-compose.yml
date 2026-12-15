@@ -4,7 +4,7 @@
 # VERSION and DSPACE_VERSION (make check-version verifies they agree).
 
 x-build-args: &build-args
-  STACK_VERSION: "0.4.5"
+  STACK_VERSION: "0.4.6"
   DSPACE_VERSION: "10.1"
 
 # DSpace configuration shared by the REST API and the cron (CLI) container.
@@ -66,7 +66,7 @@ services:
     networks: [dspacenet]
 
   solr:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-solr:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-solr:0.4.6-dspace10.1
     build:
       context: images/solr
       args:
@@ -84,7 +84,7 @@ services:
     networks: [dspacenet]
 
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.4.6-dspace10.1
     build:
       context: images/backend
       args:
@@ -119,7 +119,7 @@ services:
   # gives it one replica, 0 none ("docker compose up -d" starts or removes it).
   # Same image as the backend: DSpace's handle plugin reads the database.
   handle:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backend:0.4.6-dspace10.1
     deploy:
       replicas: ${HANDLE_SERVER_ENABLED:-0}
     restart: unless-stopped
@@ -163,7 +163,7 @@ services:
     extends:
       file: frontend-choice.yml
       service: angular-${FRONTEND:-angular}
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-frontend:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-frontend:0.4.6-dspace10.1
     build:
       context: images/frontend
       args:
@@ -201,7 +201,7 @@ services:
     extends:
       file: frontend-choice.yml
       service: plain-${FRONTEND:-angular}
-    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.15}
+    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.16}
     restart: unless-stopped
     stop_grace_period: 20s
     environment:
@@ -227,7 +227,7 @@ services:
       # CREDIT_VERSIONS=0 in .env leaves them out. DSPACE_IPLWEB_VERSION is
       # this release (make check-version keeps it equal to VERSION).
       - CREDIT_VERSIONS=${CREDIT_VERSIONS:-1}
-      - DSPACE_IPLWEB_VERSION=0.4.5
+      - DSPACE_IPLWEB_VERSION=0.4.6
       # The UI settings of the Angular frontend that plain reads under another
       # name (empty = plain's default).
       - PAGE_SIZE=${DSPACE_SEARCH_PAGESIZE:-}
@@ -314,7 +314,7 @@ services:
         aliases: [ui]
 
   cron:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.4.6-dspace10.1
     build:
       context: images/cron
       additional_contexts:
@@ -355,7 +355,7 @@ services:
   # Angular sessions are checked with DSpace directly, dspace-plain sessions
   # by asking plain (PLAIN_SESSION_URL, inside the network; docs/cronicle.md).
   cron-auth:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-cron:0.4.6-dspace10.1
     restart: unless-stopped
     entrypoint: ["node", "/opt/cronicle-sso/cronicle-sso.js"]
     environment:
@@ -409,7 +409,7 @@ services:
 
   # Settings editor for .env (make configure). Not started by "up": tools profile.
   configurator:
-    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-configurator:0.4.5-dspace10.1
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-configurator:0.4.6-dspace10.1
     build:
       context: images/configurator
       additional_contexts:

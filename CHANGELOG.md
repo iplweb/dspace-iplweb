@@ -6,6 +6,19 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-15
+
+### Changed
+
+- dspace-plain-frontend 0.1.16 (was 0.1.15): on the profile page
+  (`/profile`) the groups of a collection or community read as the role and
+  the collection's name, linked ("Redaktorzy (akceptacja, odrzucenie,
+  poprawa metadanych) — kolekcja Monografie") instead of
+  `COLLECTION_<uuid>_WORKFLOW_ROLE_editor`; Polish for the texts
+  dspace-angular's translation leaves in English ("The submission is
+  invalid, check missing fields", "Save and return", the import dialogs…);
+  the user menu's "Log out" in the menu's colours.
+
 ## [0.4.5] - 2026-12-15
 
 ### Added
