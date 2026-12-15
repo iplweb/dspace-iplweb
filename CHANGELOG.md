@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
 ### Added
 
 - Statistics with a world map (FRONTEND=plain, dspace-plain-frontend PR 29):
@@ -132,6 +134,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   144 dpi, flattened), up to 600 × 800 px instead of PDFBox at 175 × 175 px,
   which were blurry and unreadable. The backend image now has ImageMagick and
   Ghostscript. Existing thumbnails are replaced by `dspace filter-media -f`.
+
+- dspace-plain-frontend 0.1.7 (`PLAIN_VERSION`, `PLAIN_IMAGE`): robots.txt
+  edited by administrators, the same header on every page, full record as a
+  table, metadata, keywords and quick search in the page's language, "Popular"
+  keywords from the repository's data (never visitors' searches), DOI under
+  the abstract, BPP and ORCID links for authors with authority keys, news
+  entries kept off the lists, page width steps and a large top bar for the
+  portal, statistics with a world map and Poland / Europe / World views, and a
+  result thumbnail that links to the item (dspace-plain-frontend PR 11–34).
 
 - dspace-plain-frontend 0.1.6 (`PLAIN_VERSION`, `PLAIN_IMAGE`): submission form
   labels, hints and list entries in the interface language; portal plugin
