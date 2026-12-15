@@ -44,9 +44,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
-- dspace-plain-frontend 0.1.14 (was 0.1.11): the home page editor
-  (`PORTAL_EDITOR`, `content` for the content only), more counters, and the
-  changes of 0.1.12 and 0.1.13.
+- dspace-plain-frontend 0.1.15 (was 0.1.11): the home page editor
+  (`PORTAL_EDITOR`, `content` for the content only), more counters; browsing
+  by date: a year shows that year only, the "from–to" lists offer the years
+  that have items (also the Date filter of the search); and the changes of
+  0.1.12 and 0.1.13.
 
 ## [0.4.4] - 2026-12-15
 
