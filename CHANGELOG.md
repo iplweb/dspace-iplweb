@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-15
+
 ### Fixed
 
 - OAI-PMH `oai_openaire` (`/server/oai/openaire4`): records valid against the
