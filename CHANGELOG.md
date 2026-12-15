@@ -6,14 +6,19 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-15
+
 ### Added
 
 - Versions in the footer credit (dspace-plain): "with dspace-iplweb 0.4.3
   improvements and the dspace-plain 0.1.10 front end". On by default;
   `CREDIT_VERSIONS=0` in `.env` leaves them out. The plain service gets the
   stack's version as `DSPACE_IPLWEB_VERSION` (`make check-version` keeps it
-  equal to `VERSION`). Needs the next dspace-plain-frontend release. See
-  docs/frontend.md#versions-in-the-footer.
+  equal to `VERSION`). See docs/frontend.md#versions-in-the-footer.
+
+### Changed
+
+- dspace-plain-frontend 0.1.11.
 
 ## [0.4.3] - 2026-12-15
 
