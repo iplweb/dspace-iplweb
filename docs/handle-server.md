@@ -90,6 +90,9 @@ What deliberately stays as in standard DSpace:
   handles as upstream. The mode is for `FRONTEND=plain`.
 - **The stored metadata**: `dc.identifier.uri` still holds the handle
   address in the database; the mode changes what is shown, not what is stored.
+  Editors see it in plain's metadata editor (raw values, so that saving keeps
+  them), and the curation form keeps its *Handle* field (DSpace's curation
+  tasks take a handle).
 
 Switching it on:
 
