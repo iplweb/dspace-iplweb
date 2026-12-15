@@ -90,7 +90,7 @@ secrets reach it). `docker-compose.yml` passes what it needs:
 | share, follow, cite, news | `DSPACE_SHAREBUTTON_ENABLED`, `DSPACE_FOLLOW_ENABLED`, `DSPACE_FOLLOW_RSSICON`, `DSPACE_CITATIONEXPORT_ENABLED`, `…_STYLES`, `…_DEFAULTSTYLE`, `DSPACE_HOMEPAGE_NEWS_PAGESIZE` (same names) |
 | error reporting | `SENTRY_DSN`, `SENTRY_DSN_FRONTEND`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` ([Error reporting](error-reporting.md)) |
 | `BPP_URL` | the same name: authors with a `bpp:` authority key link to their BPP page ([Configuration](configuration.md#authors-with-authority-keys-bpp)) |
-| `HANDLE_INTERNAL_ONLY` | the same name: `1` = no handles shown to people, items cited by DOI or `/items/<uuid>` ([Handles internal only](handle-server.md#handles-internal-only); needs the next dspace-plain-frontend release) |
+| `HANDLE_INTERNAL_ONLY` | the same name: `1` = no handles shown to people, items cited by DOI or `/items/<uuid>` ([Handles internal only](handle-server.md#handles-internal-only)) |
 | `HIDE_RESULT_ABSTRACTS` | the same name: `off`, `collections` or `all` ([Abstracts in result lists](#abstracts-in-result-lists)) |
 | `STATISTICS_SOLR` | the same name, default `http://solr:8983/solr` (the stack's Solr): `/statistics` shows the countries, with a world map, and cities of the whole repository from the statistics core, which DSpace's usage reports do not give for the Site. `STATISTICS_SOLR=` (empty) in `.env` leaves them out |
 | `TRUST_PROXY` | `private` (Caddy, on the stack's network) |
@@ -105,7 +105,7 @@ as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line 
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.7`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.8`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so

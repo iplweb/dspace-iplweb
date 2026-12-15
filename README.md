@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.4.0 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.4.1 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -183,8 +183,8 @@ the unmodified upstream release tags, and everything below is added on top.
   [docs/configuration.md](docs/configuration.md#authors-with-authority-keys-bpp)).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
-- **Result lists without abstracts** (dspace-plain; in development, needs the
-  next dspace-plain-frontend release): `HIDE_RESULT_ABSTRACTS=collections`
+- **Result lists without abstracts** (dspace-plain, since 0.4.1):
+  `HIDE_RESULT_ABSTRACTS=collections`
   leaves the abstract out of the result cards of community and collection
   pages, `all` out of every result list (search, browse, home page); title,
   authors, date, publisher and cover stay, and item pages keep the abstract.
@@ -228,8 +228,7 @@ the unmodified upstream release tags, and everything below is added on top.
   sites are unchanged. Own templates in `site/dspace-config/emails/` still win
   (see [docs/configuration.md](docs/configuration.md#e-mails)).
 - **Handles internal only** (`HANDLE_INTERNAL_ONLY=1`, for repositories that
-  cite their works by DOI; in development, needs the next
-  dspace-plain-frontend release, `FRONTEND=plain`). Visitors and editors see
+  cite their works by DOI; since 0.4.1, `FRONTEND=plain`). Visitors and editors see
   no handle anywhere: no `/handle/<prefix>/<n>` or `hdl.handle.net` URI on
   item, community and collection pages, never a `123456789/…`. Citation
   export, share buttons and Signposting `cite-as` in the pages give the DOI,
@@ -385,7 +384,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.4.0  # a release tag, see Releases
+    git checkout v0.4.1  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -402,7 +401,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.0-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.1-dspace10.1
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it
