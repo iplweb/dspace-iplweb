@@ -204,6 +204,9 @@ _PREFIX_RULES = (
     # Abstracts in result lists: only the plain interface reads it
     # (docs/frontend.md#abstracts-in-result-lists).
     (("HIDE_RESULT_ABSTRACTS",), ("plain",)),
+    # Default order of community and collection pages: only the plain
+    # interface reads it (docs/frontend.md#order-of-community-and-collection-pages).
+    (("COLLECTION_SORT",), ("plain",)),
 )
 
 
