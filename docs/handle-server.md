@@ -96,8 +96,8 @@ What deliberately stays as in standard DSpace:
 
 Switching it on:
 
-1. a stack release whose plain image is newer than dspace-plain-frontend
-   0.1.7 (or `PLAIN_IMAGE` set to such a release);
+1. dspace-iplweb 0.4.1 or later (dspace-plain-frontend 0.1.8 or later, also
+   when `PLAIN_IMAGE` is set);
 2. in `.env`: `HANDLE_INTERNAL_ONLY=1` and `HANDLE_SERVER_ENABLED=0`;
 3. `make up` (recreates `backend`, `cron` and `plain`; the configurator does
    the same when the setting is saved there);
