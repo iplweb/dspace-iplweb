@@ -6,6 +6,23 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Home page editor (dspace-plain's portal, Admin > Home page): every part of
+  the home page as a form, texts in Polish and English, the collection cards
+  with icons and order, the counters with own labels and minimums; a live
+  preview of the draft; publishing to the Site (`dspace.cms.portal`) shows at
+  once, without a restart; earlier versions kept (`dspace.cms.portal-history`)
+  and can be restored. `site/portal.json` stays the default while nothing is
+  published.
+- More counters on the portal home page: people online now (counted in
+  plain's memory, no cookies, nothing stored), downloads and item views (this
+  year and in total, from the statistics Solr: `PORTAL_SOLR`), new items this
+  year and in the last 30 days, number of collections.
+- Metadata fields `dspace.cms.portal` and `dspace.cms.portal-history`
+  (`iplweb-cms-types.xml`, loaded at start: existing installations get them on
+  upgrade).
+
 ### Fixed
 
 - The sitemaps that robots.txt points at (`/server/sitemaps/sitemap_index.xml`)

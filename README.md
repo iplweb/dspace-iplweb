@@ -212,6 +212,19 @@ the unmodified upstream release tags, and everything below is added on top.
   przez Microsoft 365"), on the login page and in the header menu. Only the
   button's text changes; login itself works as upstream
   ([docs/frontend.md](docs/frontend.md#text-of-the-oidc-login-button)).
+- **Home page editor** (dspace-plain's portal home page, in development):
+  Administration > Home page edits every part of the home page in the
+  browser: texts in each language (banner, chips, counters, cards, boxes,
+  top bar, menu, footer), which parts show, the collection cards' icons and
+  order, the counters (new ones: people online now, downloads and views,
+  new items, collections) with own labels; a live preview of the draft, then
+  Publish; earlier versions can be restored. Stored on the Site object
+  (`dspace.cms.portal`, history on the Administrator group), shown at once
+  without a restart; `site/portal.json` stays the default. Two metadata
+  fields more in the registry file; the database schema, REST API and
+  OAI-PMH are the same. "Online now" is counted in plain's memory from a
+  salted hash of address and browser (no cookie, nothing stored)
+  ([docs/frontend.md](docs/frontend.md#home-page-editor)).
 - **Phone menu** (dspace-plain's portal header, since 0.4.3): with
   `"phone": "menu"` in the `nav` part of `site/portal.json` the header on a
   phone is one row (logo, a search button, a menu button); the menu opens

@@ -286,6 +286,13 @@ services:
       # Own text of the "Log in with OIDC" button, e.g. pl=Zaloguj przez
       # Microsoft 365|en=Log in with Microsoft 365 (docs/frontend.md#text-of-the-oidc-login-button).
       - LOGIN_LABEL_OIDC
+      # The home page editor (Admin > Home page, iplweb-portal): on by default;
+      # false hides it (site/portal.json alone), content = without the look
+      # settings. PORTAL_SOLR: the statistics
+      # Solr of the portal's download and view counters; a server setting, the
+      # settings edited in the UI cannot change it. Empty in .env = off.
+      - PORTAL_EDITOR
+      - PORTAL_SOLR=${PORTAL_SOLR-http://solr:8983/solr}
       # The stack's Solr: /statistics shows the countries (with a world map)
       # and cities of the whole repository from its statistics core (DSpace's
       # reports have none for the Site). Empty in .env = off.
