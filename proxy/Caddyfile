@@ -72,8 +72,17 @@
 	# administrators edit in Site texts, else its standard rules). While the
 	# interface does not answer (not started yet, restarting, down), robots
 	# get these standard rules instead of a 502, so a short outage never reads
-	# as "crawl nothing" or as a broken file. Only robots.txt: other requests
-	# keep Caddy's own error.
+	# as "crawl nothing" or as a broken file.
+	#
+	# Pages of the web interface get a "temporarily unavailable" page instead of
+	# Caddy's empty 502: proxy/maintenance/maintenance.html, or
+	# site/maintenance.html when the installation has one (self-contained: no
+	# stylesheet, image or script from the interface, which is down). Status
+	# 503 with Retry-After, so search engines (Google Scholar too) keep their
+	# copy and come back instead of indexing the apology. GET/HEAD only. The
+	# REST API, OAI-PMH, /mcp, /cronicle and OAuth discovery keep the plain
+	# error: harvesters and scripts need the status, not an HTML page. Each
+	# handle rewrites to one fixed file, so no request path reaches the disk.
 	handle_errors 502 503 504 {
 		@robots_fallback path /robots.txt
 		handle @robots_fallback {
@@ -86,6 +95,33 @@ Disallow: /statistics/
 
 Sitemap: {$DSPACE_PUBLIC_URL}/server/sitemaps/sitemap_index.xml
 ` 200
+		}
+
+		@maintenance_page {
+			method GET HEAD
+			not path /server /server/* /mcp /mcp/* /.well-known/* /cronicle /cronicle/* /_iplweb/*
+		}
+		handle @maintenance_page {
+			import ui_security_headers
+			header Content-Type "text/html; charset=utf-8"
+			header Cache-Control "no-store"
+			header Retry-After "120"
+			@site_maintenance file {
+				root /site
+				try_files /maintenance.html
+			}
+			route @site_maintenance {
+				root * /site
+				rewrite * /maintenance.html
+				file_server {
+					status 503
+				}
+			}
+			root * /srv/maintenance
+			rewrite * /maintenance.html
+			file_server {
+				status 503
+			}
 		}
 	}
 

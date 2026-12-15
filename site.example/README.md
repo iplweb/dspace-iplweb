@@ -2,7 +2,7 @@
 
 This directory holds content that belongs to one installation rather than to the
 images: logo, icons, texts, licence, extra CSS and configuration files. It is
-mounted read-only into the frontend, backend and cron containers and applied at
+mounted read-only into the frontend, backend, cron and proxy containers and applied at
 every container start. After changing a file, restart the service:
 
     docker compose restart frontend          # branding/, css/, i18n/, texts/, ui/
@@ -41,5 +41,6 @@ copies it into the UI again, overwriting the UI text (docs/site.md).
 | `license/default.license` | deposit licence shown at submission | backend, cron |
 | `license/default_<lang>.license` | deposit licence for one UI language | backend, cron |
 | `dspace-config/<path>` | replaces `/dspace/config/<path>` (local.cfg, emails/…, submission-forms.xml) | backend, cron |
+| `maintenance.html` | "temporarily unavailable" page while the web interface is down (`.example` here: copy to use) | proxy |
 
 Full description: `docs/site.md` in the stack repository.

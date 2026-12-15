@@ -455,6 +455,10 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # "Temporarily unavailable" page while the web interface is down
+      # (proxy/Caddyfile, handle_errors); site/maintenance.html replaces it.
+      - ./proxy/maintenance:/srv/maintenance:ro
+      - ${SITE_DIR:-./site}:/site:ro
       - caddy_data:/data
       - caddy_config:/config
     # frontend and plain: only the one chosen with FRONTEND runs (as "ui").

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Przerwa techniczna · Temporarily unavailable</title>
+<!--
+  Shown by the proxy (proxy/Caddyfile, handle_errors) while the web interface
+  does not answer, with status 503 and Retry-After. Self-contained on purpose:
+  the interface that would serve stylesheets, fonts or the logo is down, and the
+  UI Content-Security-Policy allows no outside origins (inline <style> and
+  data: images are fine, scripts are not). site/maintenance.html replaces it.
+-->
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #4a5263; --rule: #d5d9e0; --link: #1a56b0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --card: #1e232b; --text: #e8ebf0; --muted: #b4bbc8; --rule: #39404c; --link: #8ab4f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 36rem; width: 100%; background: var(--card); border: 1px solid var(--rule); border-radius: .75rem; padding: 2rem 2.25rem; }
+  h1 { font-size: 1.45rem; line-height: 1.3; margin: 0 0 .75rem; }
+  p { margin: 0 0 .75rem; }
+  .muted { color: var(--muted); }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 1.5rem 0; }
+  a { color: var(--link); }
+</style>
+</head>
+<body>
+<main>
+  <section lang="pl">
+    <h1>Przepraszamy, repozytorium jest chwilowo niedostępne</h1>
+    <p>Trwają prace techniczne albo usuwamy usterkę. Strona powinna wrócić za kilka minut.</p>
+    <p class="muted">Spróbuj <a href="">odświeżyć stronę</a> za chwilę.</p>
+  </section>
+  <hr>
+  <section lang="en">
+    <h1>Sorry, the repository is temporarily unavailable</h1>
+    <p>We are carrying out maintenance or fixing a fault. The site should be back in a few minutes.</p>
+    <p class="muted">Please <a href="">reload the page</a> in a moment.</p>
+  </section>
+</main>
+</body>
+</html>
