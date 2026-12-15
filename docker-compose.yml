@@ -271,6 +271,10 @@ services:
       # Abstracts in result lists: off (default), collections (not on community
       # and collection pages) or all (docs/frontend.md#abstracts-in-result-lists).
       - HIDE_RESULT_ABSTRACTS
+      # Order of community and collection pages without ?sort=: default
+      # dc.date.accessioned,DESC (date added), e.g. dc.date.issued,DESC
+      # (docs/frontend.md#order-of-community-and-collection-pages).
+      - COLLECTION_SORT
       # The stack's Solr: /statistics shows the countries (with a world map)
       # and cities of the whole repository from its statistics core (DSpace's
       # reports have none for the Site). Empty in .env = off.

@@ -6,6 +6,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Order of community and collection pages (dspace-plain):
+  `COLLECTION_SORT=dc.date.issued,DESC` lists their items by publication
+  date, newest first, when the visitor has not chosen an order; any sort
+  option of the discovery configuration works (e.g. `dc.title,ASC`). Default
+  `dc.date.accessioned,DESC` (date added), as before. The page's sort menu
+  shows it and still changes it. Configurator *Search*; passed to the plain
+  service, which `make up` recreates. Needs the next dspace-plain-frontend
+  release. See docs/frontend.md#order-of-community-and-collection-pages.
+
 ## [0.4.1] - 2026-12-15
 
 ### Added

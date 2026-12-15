@@ -205,6 +205,11 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "websvc.opensearch.enable"),
             F(FRONTEND, "browseBy.showThumbnails"),
             F(BACKEND, "sitemap.cron"),
+            F(
+                STACK,
+                "COLLECTION_SORT",
+                choices=("dc.date.accessioned,DESC", "dc.date.issued,DESC", "dc.title,ASC"),
+            ),
         ),
     ),
     Group(
@@ -460,7 +465,7 @@ _STACK_RULES = (
     (re.compile(r"^(TZ|FRONTEND|PLAIN_\w+)$"), "general"),
     (re.compile(r"^(HANDLE_\w+|AUTHOR_AUTHORITY_KEYS|BPP_URL)$"), "identifiers"),
     (re.compile(r"^(SITE_DIR|HIDE_RESULT_ABSTRACTS)$"), "appearance"),
-    (re.compile(r"^SUBJECT_VOCABULARY$"), "search"),
+    (re.compile(r"^(SUBJECT_VOCABULARY|COLLECTION_SORT)$"), "search"),
     (re.compile(r"^ADMIN_\w+$"), "accounts"),
     (re.compile(r"^(UI_(DEFAULT_)?LANGUAGES?|MAIL_LANGUAGE)$"), "languages"),
     (re.compile(r"^(\w+_JAVA_OPTS|UI_INSTANCES|\w+_MEM_LIMIT|\w+_CPU_LIMIT)$"), "resources"),

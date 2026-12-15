@@ -191,6 +191,14 @@ the unmodified upstream release tags, and everything below is added on top.
   Default `off`, as upstream. Only what the pages show changes: the REST API
   and OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#abstracts-in-result-lists)).
+- **Order of community and collection pages** (dspace-plain; in development,
+  needs the next dspace-plain-frontend release): `COLLECTION_SORT` lists their
+  items by another sort option than the date added, e.g.
+  `dc.date.issued,DESC` = publication date, newest first. The sort menu still
+  changes it; default `dc.date.accessioned,DESC`, as upstream. Only the order
+  the pages ask for changes: the REST API, the discovery configuration and
+  OAI-PMH are the same
+  ([docs/frontend.md](docs/frontend.md#order-of-community-and-collection-pages)).
 
 - **Cite** on item pages: the reference in APA, MLA, Chicago, Harvard, IEEE,
   Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for
