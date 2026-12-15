@@ -170,8 +170,8 @@ Texts by language are separated by `|`; one text without `lang=` is used for
 every language; a language left out, and an empty value, keep "Log in with
 OIDC". Apply with `make up` (recreates `plain`). Only dspace-plain has it (in
 the Angular frontend the text is the translation key `login.form.oidc` in
-`site/i18n/<lang>.json`), and it needs the dspace-plain-frontend release after
-0.1.9.
+`site/i18n/<lang>.json`), since dspace-iplweb 0.4.3 (dspace-plain-frontend
+0.1.10).
 
 ## The scheduled tasks panel with plain
 
