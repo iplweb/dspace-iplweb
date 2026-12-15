@@ -26,7 +26,8 @@ A complete backup also needs:
 - optionally `solr_data` (search indexes can be rebuilt with
   `index-discovery -b`, but **usage statistics live only in Solr**), and
   `cronicle_data` (task history and changes made in the panel), `mcp_data`
-  (MCP grants and the audit log of writes).
+  (MCP grants and the audit log of writes). `sitemaps` needs no backup:
+  DSpace makes the sitemaps again nightly, and at start when there are none.
 
 Restore: `docker compose stop backend cron`, then
 `docker compose exec -T db pg_restore -U dspace -d dspace --clean --if-exists < backups/….dump`,
