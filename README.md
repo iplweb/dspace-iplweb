@@ -144,6 +144,13 @@ the unmodified upstream release tags, and everything below is added on top.
   serves the standard rules itself instead of a 502. Needs a dspace-plain
   image after 0.1.6 (field `dspace.cms.robots`, see
   [docs/site.md](docs/site.md#texts-administrators-edit-in-the-ui)).
+- **"Temporarily unavailable" page** while the web interface does not answer
+  (starting, restarting, down): the proxy shows a short Polish and English
+  apology instead of an empty 502, with status 503 and `Retry-After`, so
+  search engines keep their copy and come back later. `site/maintenance.html`
+  replaces the text. The REST API, OAI-PMH and `/mcp` keep their plain error
+  for harvesters and scripts
+  ([docs/site.md](docs/site.md#temporarily-unavailable-page)).
 - **Statistics pages readable in every theme.** Standard DSpace paints white
   table rows under dark themes; here they follow the theme.
 - **Statistics with a world map** (dspace-plain): countries coloured by their

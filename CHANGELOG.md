@@ -24,6 +24,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Metadata fields `dspace.cms.portal` and `dspace.cms.portal-history`
   (`iplweb-cms-types.xml`, loaded at start: existing installations get them on
   upgrade).
+- "Temporarily unavailable" page: while the web interface does not answer
+  (502/503/504 from it), the proxy answers its pages (GET/HEAD) with a short
+  Polish and English apology, status 503, `Retry-After: 120` and
+  `Cache-Control: no-store`, instead of Caddy's empty 502. Default page
+  `proxy/maintenance/maintenance.html`; `site/maintenance.html` replaces it
+  (self-contained HTML: the interface that would serve its styles and images
+  is down). `/server` (REST, OAI-PMH), `/mcp`, `/cronicle` and other methods
+  keep the plain error. The proxy now mounts `site/` read-only. See
+  docs/site.md#temporarily-unavailable-page.
 
 ### Fixed
 
