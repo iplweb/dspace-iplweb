@@ -100,7 +100,7 @@ shows as **Private** on <https://github.com/orgs/iplweb/packages>, open it →
 and check under *Manage Actions access* that `dspace-iplweb` has the *Write*
 role.
 
-Check anonymously, e.g. `docker logout ghcr.io; docker pull ghcr.io/iplweb/dspace-configurator:0.4.2-dspace10.1`;
+Check anonymously, e.g. `docker logout ghcr.io; docker pull ghcr.io/iplweb/dspace-configurator:0.4.3-dspace10.1`;
 a private package answers `denied`.
 
 ## When a release fails
