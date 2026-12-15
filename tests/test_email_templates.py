@@ -8,7 +8,10 @@
 - apply-site.sh makes the translations the templates DSpace falls back to when
   MAIL_LANGUAGE (else default.locale) is pl, keeps upstream's for English sites
   and for MAIL_LANGUAGE=en, keeps an installation's own template, and restores
-  upstream's when the setting goes away.
+  upstream's when the setting goes away;
+- with HANDLE_INTERNAL_ONLY=1 (site-env.sh: iplweb.handle.internal-only) the
+  templates that get the item's handle leave it out
+  (docs/handle-server.md#handles-internal-only).
 
 The upstream side is tests/fixtures/dspace-10.1-emails.json, made from the
 release tag in a DSpace checkout:
@@ -42,6 +45,18 @@ SUBJECT = re.compile(r"^#set\(\s*\$subject\s*=\s*(['\"])(.*)\1\s*\)\s*$", re.M)
 # Local variables a translation may add (doi_maintenance_error_pl: the
 # English action words of DOIOrganiser, translated).
 EXTRA_REFERENCES = {"operation"}
+# Configuration keys a translation may read besides upstream's: handles
+# internal only (HANDLE_INTERNAL_ONLY, docs/handle-server.md#handles-internal-only)
+# and the repository's address said instead of the handle (both in
+# message.templates.allowed-config, the first added by the Dockerfile).
+INTERNAL_ONLY_KEY = "iplweb.handle.internal-only"
+EXTRA_CONFIG = {INTERNAL_ONLY_KEY, "dspace.ui.url"}
+# The templates that get the item's handle (the parameter) and leave it out
+# with HANDLE_INTERNAL_ONLY=1; request_item.admin keeps it (to administrators,
+# the only identifier DSpace passes there).
+HANDLE_PARAMS = {"submit_archive": 2, "request_item.granted": 1, "request_item.granted_token": 1,
+                 "request_item.rejected": 1, "request_item.author": 3}
+INTERNAL_ONLY_IF = "#if( \"$!config.get('iplweb.handle.internal-only')\" != \"true\" )"
 
 
 def strip_comments(text):
@@ -96,7 +111,8 @@ class PolishTemplatesTest(unittest.TestCase):
             with self.subTest(name=name):
                 pl = describe(read(os.path.join(EMAILS, name + "_pl")))
                 self.assertEqual(pl["params"], up["params"])
-                self.assertEqual(pl["config"], up["config"])
+                self.assertTrue(set(up["config"]) <= set(pl["config"]), pl["config"])
+                self.assertEqual(set(pl["config"]) - set(up["config"]) - EXTRA_CONFIG, set())
                 self.assertEqual(set(pl["references"]) - EXTRA_REFERENCES, set(up["references"]))
 
     def test_subject_translated(self):
@@ -131,6 +147,23 @@ class PolishTemplatesTest(unittest.TestCase):
         doi = read(os.path.join(EMAILS, "doi_maintenance_error_pl"))
         for action in ("Register", "Reserve", "Update"):
             self.assertIn('"$params[0]" == "{}"'.format(action), doi)
+
+    def test_handle_left_out_when_internal_only(self):
+        for name in sorted(self.upstream):
+            with self.subTest(name=name):
+                body = strip_comments(read(os.path.join(EMAILS, name + "_pl")))
+                if name not in HANDLE_PARAMS:
+                    self.assertNotIn(INTERNAL_ONLY_KEY, body)
+                    continue
+                # every use of the handle parameter is inside the condition
+                param = "${{params[{}]}}".format(HANDLE_PARAMS[name])
+                self.assertIn(INTERNAL_ONLY_IF, body)
+                outside = re.sub(re.escape(INTERNAL_ONLY_IF) + r".*?#(?:else|end)", "", body, flags=re.S)
+                self.assertNotIn(param, outside)
+                self.assertIn(param, body)
+        archive = strip_comments(read(os.path.join(EMAILS, "submit_archive_pl")))
+        self.assertIn("#else\n", archive)
+        self.assertIn("${config.get('dspace.ui.url')}", archive.split("#else")[1])
 
     def test_header_comments_kept(self):
         # the parameter documentation of upstream's header stays (in English)
@@ -245,6 +278,30 @@ class MailLanguageTest(unittest.TestCase):
         result = self.run_script(MAIL_LANGUAGE="polski!")
         self.assert_upstream()
         self.assertIn("is not a language code", result.stderr)
+
+
+@unittest.skipUnless(shutil.which("bash"), "bash is not available")
+class InternalOnlyEnvTest(unittest.TestCase):
+    """site-env.sh: HANDLE_INTERNAL_ONLY -> iplweb.handle.internal-only (read by the templates)."""
+
+    def key(self, **env):
+        full = {"PATH": os.environ["PATH"], "GEOIP_SOURCE": "off"}
+        full.update(env)
+        script = ". {}; printf '%s' \"${{iplweb__P__handle__P__internal__D__only-unset}}\"".format(
+            os.path.join(REPO, "images", "backend", "site-env.sh"))
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=full,
+                              check=True, timeout=30).stdout
+
+    def test_mapping(self):
+        for value in ("1", "true", "YES", " on "):
+            with self.subTest(value=value):
+                self.assertEqual(self.key(HANDLE_INTERNAL_ONLY=value), "true")
+        for value in ("0", "false", "no", ""):
+            with self.subTest(value=value):
+                self.assertEqual(self.key(HANDLE_INTERNAL_ONLY=value), "unset")
+        self.assertEqual(self.key(), "unset")
+        # an explicit key in .env wins
+        self.assertEqual(self.key(HANDLE_INTERNAL_ONLY="1", iplweb__P__handle__P__internal__D__only="false"), "false")
 
 
 class EntrypointOrderTest(unittest.TestCase):

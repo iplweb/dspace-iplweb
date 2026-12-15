@@ -5,17 +5,24 @@
 ## {1}  Name of collection
 ## {2}  handle
 ##
+## dspace-iplweb: with HANDLE_INTERNAL_ONLY=1 (iplweb.handle.internal-only,
+## docs/handle-server.md#handles-internal-only) the handle is left out.
 #set($subject = "${config.get('dspace.name')}: zgłoszenie zatwierdzone i zarchiwizowane")
 
 Zgłoszona pozycja: ${params[0]}
 
 Kolekcja: ${params[1]}
 
+#if( "$!config.get('iplweb.handle.internal-only')" != "true" )
 Zgłoszenie zostało przyjęte i zarchiwizowane w serwisie ${config.get('dspace.name')}
 i otrzymało następujący identyfikator:
 ${params[2]}
 
 Prosimy używać tego identyfikatora przy cytowaniu.
+#else
+Zgłoszenie zostało przyjęte i zarchiwizowane w serwisie ${config.get('dspace.name')}.
+Pozycja jest już dostępna w repozytorium: ${config.get('dspace.ui.url')}
+#end
 
 Serdecznie dziękujemy!
 

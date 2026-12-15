@@ -263,6 +263,7 @@ GROUPS: tuple[Group, ...] = (
         (
             F(BACKEND, "handle.prefix"),
             F(STACK, "HANDLE_SERVER_ENABLED", choices=("0", "1")),
+            F(STACK, "HANDLE_INTERNAL_ONLY", choices=("0", "1")),
             F(STACK, "HANDLE_PUBLIC_ADDRESS"),
             F(STACK, "HANDLE_PORT"),
             F(STACK, "HANDLE_HTTP_PORT"),

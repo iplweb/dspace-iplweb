@@ -161,6 +161,11 @@ version first: `docker compose cp backend:/dspace/config/emails/submit_task_pl
 site/dspace-config/emails/`. Apply with `make up` (recreates `backend` and
 `cron`).
 
+With `HANDLE_INTERNAL_ONLY=1` the Polish templates that DSpace gives the item's
+handle (`submit_archive`, `request_item.author`, `request_item.granted`,
+`request_item.granted_token`, `request_item.rejected`) leave it out; upstream's
+English ones do not ([Handles internal only](handle-server.md#handles-internal-only)).
+
 ## Usage statistics: country and city (GeoIP)
 
 DSpace puts a country and city on every view and download it records in the

@@ -78,6 +78,13 @@ RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' spring/api/core
         dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace.cfg
+# dspace-iplweb: handles internal only (docs/handle-server.md#handles-internal-only):
+# the e-mail templates may read iplweb.handle.internal-only (set by
+# site-env.sh from HANDLE_INTERNAL_ONLY), added to the keys upstream passes them.
+RUN grep -qx 'message.templates.allowed-config = mail.admin.name' dspace.cfg \
+    && sed -i 's|^message.templates.allowed-config = mail.admin.name$|&\nmessage.templates.allowed-config = iplweb.handle.internal-only|' \
+        dspace.cfg \
+    && [ "$(grep -cx 'message.templates.allowed-config = iplweb.handle.internal-only' dspace.cfg)" = 1 ]
 # dspace-iplweb: thumbnails made by ImageMagick (first page of a PDF rendered
 # by Ghostscript at 144 dpi, flattened on white) instead of PDFBox and the
 # Java JPEG filter, and up to 600 x 800 px instead of 175 x 175: upstream's are

@@ -9,13 +9,17 @@
 ##  {3} name of the grantor
 ##  {4} email address of the grantor (unused)
 ##  {5} custom message sent by the grantor.
+## dspace-iplweb: with HANDLE_INTERNAL_ONLY=1 (iplweb.handle.internal-only,
+## docs/handle-server.md#handles-internal-only) the handle URL {1} is left out.
 #set($subject = 'Prośba o kopię dokumentu o ograniczonym dostępie została spełniona')
 Szanowna Pani / Szanowny Panie (${params[0]}),
 
 prośba o kopię plików poniższego dokumentu została zaakceptowana przez: ${params[3]}. Żądane pliki są załączone do tej wiadomości.
 
     ${params[2]}
+#if( "$!config.get('iplweb.handle.internal-only')" != "true" )
     ${params[1]}
+#end
 #if( $params[5] )
 
 Dodatkowa wiadomość od: ${params[3]}

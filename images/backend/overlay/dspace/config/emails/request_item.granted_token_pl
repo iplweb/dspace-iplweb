@@ -11,6 +11,8 @@
 ##  {5} custom message sent by the grantor.
 ##  {6} URL of the requested Item including the secure access token
 ##  {7} expiration date of the granted access (timestamp, formatted in requestitem.cfg)
+## dspace-iplweb: with HANDLE_INTERNAL_ONLY=1 (iplweb.handle.internal-only,
+## docs/handle-server.md#handles-internal-only) the handle URL {1} is left out.
 #set($subject = 'Prośba o kopię dokumentu o ograniczonym dostępie została spełniona')
 Szanowna Pani / Szanowny Panie (${params[0]}),
 
@@ -19,7 +21,9 @@ prośba o kopię plików poniższego dokumentu została zaakceptowana. Poniższy
 Bezpieczny link: ${params[6]}
 
     ${params[2]}
+#if( "$!config.get('iplweb.handle.internal-only')" != "true" )
     ${params[1]}
+#end
 
 #if( $params[7] )
 
