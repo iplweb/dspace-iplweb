@@ -1,4 +1,4 @@
-dspace-iplweb: DSpace/dspace-angular commit b14f07cd8 (branch profile-roles,
+dspace-iplweb: DSpace/dspace-angular commit f20a096c8 (branch profile-roles,
 against main / 11.0-next; not sent upstream yet), applies unchanged to the
 dspace-10.1 tag. Left out: the unit tests (group-role.utils.spec.ts,
 profile-page-groups.component.spec.ts, profile-page.component.spec.ts).
@@ -222,7 +222,7 @@ index 000000000..30eaf55ea
 +export const FILTER_FROM_ROWS = 6;
 diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.html b/src/app/profile-page/profile-page-groups/profile-page-groups.component.html
 new file mode 100644
-index 000000000..a9b4d9d2c
+index 000000000..cb4d28e13
 --- /dev/null
 +++ b/src/app/profile-page/profile-page-groups/profile-page-groups.component.html
 @@ -0,0 +1,95 @@
@@ -246,7 +246,7 @@ index 000000000..a9b4d9d2c
 +        <form class="profile-page-groups__filter row g-2 align-items-end mb-3" role="search"
 +              [attr.aria-label]="'profile.groups.filter' | translate"
 +              (submit)="$event.preventDefault()">
-+          <div class="col-12 col-md-5">
++          <div class="col-12 col-md">
 +            <label class="form-label" [for]="id + '-text'">{{ 'profile.groups.filter.text' | translate }}</label>
 +            <input type="search" class="form-control" [id]="id + '-text'"
 +                   [value]="filter().text" (input)="setText($any($event.target).value)"
@@ -270,8 +270,8 @@ index 000000000..a9b4d9d2c
 +              }
 +            </select>
 +          </div>
-+          <div class="col-12 col-md-1">
-+            <button type="button" class="btn btn-outline-secondary w-100" [dsBtnDisabled]="!filtered()" (click)="reset()">
++          <div class="col-12 col-md-auto">
++            <button type="button" class="btn btn-outline-secondary w-100 text-nowrap" [dsBtnDisabled]="!filtered()" (click)="reset()">
 +              {{ 'profile.groups.filter.reset' | translate }}
 +            </button>
 +          </div>
@@ -323,10 +323,10 @@ index 000000000..a9b4d9d2c
 +</section>
 diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.scss b/src/app/profile-page/profile-page-groups/profile-page-groups.component.scss
 new file mode 100644
-index 000000000..6979d64ce
+index 000000000..2acae09d4
 --- /dev/null
 +++ b/src/app/profile-page/profile-page-groups/profile-page-groups.component.scss
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,26 @@
 +// Layout only: the colours come from the theme.
 +:host {
 +  display: block;
@@ -338,8 +338,14 @@ index 000000000..6979d64ce
 +    vertical-align: top;
 +  }
 +
++  // where (collection names), role, what it allows: no narrow columns
++  td:first-child {
++    min-width: 12rem;
++  }
++
 +  // "Role" is the row header (th): semibold, not bold
 +  tbody th {
++    min-width: 10rem;
 +    font-weight: 600;
 +  }
 +
