@@ -373,6 +373,11 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   nine languages); `oaire.version` (AO, AM, VoR…) is written as
   `oaire:version` with its COAR URI. The build checks sample records against
   the OpenAIRE schema. After upgrading, run `make dspace ARGS='oai import -c'`.
+- **Right earliest date in OAI-PMH Identify** (backend, not yet proposed
+  upstream): `earliestDatestamp` is the earliest `dc.date.available` or
+  `dc.date.accessioned`. DSpace 7 and later set only `dc.date.accessioned` when
+  an item is deposited, so in a repository built in them upstream advertises
+  the current time, later than its own records.
 - **OAI index refreshed every hour** (cron): the default *oai import* task
   runs hourly instead of at 3:00, so items added or edited during the day (or
   a whole collection loaded on the first day) reach OAI-PMH harvesters within

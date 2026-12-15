@@ -19,6 +19,9 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   ISO 639-3 (`pol` instead of `pl`); `oaire.version` written as
   `oaire:version` with its COAR URI. Checked at build time against the
   OpenAIRE schema. After upgrading: `make dspace ARGS='oai import -c'`.
+- OAI-PMH Identify: `earliestDatestamp` is the earliest `dc.date.available` or
+  `dc.date.accessioned` instead of the current time in a repository without
+  `dc.date.available` (DSpace 7 and later no longer set it on deposit).
 
 ### Changed
 
