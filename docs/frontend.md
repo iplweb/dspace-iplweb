@@ -91,6 +91,7 @@ secrets reach it). `docker-compose.yml` passes what it needs:
 | error reporting | `SENTRY_DSN`, `SENTRY_DSN_FRONTEND`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` ([Error reporting](error-reporting.md)) |
 | `BPP_URL` | the same name: authors with a `bpp:` authority key link to their BPP page ([Configuration](configuration.md#authors-with-authority-keys-bpp)) |
 | `HANDLE_INTERNAL_ONLY` | the same name: `1` = no handles shown to people, items cited by DOI or `/items/<uuid>` ([Handles internal only](handle-server.md#handles-internal-only); needs the next dspace-plain-frontend release) |
+| `HIDE_RESULT_ABSTRACTS` | the same name: `off`, `collections` or `all` ([Abstracts in result lists](#abstracts-in-result-lists)) |
 | `STATISTICS_SOLR` | the same name, default `http://solr:8983/solr` (the stack's Solr): `/statistics` shows the countries, with a world map, and cities of the whole repository from the statistics core, which DSpace's usage reports do not give for the Site. `STATISTICS_SOLR=` (empty) in `.env` leaves them out |
 | `TRUST_PROXY` | `private` (Caddy, on the stack's network) |
 | yes/no settings | `MARKDOWN_ENABLED`, `COOKIE_CONSENT`, `END_USER_AGREEMENT`, `RATE_LIMIT_RETRY`, or when unset Angular's `DSPACE_MARKDOWN_ENABLED`, `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`, `DSPACE_INFO_ENABLEENDUSERAGREEMENT`, `DSPACE_RATELIMITRETRY_ENABLED` |
@@ -111,6 +112,25 @@ only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
 use `FRONTEND=angular` there. Releases after 0.4.0 publish the stack's own
 images for `linux/amd64` only too, so an arm64 host also builds them with
 `make build` ([Installation](installation.md)).
+
+### Abstracts in result lists
+
+Under each result the list shows the cover, the type, the title, the authors,
+the year and publisher and, by default, two or three lines of the abstract.
+`HIDE_RESULT_ABSTRACTS` in `.env` (configurator *Appearance*) leaves the
+abstract out, the rest of the card stays as it is:
+
+| Value | Abstract in result lists |
+|---|---|
+| `off` (default) | shown everywhere, as in standard DSpace |
+| `collections` | not on community and collection pages (their search and browse tabs); search, browse and the home page still show it |
+| `all` | not in any result list: also `/search`, browse by title or date, the home page's recent items, list and grid view |
+
+Item pages always keep the abstract; so do MyDSpace, the workflow and the
+administrators' search. The short descriptions of communities and collections
+in a list are not abstracts and stay. Apply with `make up` (recreates `plain`).
+Only dspace-plain has it (the Angular frontend shows the abstract as before),
+and it needs the dspace-plain-frontend release after 0.1.7.
 
 ## The scheduled tasks panel with plain
 

@@ -183,6 +183,14 @@ the unmodified upstream release tags, and everything below is added on top.
   [docs/configuration.md](docs/configuration.md#authors-with-authority-keys-bpp)).
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
+- **Result lists without abstracts** (dspace-plain; in development, needs the
+  next dspace-plain-frontend release): `HIDE_RESULT_ABSTRACTS=collections`
+  leaves the abstract out of the result cards of community and collection
+  pages, `all` out of every result list (search, browse, home page); title,
+  authors, date, publisher and cover stay, and item pages keep the abstract.
+  Default `off`, as upstream. Only what the pages show changes: the REST API
+  and OAI-PMH are the same
+  ([docs/frontend.md](docs/frontend.md#abstracts-in-result-lists)).
 
 - **Cite** on item pages: the reference in APA, MLA, Chicago, Harvard, IEEE,
   Vancouver or ISO 690 to copy or download, and BibTeX/RIS files for

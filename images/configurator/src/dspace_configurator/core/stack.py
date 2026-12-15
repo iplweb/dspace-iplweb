@@ -201,6 +201,9 @@ _PREFIX_RULES = (
     # Handles internal only: the plain interface, and the e-mails of the REST
     # API and the CLI (site-env.sh; docs/handle-server.md#handles-internal-only).
     (("HANDLE_INTERNAL_ONLY",), ("backend", "cron", "plain")),
+    # Abstracts in result lists: only the plain interface reads it
+    # (docs/frontend.md#abstracts-in-result-lists).
+    (("HIDE_RESULT_ABSTRACTS",), ("plain",)),
 )
 
 

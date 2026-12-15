@@ -8,6 +8,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- Abstracts in result lists can be left out (dspace-plain):
+  `HIDE_RESULT_ABSTRACTS=collections` (not on community and collection pages)
+  or `all` (not in any result list: search, browse, home page); default `off`
+  shows them as before. Item pages keep the abstract. Configurator
+  *Appearance*; passed to the plain service, which `make up` recreates. Needs
+  the next dspace-plain-frontend release. See
+  docs/frontend.md#abstracts-in-result-lists.
 - Handles internal only: `HANDLE_INTERNAL_ONLY=1` (default `0`, configurator
   *Identifiers*) for repositories that cite their works by DOI. The plain
   frontend gets it and shows no handle to visitors or editors (item, full
