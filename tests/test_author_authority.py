@@ -91,6 +91,98 @@ class AuthorAuthorityKeys(unittest.TestCase):
             self.assertEqual(fh.read(), UPSTREAM)
 
 
+SUGGEST_KEYS = {
+    "choices.plugin.dc.contributor.author": "IplwebAuthor",
+    "choices.plugin.dc.contributor.editor": "IplwebAuthor",
+    "choices.presentation.dc.contributor.author": "suggest",
+    "choices.presentation.dc.contributor.editor": "suggest",
+    "choices.closed.dc.contributor.author": "false",
+    "choices.closed.dc.contributor.editor": "false",
+}
+PLUGIN = (
+    "plugin.named.org.dspace.content.authority.ChoiceAuthority",
+    "pl.iplweb.dspace.authority.BppOrcidAuthorAuthority = IplwebAuthor",
+)
+
+
+class AuthorSuggest(AuthorAuthorityKeys):
+    """AUTHOR_SUGGEST: the authority source of the form (overlay BppOrcidAuthorAuthority).
+
+    docs/configuration.md#author-suggestions-bpp-and-orcid
+    """
+
+    ORCID = {"AUTHOR_SUGGEST_ORCID_CLIENT_ID": "APP-1", "AUTHOR_SUGGEST_ORCID_CLIENT_SECRET": "s3cret"}
+
+    def test_bpp_sets_source_and_keys(self):
+        result = self.run_script(AUTHOR_SUGGEST="bpp", BPP_URL="https://bpp.example.edu.pl/")
+        settings = self.settings()
+        for key in KEYS:
+            self.assertEqual(settings.count((key, "true")), 1, key)
+        for key, value in SUGGEST_KEYS.items():
+            self.assertEqual(settings.count((key, value)), 1, key)
+        self.assertEqual(settings.count(PLUGIN), 1)
+        self.assertIn(("iplweb.author-suggest.bpp.url", "https://bpp.example.edu.pl"), settings)
+        self.assertIn(("iplweb.author-suggest.bpp.employees-only", "true"), settings)
+        self.assertIn(("iplweb.author-suggest.orcid", "false"), settings)
+        self.assertIn("suggested from BPP", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_bpp_all_authors_and_orcid(self):
+        result = self.run_script(
+            AUTHOR_SUGGEST=" BPP, orcid ", BPP_URL="https://bpp.example.edu.pl",
+            AUTHOR_SUGGEST_BPP_AUTHORS="all", **self.ORCID)
+        settings = self.settings()
+        self.assertIn(("iplweb.author-suggest.bpp.employees-only", "false"), settings)
+        self.assertIn(("iplweb.author-suggest.orcid", "true"), settings)
+        self.assertIn("suggested from BPP and ORCID", result.stdout)
+        with open(self.cfg, encoding="utf-8") as fh:
+            text = fh.read()
+        # the secret stays in the environment (the Java reads it there), not in a file
+        self.assertNotIn("s3cret", text)
+        self.assertNotIn("APP-1", text)
+
+    def test_orcid_only(self):
+        self.run_script(AUTHOR_SUGGEST="orcid", **self.ORCID)
+        settings = self.settings()
+        self.assertEqual(settings.count(PLUGIN), 1)
+        self.assertIn(("iplweb.author-suggest.orcid", "true"), settings)
+        self.assertFalse([k for k, _ in settings if k.startswith("iplweb.author-suggest.bpp")])
+
+    def test_missing_settings_warn_and_leave_keys_alone(self):
+        result = self.run_script(AUTHOR_SUGGEST="bpp,orcid,scopus")
+        self.assertIn("BPP_URL is not set", result.stderr)
+        self.assertIn("AUTHOR_SUGGEST_ORCID_CLIENT_ID", result.stderr)
+        self.assertIn("unknown source 'scopus'", result.stderr)
+        with open(self.cfg, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), UPSTREAM)
+        # with the keys on, only the keys
+        self.run_script(AUTHOR_SUGGEST="bpp", AUTHOR_AUTHORITY_KEYS="true")
+        settings = self.settings()
+        self.assertIn(("authority.controlled.dc.contributor.author", "true"), settings)
+        self.assertNotIn(PLUGIN, settings)
+
+    def test_suggest_turns_keys_on_even_if_false(self):
+        result = self.run_script(AUTHOR_SUGGEST="bpp", BPP_URL="https://bpp.example.edu.pl", AUTHOR_AUTHORITY_KEYS="false")
+        self.assertIn(("authority.controlled.dc.contributor.author", "true"), self.settings())
+        self.assertIn("needs authority keys", result.stderr)
+
+    def test_off_restores_upstream_and_bad_authors_value(self):
+        result = self.run_script(AUTHOR_SUGGEST="bpp", BPP_URL="https://bpp.example.edu.pl", AUTHOR_SUGGEST_BPP_AUTHORS="some")
+        self.assertIn("AUTHOR_SUGGEST_BPP_AUTHORS='some'", result.stderr)
+        self.assertIn(("iplweb.author-suggest.bpp.employees-only", "true"), self.settings())
+        for value in ("", "off"):
+            self.run_script(AUTHOR_SUGGEST=value, BPP_URL="https://bpp.example.edu.pl")
+            with open(self.cfg, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), UPSTREAM, value)
+
+    def test_key_in_file_wins(self):
+        with open(self.cfg, "a", encoding="utf-8") as fh:
+            fh.write("choices.presentation.dc.contributor.author = lookup\n")
+        self.run_script(AUTHOR_SUGGEST="bpp", BPP_URL="https://bpp.example.edu.pl")
+        settings = self.settings()
+        self.assertEqual([v for k, v in settings if k == "choices.presentation.dc.contributor.author"], ["lookup"])
+
+
 class BrowsePatch(unittest.TestCase):
     def test_ignore_only_for_value_indexes(self):
         with open(PATCH, encoding="utf-8") as f:

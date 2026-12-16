@@ -34,6 +34,11 @@
 #                                         and keep search and browse by name
 #                                         (in a file, so that the CLI run with
 #                                         docker compose exec sees them too)
+#   AUTHOR_SUGGEST=bpp,orcid              the same file also gets the authority
+#                                         source that suggests authors and
+#                                         editors in the submission form (BPP_URL,
+#                                         AUTHOR_SUGGEST_BPP_AUTHORS,
+#                                         AUTHOR_SUGGEST_ORCID_CLIENT_ID/_SECRET)
 #
 # Idempotent: originals are saved to /dspace/.site-orig and restored first, so
 # removing a file from site/ (or the setting) and restarting brings back the
@@ -175,40 +180,109 @@ if [ -n "$mail_language" ] && [ "$mail_language" != en ]; then
     fi
 fi
 
-# Authority keys on authors and editors (docs/configuration.md#authors-with-authority-keys-bpp).
+# Authority keys on authors and editors (docs/configuration.md#authors-with-authority-keys-bpp)
+# and author suggestions from BPP and ORCID (docs/configuration.md#author-suggestions-bpp-and-orcid).
 # authority.controlled.<field> lets the field carry a key without an authority
 # source (no lookup in the form, no key required); the discovery keys keep
 # search, facets and the author browse by name (browse: our patch
-# browse-authority-ignore.patch). Keys set in .env or local.cfg win over this
-# file, so each one can still be changed.
+# browse-authority-ignore.patch). AUTHOR_SUGGEST adds the authority source
+# (pl.iplweb.dspace.authority.BppOrcidAuthorAuthority, overlay) that the form
+# asks while a name is typed; it needs the keys, so it turns them on too.
+# Keys set in .env or local.cfg win over this file, so each one can still be
+# changed.
 author_keys="$(printf '%s' "${AUTHOR_AUTHORITY_KEYS:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
 case "$author_keys" in
-    true | 1 | yes | on)
-        authority_cfg=config/modules/authority.cfg
-        if [ -f "$DSPACE/$authority_cfg" ]; then
-            tmp=$(mktemp)
-            {
-                cat "$DSPACE/$authority_cfg"
-                printf '\n# dspace-iplweb: AUTHOR_AUTHORITY_KEYS=true (apply-site.sh)\n'
-                for key in authority.controlled.dc.contributor.author \
-                    authority.controlled.dc.contributor.editor \
-                    discovery.index.authority.ignore.dc.contributor.author \
-                    discovery.index.authority.ignore.dc.contributor.editor \
-                    discovery.browse.authority.ignore.author; do
-                    # A key the file sets already would become a list.
-                    if ! grep -qE "^[[:space:]]*${key//./\\.}[[:space:]]*=" "$DSPACE/$authority_cfg"; then
-                        printf '%s = true\n' "$key"
-                    fi
-                done
-            } > "$tmp"
-            install_file "$tmp" "$authority_cfg" "AUTHOR_AUTHORITY_KEYS=true (authors and editors take authority keys)"
-            rm -f "$tmp"
-        else
-            echo "site: WARNING: no $authority_cfg, AUTHOR_AUTHORITY_KEYS=true not applied" >&2
-        fi
-        ;;
-    '' | false | 0 | no | off) ;;
+    true | 1 | yes | on) author_keys=true ;;
+    '' | false | 0 | no | off) author_keys=false ;;
     *)
         echo "site: AUTHOR_AUTHORITY_KEYS='$AUTHOR_AUTHORITY_KEYS' is not true or false, authors take no authority keys" >&2
+        author_keys=false
         ;;
 esac
+suggest_bpp=false
+suggest_orcid=false
+suggest="$(printf '%s' "${AUTHOR_SUGGEST:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+IFS=',' read -r -a suggest_sources <<< "$suggest"
+for source in "${suggest_sources[@]}"; do
+    case "$source" in
+        bpp) suggest_bpp=true ;;
+        orcid) suggest_orcid=true ;;
+        '' | off | false | no | none) ;;
+        *) echo "site: AUTHOR_SUGGEST: unknown source '$source' (bpp, orcid), ignored" >&2 ;;
+    esac
+done
+bpp_url="$(printf '%s' "${BPP_URL:-}" | tr -d '[:space:]')"
+bpp_url="${bpp_url%/}"
+if [ "$suggest_bpp" = true ] && [[ ! "$bpp_url" =~ ^https?://[^[:space:]]+$ ]]; then
+    echo "site: AUTHOR_SUGGEST=bpp, but BPP_URL is not set to the address of the BPP bibliography; no suggestions from BPP" >&2
+    suggest_bpp=false
+fi
+if [ "$suggest_orcid" = true ] && { [ -z "${AUTHOR_SUGGEST_ORCID_CLIENT_ID:-}" ] || [ -z "${AUTHOR_SUGGEST_ORCID_CLIENT_SECRET:-}" ]; }; then
+    echo "site: AUTHOR_SUGGEST=orcid, but AUTHOR_SUGGEST_ORCID_CLIENT_ID and AUTHOR_SUGGEST_ORCID_CLIENT_SECRET are not both set; no suggestions from ORCID" >&2
+    suggest_orcid=false
+fi
+suggest_on=false
+if [ "$suggest_bpp" = true ] || [ "$suggest_orcid" = true ]; then
+    suggest_on=true
+fi
+bpp_authors="$(printf '%s' "${AUTHOR_SUGGEST_BPP_AUTHORS:-employees}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+case "$bpp_authors" in
+    employees | '') employees_only=true ;;
+    all) employees_only=false ;;
+    *)
+        echo "site: AUTHOR_SUGGEST_BPP_AUTHORS='$AUTHOR_SUGGEST_BPP_AUTHORS' is not employees or all, using employees" >&2
+        employees_only=true
+        ;;
+esac
+if [ "$author_keys" = true ] || [ "$suggest_on" = true ]; then
+    authority_cfg=config/modules/authority.cfg
+    # set_key <key> <value>: unless the file sets the key already (it would become a list)
+    set_key() {
+        if ! grep -qE "^[[:space:]]*${1//./\\.}[[:space:]]*=" "$DSPACE/$authority_cfg"; then
+            printf '%s = %s\n' "$1" "$2"
+        fi
+    }
+    if [ -f "$DSPACE/$authority_cfg" ]; then
+        tmp=$(mktemp)
+        {
+            cat "$DSPACE/$authority_cfg"
+            printf '\n# dspace-iplweb: AUTHOR_AUTHORITY_KEYS=true (apply-site.sh)\n'
+            for key in authority.controlled.dc.contributor.author \
+                authority.controlled.dc.contributor.editor \
+                discovery.index.authority.ignore.dc.contributor.author \
+                discovery.index.authority.ignore.dc.contributor.editor \
+                discovery.browse.authority.ignore.author; do
+                set_key "$key" true
+            done
+            if [ "$suggest_on" = true ]; then
+                printf '\n# dspace-iplweb: AUTHOR_SUGGEST (apply-site.sh)\n'
+                # a second value of the list of named plugins (upstream's EPersonAuthority stays)
+                printf '%s\n' 'plugin.named.org.dspace.content.authority.ChoiceAuthority = pl.iplweb.dspace.authority.BppOrcidAuthorAuthority = IplwebAuthor'
+                for field in dc.contributor.author dc.contributor.editor; do
+                    set_key "choices.plugin.$field" IplwebAuthor
+                    set_key "choices.presentation.$field" suggest
+                    set_key "choices.closed.$field" false
+                done
+                if [ "$suggest_bpp" = true ]; then
+                    set_key iplweb.author-suggest.bpp.url "$bpp_url"
+                    set_key iplweb.author-suggest.bpp.employees-only "$employees_only"
+                fi
+                set_key iplweb.author-suggest.orcid "$suggest_orcid"
+            fi
+        } > "$tmp"
+        origin="AUTHOR_AUTHORITY_KEYS=true (authors and editors take authority keys)"
+        if [ "$suggest_on" = true ]; then
+            sources=""
+            [ "$suggest_bpp" = true ] && sources="BPP"
+            [ "$suggest_orcid" = true ] && sources="${sources:+$sources and }ORCID"
+            origin="AUTHOR_SUGGEST (authors and editors suggested from $sources, with authority keys)"
+            if [ "$author_keys" != true ] && [ -n "${AUTHOR_AUTHORITY_KEYS:-}" ]; then
+                echo "site: AUTHOR_SUGGEST needs authority keys on authors and editors: on, whatever AUTHOR_AUTHORITY_KEYS says" >&2
+            fi
+        fi
+        install_file "$tmp" "$authority_cfg" "$origin"
+        rm -f "$tmp"
+    else
+        echo "site: WARNING: no $authority_cfg, AUTHOR_AUTHORITY_KEYS / AUTHOR_SUGGEST not applied" >&2
+    fi
+fi

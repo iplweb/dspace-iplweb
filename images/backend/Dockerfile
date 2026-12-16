@@ -174,8 +174,12 @@ WORKDIR /dspace
 # dspace-iplweb: Polish e-mail templates (overlay dspace/config/emails/*_pl,
 # docs/configuration.md#e-mails): one for every upstream template, each
 # rendered with DSpace's own Velocity (test/EmailTemplatesTest.java).
-COPY test/EmailTemplatesTest.java /tmp/test/
+# Author suggestions from BPP and ORCID (overlay .../pl/iplweb/dspace/authority,
+# docs/configuration.md#author-suggestions-bpp-and-orcid): tested against a fake
+# BPP and ORCID (test/AuthorSuggesterTest.java).
+COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java /tmp/test/
 RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
+    && java -cp '/dspace/lib/*' /tmp/test/AuthorSuggesterTest.java \
     && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh

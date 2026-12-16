@@ -6,6 +6,18 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **Author suggestions from BPP and ORCID** in the submission form
+  (`AUTHOR_SUGGEST=bpp,orcid`, off by default): while an author or editor is
+  typed, the institution's people from the BPP bibliography (`BPP_URL`; by
+  default employees only, `AUTHOR_SUGGEST_BPP_AUTHORS=all` for every author)
+  and people from the ORCID registry (with an ORCID public API client:
+  `AUTHOR_SUGGEST_ORCID_CLIENT_ID`, `_SECRET`) are offered; the chosen one is
+  stored with its key (`bpp:<id>|orcid:<iD>`, `orcid:<iD>`), anything else as
+  typed. A new authority source in the overlay (`IplwebAuthor`); turns
+  `AUTHOR_AUTHORITY_KEYS` on. docs/configuration.md#author-suggestions-bpp-and-orcid
+
 ## [0.5.0] - 2026-12-16
 
 ### Changed

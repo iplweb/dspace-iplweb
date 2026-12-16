@@ -486,7 +486,7 @@ _STACK_RULES = (
         "address",
     ),
     (re.compile(r"^(TZ|FRONTEND|PLAIN_\w+)$"), "general"),
-    (re.compile(r"^(HANDLE_\w+|AUTHOR_AUTHORITY_KEYS|BPP_URL)$"), "identifiers"),
+    (re.compile(r"^(HANDLE_\w+|AUTHOR_AUTHORITY_KEYS|AUTHOR_SUGGEST(_\w+)?|BPP_URL)$"), "identifiers"),
     (re.compile(r"^(SITE_DIR|HIDE_RESULT_ABSTRACTS)$"), "appearance"),
     (re.compile(r"^(SUBJECT_VOCABULARY|COLLECTION_SORT|SEARCH_VIEWS|COVERS_COLUMNS(_DEFAULT)?)$"), "search"),
     (re.compile(r"^(ADMIN_\w+|LOGIN_LABEL_OIDC)$"), "accounts"),

@@ -95,6 +95,10 @@ the unmodified upstream release tags, and everything below is added on top.
   standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
   format then return the key with the name, the database schema is the same,
   and search, facets and the author browse still go by the name.
+  `AUTHOR_SUGGEST` (opt-in) adds an authority source for authors and editors:
+  the REST API then has one more vocabulary (`IplwebAuthor`) and the form
+  definition names it for these fields; stored values and harvested records
+  look the same as with keys sent by BPP.
   `HANDLE_INTERNAL_ONLY=1` (opt-in) only changes what the plain interface and
   the Polish e-mails show: handles stay in the REST API, OAI-PMH and the
   database. On by default: OAI-PMH's `oai_openaire` format (the `openaire4`
@@ -177,6 +181,15 @@ the unmodified upstream release tags, and everything below is added on top.
   subject "starts with" *L* lists *Łukasz* among the *L*s. Names are still
   shown as written. Needs a search reindex after upgrading (see
   [docs/upstream-differences.md](docs/upstream-differences.md#diacritics-folded-in-facet-search-and-browse)).
+- **Authors suggested from BPP and ORCID** while typing in the submission form
+  (`AUTHOR_SUGGEST=bpp,orcid`, off by default): the institution's people from
+  the BPP bibliography, with their unit and ORCID iD, then people from the ORCID
+  registry (with the institution's ORCID public API keys). A name chosen from
+  the list is saved with its BPP / ORCID key, so the item page links the author
+  to BPP and ORCID; a name that is not on the lists is typed and saved as
+  before. With dspace-plain the list works from the keyboard and with screen
+  readers; dspace-angular shows it as its usual typeahead
+  ([docs/configuration.md](docs/configuration.md#author-suggestions-bpp-and-orcid)).
 - **Polish fields and disciplines instead of the Swedish subject categories.**
   A new installation browses and describes works by the classification of the
   regulation of 11 October 2022 (Dz.U. 2022 poz. 2202, 10 fields, 55
