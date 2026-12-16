@@ -17,3 +17,4 @@ postgres/postgresql.local.env
 /handle-server/
 /site-build/
 /presets.json
+/rclone/

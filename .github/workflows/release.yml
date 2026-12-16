@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag v<VERSION> to publish all five images of the stack on ghcr.io as
+# Push a tag v<VERSION> to publish all six images of the stack on ghcr.io as
 # <VERSION>-dspace<DSPACE_VERSION> (the tags docker-compose.yml uses), plus
 # <VERSION> and latest unless VERSION is a pre-release (0.2.0-rc.1), for
 # linux/amd64 only, and create the GitHub release from CHANGELOG.md.
@@ -81,7 +81,7 @@ jobs:
           TAGS: ${{ steps.info.outputs.tags }}
         run: |
           refs=()
-          for image in solr backend frontend cron configurator; do
+          for image in solr backend frontend cron configurator backup; do
             for tag in $TAGS; do
               [ "$tag" = latest ] || refs+=("${REGISTRY}/dspace-${image}:${tag}")
             done
@@ -146,13 +146,13 @@ jobs:
           provenance: mode=max
           sbom: true
           set: ${{ steps.set.outputs.set }}
-      - name: Build and push solr, backend, cron, configurator
+      - name: Build and push solr, backend, cron, configurator, backup
         id: rest
         uses: docker/bake-action@v7
         with:
           source: .
           files: docker-compose.yml
-          targets: solr,backend,cron,configurator
+          targets: solr,backend,cron,configurator,backup
           provenance: mode=max
           sbom: true
           set: ${{ steps.set.outputs.set }}
@@ -167,7 +167,7 @@ jobs:
                      | map_values(.["containerimage.digest"])' \
             > "digests/${{ matrix.arch }}.json"
           cat "digests/${{ matrix.arch }}.json"
-          test "$(jq -c "keys" "digests/${{ matrix.arch }}.json")" = '["backend","configurator","cron","frontend","solr"]'
+          test "$(jq -c "keys" "digests/${{ matrix.arch }}.json")" = '["backend","backup","configurator","cron","frontend","solr"]'
       - uses: actions/upload-artifact@v7
         with:
           name: digests-${{ matrix.arch }}
@@ -200,7 +200,7 @@ jobs:
           TAGS: ${{ needs.prepare.outputs.tags }}
         run: |
           refs=()
-          for image in solr backend frontend cron configurator; do
+          for image in solr backend frontend cron configurator backup; do
             for tag in $TAGS; do
               [ "$tag" = latest ] || refs+=("${REGISTRY}/dspace-${image}:${tag}")
             done
@@ -212,7 +212,7 @@ jobs:
           TAGS: ${{ needs.prepare.outputs.tags }}
           ARCHES: amd64  # the architectures of the build matrix
         run: |
-          for image in solr backend frontend cron configurator; do
+          for image in solr backend frontend cron configurator backup; do
             repo="${REGISTRY}/dspace-${image}"
             args=()
             for tag in $TAGS; do args+=(-t "${repo}:${tag}"); done
@@ -227,7 +227,7 @@ jobs:
           REGISTRY: ${{ needs.prepare.outputs.registry }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          for image in solr backend frontend cron configurator; do
+          for image in solr backend frontend cron configurator backup; do
             docker buildx imagetools inspect "${REGISTRY}/dspace-${image}:${TAG}"
           done
 
@@ -253,7 +253,7 @@ jobs:
             echo
             echo "\`linux/amd64\`, tag \`${TAG}\`:"
             echo
-            for image in solr backend frontend cron configurator; do
+            for image in solr backend frontend cron configurator backup; do
               echo "- \`${REGISTRY}/dspace-${image}:${TAG}\`"
             done
             echo

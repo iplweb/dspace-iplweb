@@ -1,6 +1,6 @@
 name: CI
 
-# Lint, tests, docs and a build of all five images (not pushed).
+# Lint, tests, docs and a build of all six images (not pushed).
 # Publishing happens in release.yml, on a tag v<VERSION>.
 
 on:
@@ -121,7 +121,7 @@ jobs:
         run: uvx --with mkdocs-material mkdocs build --strict
 
   images:
-    # All five images for linux/amd64, nothing exported; the layers go to the
+    # All six images for linux/amd64, nothing exported; the layers go to the
     # GitHub Actions cache, which the amd64 release build reuses.
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -155,12 +155,12 @@ jobs:
           files: docker-compose.yml
           targets: frontend
           set: ${{ steps.set.outputs.set }}
-      - name: Build solr, backend, cron, configurator
+      - name: Build solr, backend, cron, configurator, backup
         uses: docker/bake-action@v7
         with:
           source: .
           files: docker-compose.yml
-          targets: solr,backend,cron,configurator
+          targets: solr,backend,cron,configurator,backup
           set: ${{ steps.set.outputs.set }}
       # What the builds used, for the threshold of free-disk.sh.
       - name: Disk usage after the builds

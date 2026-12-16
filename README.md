@@ -487,7 +487,14 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   server only for its configured host, so robots (Google Scholar too) would
   otherwise get an empty page without `citation_*` tags. The REST API and
   OAI-PMH answer under any host name, as upstream.
-- **Backups** with `make backup`.
+- **Scheduled, encrypted backups** (optional `backup` service): daily the
+  database, usage statistics (which live only in Solr) and configuration,
+  weekly also the assetstore; uploaded off the server with rclone through a
+  `crypt` remote, so they are encrypted before they leave it. Restore with
+  `make restore`, checked against the backup's manifest. A health check every
+  5 minutes (REST API, web interface, TLS certificate, disk, age of the last
+  backup) and the backups ping Healthchecks; problems go to GlitchTip/Sentry
+  ([docs/backup.md](docs/backup.md)). Quick copies with `make backup`, as before.
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
 - **Optional handle server** in the stack, switched on in the configurator;
@@ -596,6 +603,8 @@ from [`docs/`](docs/index.md) (Markdown, MkDocs Material; built by
   `make web-configure` (browser: settings, logo, licence, texts) and
   `make configure` (terminal)
 - [Database](docs/database.md) — `DB_MEM_LIMIT`, `make db-autotune`
+- [Backups and monitoring](docs/backup.md) — scheduled encrypted backups (rclone crypt),
+  restore and restore test, Healthchecks and GlitchTip
 - [Scheduled tasks](docs/cronicle.md) — Cronicle at `<site>/cronicle/` for DSpace
   administrators
 - [MCP server](docs/mcp.md) — AI clients acting as the logged-in DSpace user

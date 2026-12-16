@@ -1,6 +1,6 @@
 # Releasing
 
-A release publishes all five images of the stack on the GitHub Container
+A release publishes all six images of the stack on the GitHub Container
 Registry, for `linux/amd64` only (0.4.0 and earlier were also built for
 `linux/arm64`; on an arm64 host build the images yourself with `make build`):
 
@@ -11,6 +11,7 @@ Registry, for `linux/amd64` only (0.4.0 and earlier were also built for
 | `ghcr.io/iplweb/dspace-solr` | same |
 | `ghcr.io/iplweb/dspace-cron` | same (also used by the `cron-auth` service) |
 | `ghcr.io/iplweb/dspace-configurator` | same |
+| `ghcr.io/iplweb/dspace-backup` | same (scheduled backups and health checks, [Backups and monitoring](backup.md)) |
 
 `docker-compose.yml` refers to the first form (`0.1.0-dspace10.1`), so an
 installation checked out at a release tag runs exactly the images of that
@@ -28,7 +29,7 @@ version.
     - `VERSION` — the new stack version, e.g. `0.2.0`;
     - `DSPACE_VERSION` in the `Makefile` — only when the DSpace release changes
       (a new DSpace major also means a new stack major);
-    - `docker-compose.yml` — the five image tags (`<version>-dspace<DSpace version>`)
+    - `docker-compose.yml` — the six image tags (`<version>-dspace<DSpace version>`)
       and the `STACK_VERSION` / `DSPACE_VERSION` build arguments, and
       `DSPACE_IPLWEB_VERSION` of the `plain` service (the footer's version);
       `make check-version` must say `OK`;
@@ -68,7 +69,7 @@ demand:
   `make init` (also with the `tools` profile and the behind-proxy and adopt
   overlays);
 - `mkdocs build --strict`;
-- a build of all five images for `linux/amd64`, not pushed, with the layers
+- a build of all six images for `linux/amd64`, not pushed, with the layers
   kept in the GitHub Actions cache (which the release build reuses).
 
 `.github/workflows/release.yml`, on a pushed tag `v*`:

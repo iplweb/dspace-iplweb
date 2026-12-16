@@ -14,7 +14,7 @@ set -eu
 
 arch=${1:?usage: bake-set.sh <arch> cache|push [registry]}
 mode=${2:?usage: bake-set.sh <arch> cache|push [registry]}
-images="solr backend frontend cron configurator"
+images="solr backend frontend cron configurator backup"
 
 echo "*.platform=linux/${arch}"
 for image in $images; do

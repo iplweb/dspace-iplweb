@@ -6,7 +6,7 @@ TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 PLAIN_VERSION := 0.1.23
 COMPOSE := docker compose
 
-.PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
+.PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup backup-now backup-check backup-rclone-config backup-list backup-fetch restore import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
 
 help:
 	@echo "dspace-iplweb $(TAG)"
@@ -25,6 +25,12 @@ help:
 	@echo "  make reseed-texts   overwrite the UI-edited privacy statement, user agreement and licence with site/ (asks first)"
 	@echo "  make error-reporting-test  send one test error from the backend and the frontend (SENTRY_DSN* in .env)"
 	@echo "  make backup         pg_dump (+ the handle server directory, if any) into backups/"
+	@echo "  make backup-now     one full backup now (backups/auto/, upload with BACKUP_RCLONE_REMOTE; docs/backup.md)"
+	@echo "  make backup-check   health check now: REST API, web interface, TLS, disk, age of the last backup"
+	@echo "  make backup-rclone-config  set up the rclone remote (crypt) for the uploads"
+	@echo "  make backup-list    local backups and, with BACKUP_RCLONE_REMOTE, the uploaded ones"
+	@echo "  make backup-fetch NAME=YYYY-MM/<backup>  download an uploaded backup into backups/auto/"
+	@echo "  make restore DIR=backups/auto/<backup> [WITH_CONFIG=1]  restore a backup (asks first)"
 	@echo "  make import DB=… ASSETSTORE=… [STATISTICS=dir]   import an existing DSpace (see scripts/import.sh)"
 	@echo "  make db-autotune    tune PostgreSQL for DB_MEM_LIMIT/DB_CPU_LIMIT + disk (db stopped; DRY_RUN=1 to preview)"
 	@echo "  make adopt-report   take over a classic DSpace 7/8/9 on this server: what is there (read-only)"
@@ -50,7 +56,7 @@ init:
 # the release named in README.md and docs/ (clone tag, configurator image) too.
 check-version:
 	@n=$$(grep -o 'dspace-[a-z]*:$(TAG)$$' docker-compose.yml | sort -u | wc -l); \
-	 test "$$n" -eq 5 || { echo "docker-compose.yml: expected 5 images tagged $(TAG), found $$n"; exit 1; }
+	 test "$$n" -eq 6 || { echo "docker-compose.yml: expected 6 images tagged $(TAG), found $$n"; exit 1; }
 	@grep -q 'STACK_VERSION: "$(VERSION)"' docker-compose.yml || { echo "STACK_VERSION build arg != $(VERSION)"; exit 1; }
 	@grep -q 'DSPACE_VERSION: "$(DSPACE_VERSION)"' docker-compose.yml || { echo "DSPACE_VERSION build arg != $(DSPACE_VERSION)"; exit 1; }
 	@bad=$$(grep -noE '(--branch |checkout )v[0-9][^ `"]*|dspace-configurator:[0-9][^ `"]*' README.md docs/*.md \
@@ -68,15 +74,17 @@ build: check-version
 	$(COMPOSE) build solr backend frontend
 	$(COMPOSE) build cron
 	$(COMPOSE) --profile tools build configurator
+	$(COMPOSE) --profile backup build backup
 
 push: check-version
 	$(COMPOSE) push solr backend frontend cron
 	$(COMPOSE) --profile tools push configurator
+	$(COMPOSE) --profile backup push backup
 
 # Published images (ghcr.io, linux/amd64; arm64 hosts: make build; see docs/releasing.md),
 # the configurator included.
 pull: check-version
-	$(COMPOSE) --profile tools pull
+	$(COMPOSE) --profile tools --profile backup pull
 
 up:
 	$(COMPOSE) up -d
@@ -137,6 +145,39 @@ backup:
 	    (umask 077; $(COMPOSE) run --rm --no-deps -T --entrypoint tar handle -C /dspace/handle-server -czf - . > "$$f") \
 	        && echo "Handle server directory (private keys, unencrypted): $$f"; \
 	 fi
+
+# Scheduled backups: the backup service (COMPOSE_PROFILES=backup in .env).
+# These run it once, also when the profile is off (db and solr must be up).
+BACKUP_RUN = $(COMPOSE) --profile backup run --rm --no-deps -T backup
+
+backup-now:
+	@mkdir -p backups rclone && chmod 700 rclone
+	$(BACKUP_RUN) dspace-backup full
+
+backup-check:
+	$(BACKUP_RUN) dspace-check
+
+backup-rclone-config:
+	@mkdir -p rclone && chmod 700 rclone
+	$(COMPOSE) --profile backup run --rm --no-deps backup rclone config
+	@test ! -f rclone/rclone.conf || chmod 600 rclone/rclone.conf
+
+backup-list:
+	@ls -1 backups/auto 2>/dev/null | grep -v '^\.' || echo "no local backups in backups/auto/"
+	@if [ -n "$(call envval,BACKUP_RCLONE_REMOTE)" ]; then \
+	    echo "--- $(call envval,BACKUP_RCLONE_REMOTE)"; \
+	    $(BACKUP_RUN) rclone lsf --dirs-only -R --max-depth 2 "$(call envval,BACKUP_RCLONE_REMOTE)"; \
+	 fi
+
+backup-fetch:
+	@test -n "$(NAME)" || { echo "usage: make backup-fetch NAME=YYYY-MM/<backup> (see make backup-list)"; exit 2; }
+	@test -n "$(call envval,BACKUP_RCLONE_REMOTE)" || { echo "BACKUP_RCLONE_REMOTE is not set in .env"; exit 2; }
+	$(BACKUP_RUN) sh -c 'r="$$BACKUP_RCLONE_REMOTE"; case "$$r" in *:) ;; *) r="$${r%/}/" ;; esac; \
+	    rclone copy "$$r$(NAME)" "/backups/auto/$(notdir $(NAME))" && chown -R "$$(stat -c %u:%g /backups)" "/backups/auto/$(notdir $(NAME))"'
+	@echo "Fetched: backups/auto/$(notdir $(NAME))"
+
+restore:
+	scripts/restore-backup.sh "$(DIR)" $(if $(WITH_CONFIG),--with-config)
 
 import:
 	scripts/import.sh --db "$(DB)" --assetstore "$(ASSETSTORE)" $(if $(STATISTICS),--statistics "$(STATISTICS)")
