@@ -93,6 +93,7 @@ secrets reach it). `docker-compose.yml` passes what it needs:
 | `HANDLE_INTERNAL_ONLY` | the same name: `1` = no handles shown to people, items cited by DOI or `/items/<uuid>` ([Handles internal only](handle-server.md#handles-internal-only)) |
 | `HIDE_RESULT_ABSTRACTS` | the same name: `off`, `collections` or `all` ([Abstracts in result lists](#abstracts-in-result-lists)) |
 | `COLLECTION_SORT` | the same name: the order of community and collection pages, e.g. `dc.date.issued,DESC` ([Order of community and collection pages](#order-of-community-and-collection-pages)) |
+| `SEARCH_VIEWS`, `COVERS_COLUMNS`, `COVERS_COLUMNS_DEFAULT` | the same names: the views of search results and the covers in a row ([Views of search results](#views-of-search-results)) |
 | `STATISTICS_SOLR` | the same name, default `http://solr:8983/solr` (the stack's Solr): `/statistics` shows the countries, with a world map, and cities of the whole repository from the statistics core, which DSpace's usage reports do not give for the Site. `STATISTICS_SOLR=` (empty) in `.env` leaves them out |
 | `TRUST_PROXY` | `private` (Caddy, on the stack's network) |
 | yes/no settings | `MARKDOWN_ENABLED`, `COOKIE_CONSENT`, `END_USER_AGREEMENT`, `RATE_LIMIT_RETRY`, or when unset Angular's `DSPACE_MARKDOWN_ENABLED`, `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`, `DSPACE_INFO_ENABLEENDUSERAGREEMENT`, `DSPACE_RATELIMITRETRY_ENABLED` |
@@ -154,6 +155,34 @@ still changes it, and `/search` keeps sorting by relevance. Apply with
 `make up` (recreates `plain`). Only dspace-plain has it (the Angular frontend
 lists by date added as before), since dspace-iplweb 0.4.2
 (dspace-plain-frontend 0.1.9).
+
+### Views of search results
+
+Search results, and the item lists of community and collection pages, come in
+views the visitor switches between with the buttons above the filters:
+
+| View | What it shows |
+|---|---|
+| `list` | the list, as standard DSpace |
+| `grid` | cards as in standard DSpace: thumbnail, title, date and authors, abstract; plain shows the whole thumbnail and makes the whole card the link |
+| `covers` | not in standard DSpace: the whole covers on sheets of A4 proportions, the title and "year · first author" under them; an item without a thumbnail gets a title page of its authors, title and year |
+
+Three settings in `.env` (configurator *Search*):
+
+- `SEARCH_VIEWS` — the views of the switch, in its order; the first is the
+  default. Default `list,grid,covers`. `list,covers` drops the grid;
+  `covers,list` opens the results as covers; one view alone hides the switch.
+- `COVERS_COLUMNS` — how many covers a row may have; the covers view shows a
+  *Covers in a row* choice of them. A range `2-5` (default) or a list `3,4,5`,
+  from 2 to 6; one number, e.g. `4`, means no choice. A narrow screen shows
+  fewer, a cover is at least 8 rem wide (two on a phone).
+- `COVERS_COLUMNS_DEFAULT` — covers in a row before the visitor chooses
+  (default 4); one of `COVERS_COLUMNS`, else the nearest.
+
+The choice of view (`?view=`) and of columns (`?cols=`) stays in the address
+while filtering, sorting and paging. Apply with `make up` (recreates `plain`).
+Only dspace-plain has them; the Angular frontend has its list and grid as
+before. Needs the dspace-plain-frontend release with iplweb/dspace-plain-frontend#51.
 
 ### Text of the OIDC login button
 

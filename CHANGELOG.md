@@ -6,6 +6,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Views of search results (dspace-plain): a covers view, the whole covers on
+  A4 sheets with 2 to 5 in a row of the visitor's choice; `SEARCH_VIEWS`
+  (default `list,grid,covers`, the first the default view), `COVERS_COLUMNS`
+  (default `2-5`) and `COVERS_COLUMNS_DEFAULT` (default `4`) in `.env` and in
+  the configurator (*Search*), passed to plain; a change recreates plain only.
+  Needs the dspace-plain-frontend release with iplweb/dspace-plain-frontend#51
+  (docs/frontend.md#views-of-search-results).
+
 ## [0.4.9] - 2026-12-16
 
 ### Changed

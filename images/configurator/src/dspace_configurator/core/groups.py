@@ -211,6 +211,15 @@ GROUPS: tuple[Group, ...] = (
                 "COLLECTION_SORT",
                 choices=("dc.date.accessioned,DESC", "dc.date.issued,DESC", "dc.title,ASC"),
             ),
+            # Views of search results (dspace-plain, docs/frontend.md#views-of-search-results):
+            # ready-made sets, the first view the default; plain reads any list.
+            F(
+                STACK,
+                "SEARCH_VIEWS",
+                choices=("list,grid,covers", "list,covers", "covers,list", "covers", "list,grid", "list"),
+            ),
+            F(STACK, "COVERS_COLUMNS", choices=("2-5", "2-4", "3-5", "3-6", "4", "5")),
+            F(STACK, "COVERS_COLUMNS_DEFAULT", choices=("2", "3", "4", "5", "6")),
         ),
     ),
     Group(
@@ -466,7 +475,7 @@ _STACK_RULES = (
     (re.compile(r"^(TZ|FRONTEND|PLAIN_\w+)$"), "general"),
     (re.compile(r"^(HANDLE_\w+|AUTHOR_AUTHORITY_KEYS|BPP_URL)$"), "identifiers"),
     (re.compile(r"^(SITE_DIR|HIDE_RESULT_ABSTRACTS)$"), "appearance"),
-    (re.compile(r"^(SUBJECT_VOCABULARY|COLLECTION_SORT)$"), "search"),
+    (re.compile(r"^(SUBJECT_VOCABULARY|COLLECTION_SORT|SEARCH_VIEWS|COVERS_COLUMNS(_DEFAULT)?)$"), "search"),
     (re.compile(r"^(ADMIN_\w+|LOGIN_LABEL_OIDC)$"), "accounts"),
     (re.compile(r"^(UI_(DEFAULT_)?LANGUAGES?|MAIL_LANGUAGE)$"), "languages"),
     (re.compile(r"^(\w+_JAVA_OPTS|UI_INSTANCES|\w+_MEM_LIMIT|\w+_CPU_LIMIT)$"), "resources"),
