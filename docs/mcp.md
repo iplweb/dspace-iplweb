@@ -1,9 +1,11 @@
 # MCP server (AI clients)
 
 The `mcp` service lets AI clients (e.g. Claude as a remote MCP connector) use the
-repository at `https://<host>/mcp` (Streamable HTTP). It is never anonymous: every
-DSpace REST call is made with the DSpace token of the user who authorized the client,
-so DSpace itself decides what the client may see.
+repository at `https://<host>/mcp` (Streamable HTTP). There every DSpace REST call is
+made with the DSpace token of the user who authorized the client, so DSpace itself
+decides what the client may see. Optionally (`MCP_PUBLIC=true`) a second address,
+`https://<host>/mcp/public`, serves anonymous clients, read only, with public content
+only: see [Public access (without login)](#public-access-without-login).
 
 - **OAuth 2.1**: the service is its own authorization server (metadata, dynamic client
   registration, PKCE, refresh tokens, revocation), per the MCP authorization spec.
@@ -28,7 +30,8 @@ so DSpace itself decides what the client may see.
   `dspace`) count as read only.
 - **Read tools**: `search` (Discovery, with filters, scope, sorting, facets),
   `get_item` (metadata in all languages and files), `browse` (communities and
-  collections), `get_full_text` (text extracted by filter-media, TEXT bundle), `whoami`,
+  collections), `get_full_text` (text extracted by filter-media, TEXT bundle; only of
+  files the caller may download, see below), `whoami`,
   `list_submission_collections`, `describe_submission_form` (fields of a collection's
   submission form: labels, required, input type, hints, allowed values),
   `get_history`.
@@ -69,6 +72,66 @@ so DSpace itself decides what the client may see.
   Applied edits also add a `dc.description.provenance` note ("Metadata edited via MCP by
   … using … on …"), like DSpace's own provenance; `MCP_PROVENANCE=false` turns it off.
 
+## Public access (without login)
+
+With `MCP_PUBLIC=true` in `.env` (configurator: *MCP → Access without login*; off by
+default) the service also answers at `https://<host>/mcp/public`, without OAuth:
+
+- **Who**: anyone, without a DSpace account. Claude.ai / Claude Desktop: *Settings →
+  Connectors → Add custom connector*, URL `https://<host>/mcp/public`, no
+  authentication step. Claude Code:
+  `claude mcp add --transport http repo-public https://<host>/mcp/public`. Any client
+  with Streamable HTTP works, with or without OAuth support.
+- **What**: `search`, `get_item`, `browse`, `get_full_text` only. No `whoami`, no
+  history, no write tools.
+- **As whom**: every DSpace REST call is made without a token, whatever the client
+  sends, so DSpace answers as to an anonymous visitor of `/server/api`. An item or file
+  without READ for Anonymous (embargo, restricted access, a policy removed by an
+  administrator) is reported as not found or not public. It adds no data beyond
+  DSpace's own anonymous REST API.
+- **Limits**: per client address `MCP_RATE_PUBLIC` (default `300/600`, i.e. 300
+  requests in 10 minutes) and in total `MCP_RATE_PUBLIC_TOTAL` (default `3000/600`);
+  over a limit the answer is HTTP 429 with `Retry-After`. Claude.ai calls from a few
+  shared addresses for all its users, so the total limit is the one that protects
+  the backend. Client addresses come from Caddy (`MCP_FORWARDED_ALLOW_IPS`).
+- **Routing**: nothing to change; Caddy already sends `/mcp/*` to the service.
+  `/mcp` with login stays as it is, also for the same users.
+
+Why a separate address and not a "continue without logging in" button on the consent
+page: MCP clients decide about login from the server's first answer (401 starts
+OAuth, 200 connects), so only a separate address serves clients without OAuth, needs
+no client registration or consent page, and keeps `/mcp` meaning "the logged-in user".
+
+Check it: `curl -s https://<host>/mcp/healthz` shows `"public": true`; the
+[dspace-mcp](https://github.com/iplweb/dspace-mcp) repository has
+`scripts/e2e_public.py`, which connects anonymously, lists the tools and checks that a
+given restricted item or file gives no text.
+
+### Extracted text (TEXT bundle)
+
+`get_full_text` gives the text extracted from a file only if the caller may download
+that file (DSpace's `canDownload`), on both addresses. This matters because DSpace
+copies a file's policies to its text when `filter-media` runs: a file restricted
+afterwards keeps a public text file, which DSpace's REST API serves anonymously, but
+the MCP server withholds.
+
+By default DSpace keeps the TEXT bundle for administrators only
+(`core.authorization.restricted-bundle = TEXT, LICENSE, SWORD`). Then `/mcp/public`,
+and logged-in users who are not administrators, get no extracted text; `search` still
+finds words of the full text. For public full text, in `.env`:
+
+```
+core__P__authorization__P__restricted__D__bundle=LICENSE,SWORD
+```
+
+and recreate `backend` and `cron`. Text extracted from then on gets the policies of its
+file. Items extracted before the change keep a TEXT bundle that only administrators
+can read: delete that bundle (Angular UI: *Edit item → Bitstreams*, or the REST API) and run
+`filter-media` for the item again. Decide this per repository: it makes the text of
+every public file readable over the REST API, as the files themselves are.
+
+## Settings
+
 `MCP_PUBLIC_URL` (default `${DSPACE_PUBLIC_URL}/mcp`) must be the public address, as
 clients see it. `MCP_SECRET_KEY` (generated by `make init`) encrypts the DSpace tokens
 the service stores; `MCP_DEFAULT_LANGUAGE` (default `pl` here) sets the language of its
@@ -86,4 +149,4 @@ shows "DSpace repository". `MCP_SERVER_TITLE` in `.env` sets the name explicitly
 The technical name (`serverInfo.name`) stays `dspace`. The server is a separate project with its own releases and documentation of every
 `MCP_*` setting: [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp). The stack
 uses its published image `ghcr.io/iplweb/dspace-mcp`, version `MCP_VERSION` (default
-`0.3.0`).
+`0.4.0`).
