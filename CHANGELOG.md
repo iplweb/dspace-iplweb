@@ -6,6 +6,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-16
+
+### Changed
+
+- dspace-plain-frontend 0.1.20 (was 0.1.19): the licence of an item has its
+  own *Licence* tab in item editing, next to *Metadata*, instead of a box above
+  the metadata table: radio buttons, its own *Save*, which replaces
+  `dc.rights` and `dc.rights.uri` or adds them to an item without them; the
+  *Metadata* tab is the raw table again.
+
 ## [0.4.8] - 2026-12-15
 
 ### Added
