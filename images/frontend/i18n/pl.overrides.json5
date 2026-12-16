@@ -861,5 +861,13 @@
   "browse.metadata.dyscypliny.breadcrumbs": "Przeglądaj wg dziedzin i dyscyplin",
   "browse.metadata.dyscypliny.tree.description": "Wybierz dziedzinę lub dyscyplinę, aby dodać ją jako filtr wyszukiwania",
   "menu.section.browse_global_by_dyscypliny": "Wg dziedzin i dyscyplin",
-  "vocabulary-treeview.tree.description.dyscypliny": "Dziedziny nauki i sztuki oraz dyscypliny naukowe i artystyczne"
+  "vocabulary-treeview.tree.description.dyscypliny": "Dziedziny nauki i sztuki oraz dyscypliny naukowe i artystyczne",
+  // Failed OIDC logins: the backend (images/backend/patches/oidc-login-error-redirect.patch)
+  // sends the browser to /error?status=401&code=oidc.<reason>; dspace-angular 10.1
+  // has no texts for these (10.2 has only generic-error and email-unverified).
+  "error-page.oidc.generic-error": "Logowanie przez zewnętrzną usługę nie powiodło się. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się z administratorem repozytorium.",
+  "error-page.oidc.email-missing": "Logowanie przez zewnętrzną usługę nie powiodło się: konto nie ma adresu e-mail. Skontaktuj się z administratorem repozytorium.",
+  "error-page.oidc.email-unverified": "Logowanie przez zewnętrzną usługę nie powiodło się: usługa logowania nie potwierdziła adresu e-mail konta. Potwierdź go tam i spróbuj ponownie albo skontaktuj się z administratorem repozytorium.",
+  "error-page.oidc.account-disabled": "Logowanie przez zewnętrzną usługę nie powiodło się: konto w repozytorium z tym adresem e-mail jest zablokowane. Skontaktuj się z administratorem repozytorium.",
+  "error-page.oidc.registration-disabled": "Logowanie przez zewnętrzną usługę nie powiodło się: w repozytorium nie ma konta z tym adresem e-mail, a nowe konta nie są zakładane przy logowaniu. Skontaktuj się z administratorem repozytorium."
 }

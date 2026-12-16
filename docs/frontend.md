@@ -204,6 +204,26 @@ the Angular frontend the text is the translation key `login.form.oidc` in
 `site/i18n/<lang>.json`), since dspace-iplweb 0.4.3 (dspace-plain-frontend
 0.1.10).
 
+### Failed OIDC login
+
+When the OIDC login fails after the provider's page (the account has no email
+address, the DSpace account is blocked, no account and self-registration off,
+an expired code…), the backend sends the visitor to the front end's `/error`
+page with the reason instead of leaving them on the REST API's bare 401 page
+([upstream-differences.md](upstream-differences.md#failed-oidc-login-on-the-uis-error-page)).
+Both front ends show the reason in English and Polish; dspace-plain also offers
+*Log in again*. The texts name no provider ("the external login service"); a
+site can reword them in `site/i18n/<lang>.json`, e.g. for Microsoft 365:
+
+    { "plain:auth.error-page.oidc.email-missing": "Logowanie przez Microsoft 365 nie powiodło się: konto nie ma adresu e-mail. Skontaktuj się z administratorem repozytorium." }
+
+for dspace-plain (keys `plain:auth.error-page.oidc.<reason>`), or
+`"error-page.oidc.email-missing": "…"` for Angular. Reasons:
+`email-missing`, `account-disabled`, `registration-disabled`, `generic-error`
+(and `email-unverified`, from DSpace 10.2). The backend part works with any
+front end; the dspace-plain texts need dspace-plain-frontend with this change
+(not yet released).
+
 ### Versions in the footer
 
 The footer's line "DSpace software copyright © 2002-… LYRASIS" goes on in

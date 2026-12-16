@@ -90,7 +90,9 @@ the unmodified upstream release tags, and everything below is added on top.
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
   *Ł* among the *L*s; the values themselves and filters on them are unchanged
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
-  reindex). Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
+  reindex). Also on by default, as in DSpace 10.2: a failed OIDC login
+  (`GET /api/authn/oidc`) redirects the browser to the UI's error page (302)
+  instead of answering 401. Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
   editors accept an authority key (BPP's `bpp:<id>|orcid:<iD>`), which
   standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
   format then return the key with the name, the database schema is the same,
@@ -261,6 +263,15 @@ the unmodified upstream release tags, and everything below is added on top.
   przez Microsoft 365"), on the login page and in the header menu. Only the
   button's text changes; login itself works as upstream
   ([docs/frontend.md](docs/frontend.md#text-of-the-oidc-login-button)).
+- **Failed OIDC login explained** (backend, in development): when the login
+  through OIDC (e.g. Microsoft 365) fails after the provider's page, the
+  visitor lands on the front end's error page with the reason, in English
+  and Polish (the account has no email address, the DSpace account is
+  blocked, no account and self-registration off, other errors), instead of
+  the REST API's bare "Whitelabel Error Page" with status 401. The redirect
+  is DSpace 10.2's, backported; the reasons are ours. **REST API change:** a
+  failed `GET /server/api/authn/oidc` answers 302 instead of 401; the password
+  login still answers 401 ([details](docs/upstream-differences.md#failed-oidc-login-on-the-uis-error-page)).
 - **Home page editor** (dspace-plain's portal home page, since 0.4.5):
   Administration > Home page edits every part of the home page in the
   browser: texts in each language (banner, chips, counters, cards, boxes,
@@ -416,6 +427,10 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   `setCookie=true` also returns the token in the temporary `Authorization-cookie`
   used after Shibboleth logins, so a login page on another host can hand the
   session over to the UI.
+- **Failed OIDC login redirected to the UI** (backend, from DSpace 10.2,
+  [PR 13514](https://github.com/DSpace/DSpace/pull/13514), plus our own
+  reasons): see *Failed OIDC login explained* above. Without 10.2's strict
+  `email_verified` check, which Microsoft Entra ID's user info would fail.
 - **Bitstream inline MIME type matched case-insensitively** (backend, security
   hardening, being reported upstream): a bitstream format registered with a
   mixed-case MIME Type such as `Text/Html` no longer bypasses the deny-list that

@@ -6,6 +6,19 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed OIDC login (e.g. Microsoft 365 without a mailbox) no longer leaves
+  the visitor on the REST API's bare "Whitelabel Error Page" (status 401):
+  the backend redirects to the front end's `/error?status=401&code=oidc.<reason>`,
+  as DSpace 10.2 does (backported), and names the reason: `oidc.email-missing`,
+  `oidc.account-disabled`, `oidc.registration-disabled`, otherwise
+  `oidc.generic-error`. The Angular front end shows their texts (English and
+  Polish, `images/frontend/i18n`); dspace-plain once its release with them is
+  in the stack. `GET /server/api/authn/oidc` answers a failure with 302
+  instead of 401; `POST /server/api/authn/login` is unchanged
+  (docs/upstream-differences.md#failed-oidc-login-on-the-uis-error-page).
+
 ## [0.4.11] - 2026-12-16
 
 ### Added
