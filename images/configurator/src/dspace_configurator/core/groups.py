@@ -325,6 +325,9 @@ GROUPS: tuple[Group, ...] = (
         (
             F(STACK, "MCP_DEFAULT_LANGUAGE"),
             F(STACK, "MCP_PUBLIC_URL"),
+            F(STACK, "MCP_PUBLIC", choices=("false", "true")),
+            F(STACK, "MCP_RATE_PUBLIC"),
+            F(STACK, "MCP_RATE_PUBLIC_TOTAL"),
             F(STACK, "MCP_ACCESS_TOKEN_TTL", unit="s"),
             F(STACK, "MCP_REFRESH_TOKEN_TTL", unit="s"),
             F(STACK, "MCP_GRANT_MAX_AGE", unit="s"),

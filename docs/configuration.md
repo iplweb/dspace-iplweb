@@ -406,6 +406,26 @@ the full page with `citation_title` on an item page):
     curl -sI -H 'Host: www.repozytorium.example.edu.pl' http://localhost:8088/items/<uuid>
     curl -s https://repozytorium.example.edu.pl/items/<uuid> | grep -c citation_title
 
+### Google Search Console
+
+To add the repository to Google Search Console, choose the property type
+"URL prefix" (`https://<host>/`) and the verification method "HTML file".
+Instead of uploading the file, put its name in `.env`:
+
+    GOOGLE_SITE_VERIFICATION=google0123456789abcdef.html
+
+then `make up`. Caddy answers `/google0123456789abcdef.html` with the content
+Google expects (`google-site-verification: <name>`), so you can press
+"Verify". Keep the setting afterwards: Google checks the file again from time
+to time and drops the verification when it is gone. Only a name of the form
+`google<hex>.html` is answered; with the setting empty nothing is.
+
+Check:
+
+    curl https://<host>/google0123456789abcdef.html
+
+The sitemap to submit there is `https://<host>/sitemap_index.xml`.
+
 ## Resources
 
     BACKEND_JAVA_OPTS=-Xmx2g     # REST API heap

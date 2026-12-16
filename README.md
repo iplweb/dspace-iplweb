@@ -153,6 +153,10 @@ the unmodified upstream release tags, and everything below is added on top.
   serves the standard rules itself instead of a 502. Needs a dspace-plain
   image after 0.1.6 (field `dspace.cms.robots`, see
   [docs/site.md](docs/site.md#texts-administrators-edit-in-the-ui)).
+- **Google Search Console verification file without copying files**:
+  `GOOGLE_SITE_VERIFICATION=google<hex>.html` in `.env`, and the proxy answers
+  that address with the content Google expects
+  ([docs/configuration.md](docs/configuration.md#google-search-console)).
 - **"Temporarily unavailable" page** (since 0.4.5) while the web interface does not answer
   (starting, restarting, down): the proxy shows a short Polish and English
   apology instead of an empty 502, with status 503 and `Retry-After`, so
@@ -513,6 +517,11 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **MCP server** for AI clients, acting as the logged-in DSpace user; it
   introduces itself with the repository's name (`MCP_SERVER_TITLE`, default
   `dspace.name`), so several repositories in one Claude can be told apart.
+  Optionally (`MCP_PUBLIC=true`) also **without login** at `/mcp/public`: read
+  only, public content only (DSpace's anonymous access), rate limited
+  ([docs/mcp.md](docs/mcp.md#public-access-without-login)). Extracted text is
+  given only to who may download the file it comes from, also when the file was
+  restricted after the text was extracted.
 - **Takeover of an existing DSpace 7/8/9** (`make adopt`): it finds the old
   installation and proposes the configuration. Then it moves the database,
   assetstore and usage statistics, and verifies the result.
@@ -530,7 +539,7 @@ One version for the whole stack. Every image of a release carries the same tag:
 | `dspace-plain-frontend` | server-rendered UI without Angular (`FRONTEND=plain`) — separate project, [iplweb/dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend), image used as published, version pinned in `docker-compose.yml` (`PLAIN_IMAGE`). **`linux/amd64` only**: on arm64 hosts use `FRONTEND=angular` |
 | `dspace-solr` | Solr with the configsets of the same DSpace release |
 | `dspace-cron` | Cronicle (scheduler with a web UI) on top of the backend image |
-| `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
+| `dspace-mcp` | MCP server for AI clients, acting as the logged-in DSpace user (optionally also anonymously, read only, at `/mcp/public`) — separate project, [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp), image used as published |
 | `dspace-configurator` | editor of `.env` and `site/`, in the browser or the terminal; runs on its own with `docker run` (no make needed) or as `make web-configure` / `make configure` (`images/configurator`) |
 
 PostgreSQL (`postgres:17`) and Caddy (`caddy:2`) are used as published.
@@ -611,7 +620,7 @@ from [`docs/`](docs/index.md) (Markdown, MkDocs Material; built by
 - [Database](docs/database.md) — `DB_MEM_LIMIT`, `make db-autotune`
 - [Scheduled tasks](docs/cronicle.md) — Cronicle at `<site>/cronicle/` for DSpace
   administrators
-- [MCP server](docs/mcp.md) — AI clients acting as the logged-in DSpace user
+- [MCP server](docs/mcp.md) — AI clients acting as the logged-in DSpace user, or anonymously with public content only
 - [Handle server](docs/handle-server.md) — optional CNRI handle server for a prefix
   registered at handle.net (`HANDLE_SERVER_ENABLED=1`): keys, registration,
   firewall, testing, taking over an old one

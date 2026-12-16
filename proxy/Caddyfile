@@ -125,6 +125,20 @@ Sitemap: {$DSPACE_PUBLIC_URL}/server/sitemaps/sitemap_index.xml
 		}
 	}
 
+	# Google Search Console ownership file (GOOGLE_SITE_VERIFICATION in .env: the
+	# file name Google gives, google<hex>.html). Answered here with the content
+	# Google expects, so no file has to be copied into the web interface. Only
+	# that one name; with the setting empty nothing is answered.
+	@google_site_verification {
+		method GET HEAD
+		path_regexp ^/google[0-9a-f]+\.html$
+		expression `"{$GOOGLE_SITE_VERIFICATION:}" != "" && {http.request.uri.path} == "/{$GOOGLE_SITE_VERIFICATION:}"`
+	}
+	handle @google_site_verification {
+		header Content-Type "text/html; charset=utf-8"
+		respond "google-site-verification: {$GOOGLE_SITE_VERIFICATION:}" 200
+	}
+
 	# REST API, OAI-PMH, sitemaps, signposting
 	handle /server* {
 		# DSpace 10.2 builds its links from X-Forwarded-Proto/-Host/-Port of the
