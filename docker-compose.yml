@@ -443,6 +443,9 @@ services:
       # space-separated; their UI pages are redirected to DSPACE_PUBLIC_URL with
       # 301 (proxy/Caddyfile, docs/configuration.md#host-name-aliases).
       CADDY_HOST_ALIASES: ${CADDY_HOST_ALIASES:-}
+      # Google Search Console ownership file name (google<hex>.html), answered
+      # by the proxy (docs/configuration.md#google-search-console).
+      GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
       # The canonical address: UI pages asked for under another host go there.
       DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL:?set DSPACE_PUBLIC_URL in .env}
       # Extra origins for the UI Content-Security-Policy (proxy/Caddyfile),
