@@ -345,6 +345,7 @@ that the line it replaces exists exactly once.
 | `config/dspace.cfg` | `registry.metadata.load = iplweb-cms-types.xml` and `= iplweb-types.xml` added after `journal-types.xml` | loads the `dspace.cms.*` fields and `dc.identifier.bpp` below together with the upstream registries |
 | `config/dspace.cfg` | `filter.plugins`: `ImageMagick Image Thumbnail` and `ImageMagick PDF Thumbnail` instead of `JPEG Thumbnail` and `PDFBox JPEG Thumbnail`; `thumbnail.maxwidth` 600 and `.maxheight` 800 (were 175); `ImageMagickThumbnailFilter.ProcessStarter` `/usr/local/lib/dspace-imagemagick` (a `magick`/`convert` that runs `convert`: DSpace passes `-auto-orient` before the input, which ImageMagick 7's `magick` refuses), `.flatten = true`, `.density = 144`; ImageMagick and Ghostscript in the runtime image | readable thumbnails of PDFs and images; thumbnails made earlier are replaced by `filter-media -f` |
 | `config/submission-forms.xml` | `common_identifiers` (the *Identifiers* drop-down) gets the types `DOI` (`dc.identifier.doi`) and `BPP` (`dc.identifier.bpp`) after `ISBN`; `common_iso_languages` (the *Language* drop-down) gets `Polish` (`pl`) right after `N/A`; form `traditionalpageone` gets an *Editor* field (`dc.contributor.editor`, onebox, repeatable) right after *Author*, and *Journal or book* (`dc.relation.ispartof`), *Volume* + *Issue* and *First page* + *Last page* (`oaire.citation.volume`, `.issue`, `.startPage`, `.endPage`; oneboxes, not repeatable, no `type-bind`) right before *Series/Report No.* (`patch-submission-forms.sh`; checks that the fields are in the default registries and checks with `xmllint` that the edits add no error against `submission-forms.dtd`, which upstream's file already breaks in three places) | editors, journal or book, volume, issue, pages, DOI and BPP record of published works in the stock form ([Site content](site.md#submission-forms-fields-for-published-works)); a `site/dspace-config/submission-forms.xml` replaces the edited file |
+| `config/dspace.cfg` | `plugin.named.org.dspace.app.mediafilter.FormatFilter`: *Text Extractor* is `pl.iplweb.dspace.mediafilter.PublicOnlyTextExtractionFilter` instead of `org.dspace.app.mediafilter.TikaTextExtractionFilter`, and its `filter.<class>.inputFormats` keys are renamed to the new class (the same formats) | text of files that are not public ([Configuration](configuration.md#text-of-files-that-are-not-public)); with `TEXT_EXTRACTION_PUBLIC_ONLY` unset the subclass behaves as upstream's (`test/DerivativeAccessTest.java` checks the wiring) |
 | `modules/additions/pom.xml` | dependency `io.sentry:sentry-log4j2` and log4j's annotation processor (`patch-error-reporting.sh`) | [error reporting](error-reporting.md) |
 | `config/log4j2-container.xml`, `config/log4j2-cli.xml` | appender `IplwebSentry`, referenced from the `org.dspace` and root loggers (`patch-error-reporting.sh`) | [error reporting](error-reporting.md); does nothing without a DSN |
 
@@ -363,6 +364,8 @@ it replaces no upstream file.
 | `modules/additions/.../pl/iplweb/dspace/license/SiteLicenseServiceImpl.java` | the default deposit licence from the Site metadata (per language), falling back to the upstream `default.license` files |
 | `modules/additions/.../pl/iplweb/dspace/cms/SeedSiteTexts.java` | copies the initial texts from `site/` into the Site metadata once, so the UI editor shows the text in use |
 | `modules/additions/.../pl/iplweb/dspace/sentry/*.java` | error reporting: log4j2 appender, request filter, scrubbing of personal data, set-up, test event |
+| `modules/additions/.../pl/iplweb/dspace/mediafilter/PublicOnlyTextExtractionFilter.java` | upstream's Tika text extractor, skipping files anonymous visitors may not read when `iplweb.text-extraction.public-only` is true |
+| `modules/additions/.../pl/iplweb/dspace/mediafilter/DerivativeAccessSync.java`, `AnonymousAccess.java` | the Cronicle task *derivative-access*: derivatives made by filter-media get the policies of their file again, text of files that are not public is removed (with the setting), the item is reindexed ([Configuration](configuration.md#text-of-files-that-are-not-public)) |
 | `modules/additions/.../org/dspace/app/configuration/IplwebSentryConfiguration.java` | registers the request filter in the REST API (a package the REST webapp scans for module configuration) |
 
 ## 4. At container start
@@ -409,12 +412,18 @@ environment variables: `dspace.dir`, `dspace.server.url` and `dspace.ui.url` (fr
 network), `db.url`, `db.username`,
 `db.password`, `solr.server`, `proxies.trusted.ipranges` (the stack's network,
 so the proxy's `X-Forwarded-For` is trusted) and the logging configuration
-`log4j2-container.xml`, plus `SUBJECT_VOCABULARY` (unset = `srsc`, upstream's
+`log4j2-container.xml`, plus `iplweb.text-extraction.public-only` (from `TEXT_EXTRACTION_PUBLIC_ONLY`,
+unset = `false`, see [Configuration](configuration.md#text-of-files-that-are-not-public))
+and `SUBJECT_VOCABULARY` (unset = `srsc`, upstream's
 form; a new `.env` has `dyscypliny`, [Site content](site.md#subject-vocabulary)).
 No upstream default in the configuration files is changed. The settings added by the patches default to the upstream behaviour,
 except `discovery.fold-diacritics` (`true`, see
 [above](#diacritics-folded-in-facet-search-and-browse)), which only changes how
-facet prefixes and browse "starts with" match and sort. The patched
+facet prefixes and browse "starts with" match and sort. `iplweb.text-extraction.public-only`
+is off by default (text of every file, as upstream); the Cronicle task
+*derivative-access* is new and always on, but with the setting off it only
+gives thumbnails and other derivatives made by filter-media the policies of
+their file, which is what filter-media itself gives them when it makes them. The patched
 `oai_openaire` crosswalk has no setting ([above](#openaire-v4-records-oai_openaire)).
 
 ## User interface

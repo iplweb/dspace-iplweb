@@ -8,7 +8,11 @@ REST API.
 ## Default tasks
 
 On its first start Cronicle is set up with the usual DSpace tasks
-(`images/cron/jobs.json`): filter-media (thumbnails, text extraction), OAI import
+(`images/cron/jobs.json`): filter-media (thumbnails, text extraction),
+derivative-access (every 5 minutes: thumbnails follow the access of their
+file, and text of files that are not public is removed with
+`TEXT_EXTRACTION_PUBLIC_ONLY=true`, see
+[Configuration](configuration.md#text-of-files-that-are-not-public)), OAI import
 (every hour at :20; only changed items, so a run takes seconds),
 subscription e-mails (daily, weekly, monthly; visitors subscribe with *Follow*, see
 [Follow and RSS](follow.md)), cleanup, process-cleaner, checksum
@@ -18,7 +22,42 @@ statistics (*geoip-update*, see
 reindex (`index-discovery -b`, run by hand) start disabled.
 
 Changes made in the panel persist in the `cronicle_data` volume; `jobs.json` is
-only read on the very first start.
+read whole only on the very first start.
+
+### Tasks added by an upgrade
+
+A task that is new in a release (marked `added_in` in `jobs.json`, such as
+*derivative-access* in 0.5.1) is added to an existing installation at the
+first start of the new cron image: the log of the `cron` container says
+`Cronicle: added the DSpace task "…"`. That happens once: the ids of the tasks
+added are kept in `data/.dspace-iplweb-jobs.json` of the `cronicle_data`
+volume, so a task you delete in the panel stays deleted, and a task you
+already created by hand with the same id is left as it is. Changes to tasks
+that existed before (schedule, arguments) are not copied: change them in the
+panel, as the release notes say.
+
+### Hidden files: the filter-media task with `-s`
+
+Before *derivative-access*, the way to keep a hidden file's text out of
+search was to skip its item in filter-media (`dspace filter-media -s
+<handle>,<handle>,…` in the task's script). With
+`TEXT_EXTRACTION_PUBLIC_ONLY=true` and the new task that is no longer needed:
+filter-media skips files that are not public by itself. To drop the list:
+
+1. in the panel open *filter-media* (*Schedule* → the task → *Edit Event*),
+   and set the script back to the default:
+
+   ```
+   #!/bin/sh
+   exec /dspace/bin/dspace filter-media
+   ```
+
+   (or delete the extra task, if the list was in a copy of it), then *Save Changes*;
+2. open *derivative-access* → *Run Now* and read its log: the text of the
+   hidden files is removed, their thumbnails hidden (`… item(s) changed`);
+3. the next night's filter-media (or *Run Now*) extracts text and makes
+   thumbnails for the items that were skipped and are public, and lists the
+   hidden files as `SKIPPED: … because it is not public`.
 
 ## Access
 

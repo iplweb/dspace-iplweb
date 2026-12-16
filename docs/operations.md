@@ -91,6 +91,10 @@ re-indexes everything in place, so search keeps working (old entries are
 replaced one by one), but stale entries of deleted objects stay until the next
 `-b` (or `index-discovery -c`).
 
+Tasks that are new in a release are added to the scheduler (Cronicle) at the
+first start of the new cron image, once ([Scheduled tasks](cronicle.md#tasks-added-by-an-upgrade));
+changes to the schedule of existing tasks are listed in the release notes.
+
 Release notes that require a reindex:
 
 - the first release with folded diacritics in facet search and browse

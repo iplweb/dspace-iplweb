@@ -28,6 +28,10 @@ x-dspace-env: &dspace-env
   # browse (docs/site.md#subject-vocabulary). Unset = srsc (upstream's, and an
   # installation from before the setting); .env.example: dyscypliny.
   SUBJECT_VOCABULARY: ${SUBJECT_VOCABULARY:-srsc}
+  # Text for search only from public files, text of hidden files removed by
+  # the derivative-access task (docs/configuration.md#text-of-files-that-are-not-public).
+  # Here, not in the entrypoint, so "docker compose exec" CLI runs see it too.
+  iplweb__P__text__D__extraction__P__public__D__only: ${TEXT_EXTRACTION_PUBLIC_ONLY:-false}
 
 services:
   db:
