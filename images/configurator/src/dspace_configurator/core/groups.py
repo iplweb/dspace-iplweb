@@ -216,7 +216,17 @@ GROUPS: tuple[Group, ...] = (
             F(
                 STACK,
                 "SEARCH_VIEWS",
-                choices=("list,grid,covers", "list,covers", "covers,list", "covers", "list,grid", "list"),
+                choices=(
+                    "list,cards,grid,covers",
+                    "list,cards,covers",
+                    "cards,list,covers",
+                    "list,grid,covers",
+                    "list,covers",
+                    "covers,list",
+                    "covers",
+                    "list,grid",
+                    "list",
+                ),
             ),
             F(STACK, "COVERS_COLUMNS", choices=("2-5", "2-4", "3-5", "3-6", "4", "5")),
             F(STACK, "COVERS_COLUMNS_DEFAULT", choices=("2", "3", "4", "5", "6")),

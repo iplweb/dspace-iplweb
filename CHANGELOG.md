@@ -6,8 +6,18 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.11] - 2026-12-16
+
 ### Added
 
+- Cards view of search results (dspace-plain): `SEARCH_VIEWS` knows `cards`,
+  horizontal cards with the whole cover on a small A4 sheet beside the title,
+  up to three authors, year · publisher and the abstract (faded out after five
+  lines), two columns where there is room, the whole card the link. Default
+  `list,cards,grid,covers`; the configurator (*Search*) offers sets with and
+  without it, e.g. `list,cards,covers` without the grid
+  (docs/frontend.md#views-of-search-results). A `.env` that names
+  `SEARCH_VIEWS` keeps its list: add `cards` to get the new view.
 - Angular UI: the profile page (`/profile`) shows the user's groups as a
   table of roles (where, role, what it allows) with a text search and
   filters by place and role, instead of `COLLECTION_<uuid>_…` group names,
@@ -25,6 +35,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   suggestions as you type. They replace the paged list with one search field.
   Written for upstream ([PR 6708](https://github.com/DSpace/dspace-angular/pull/6708)), applied as
   `images/frontend/patches/6708-role-tree-on-groups-page.patch`.
+
+### Changed
+
+- dspace-plain-frontend 0.1.23 (was 0.1.21): the cards view (0.1.23); after a
+  failed OIDC login its `/error` page names the reason and offers *Log in
+  again* (0.1.22).
 
 ## [0.4.10] - 2026-12-16
 

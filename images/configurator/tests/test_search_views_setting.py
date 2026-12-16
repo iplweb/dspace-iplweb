@@ -2,7 +2,7 @@
 search results (docs/frontend.md#views-of-search-results).
 
 Read only by the plain frontend (passed in docker-compose.yml): defaults
-list,grid,covers, 2-5 and 4. Listed under "Search" as choices, with texts in
+list,cards,grid,covers, 2-5 and 4. Listed under "Search" as choices, with texts in
 every language; a change recreates plain alone.
 """
 
@@ -18,8 +18,18 @@ from .conftest import REPO
 I18N = REPO / "images" / "configurator" / "src" / "dspace_configurator" / "i18n"
 SETTINGS = {
     "SEARCH_VIEWS": (
-        "list,grid,covers",
-        ("list,grid,covers", "list,covers", "covers,list", "covers", "list,grid", "list"),
+        "list,cards,grid,covers",
+        (
+            "list,cards,grid,covers",
+            "list,cards,covers",
+            "cards,list,covers",
+            "list,grid,covers",
+            "list,covers",
+            "covers,list",
+            "covers",
+            "list,grid",
+            "list",
+        ),
     ),
     "COVERS_COLUMNS": ("2-5", ("2-5", "2-4", "3-5", "3-6", "4", "5")),
     "COVERS_COLUMNS_DEFAULT": ("4", ("2", "3", "4", "5", "6")),
