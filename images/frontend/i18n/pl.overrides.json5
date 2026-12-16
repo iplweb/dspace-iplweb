@@ -521,7 +521,7 @@
   "profile.card.accessibility.content": "Ustawienia dostępności można skonfigurować na stronie ustawień dostępności.",
   "profile.card.accessibility.header": "Dostępność",
   "profile.card.accessibility.link": "Przejdź do strony ustawień dostępności",
-  // The roles table of the profile page (../patches/profile-groups-table.patch).
+  // The roles table of the profile page (../patches/6706-profile-groups-table.patch).
   "profile.groups.head": "Twoje role i uprawnienia",
   "profile.groups.intro": "Grupy, do których należysz: gdzie działają i co pozwalają robić.",
   "profile.groups.none": "Nie należysz do żadnej grupy z dodatkowymi uprawnieniami.",
@@ -536,14 +536,14 @@
   "profile.groups.filter.reset": "Wyczyść",
   "profile.groups.filter.count": "Pokazano {{ shown }} z {{ total }}",
   "profile.groups.filter.empty": "Żadna rola nie pasuje do filtra.",
-  // Role names, also in the admin group lists (../patches/role-names-in-access-control.patch).
+  // Role names, also in the admin group lists (../patches/6707-role-names-in-access-control.patch).
   "copy-text.button": "Kopiuj {{ text }}",
   "copy-text.button.title": "Kopiuj",
   "copy-text.copied": "Skopiowano",
   "copy-text.failed": "Nie udało się skopiować",
   "group-role.name-in": "{{ role }} — {{ where }}",
   "group-role.where.missing": "(niedostępna lub usunięta)",
-  // Groups page by community and collection (../patches/role-tree-on-groups-page.patch).
+  // Groups page by community and collection (../patches/6708-role-tree-on-groups-page.patch).
   "admin.access-control.groups.view": "Pokaż grupy",
   "admin.access-control.groups.view.tree": "Według zbiorów i kolekcji",
   "admin.access-control.groups.view.list": "Lista",

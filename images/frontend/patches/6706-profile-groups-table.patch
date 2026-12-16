@@ -1,9 +1,10 @@
-dspace-iplweb: DSpace/dspace-angular commit 5861863e7 (branch profile-roles,
-against main / 11.0-next; not sent upstream yet), applies unchanged to the
-dspace-10.1 tag. Left out: the unit tests (group-role.utils.spec.ts,
-profile-page-groups.component.spec.ts, profile-page.component.spec.ts).
-The Polish texts are in ../i18n/pl.overrides.json5.
-role-names-in-access-control.patch builds on this one.
+dspace-iplweb: DSpace/dspace-angular commit 1bd62b2ae (branch profile-roles,
+pull request https://github.com/DSpace/dspace-angular/pull/6706, against
+main / 11.0-next), applies unchanged to the dspace-10.1 tag. Left out: the
+unit tests (group-role.utils.spec.ts, profile-page-groups.component.spec.ts,
+profile-page.component.spec.ts). The Polish texts are in
+../i18n/pl.overrides.json5. 6707-role-names-in-access-control.patch builds
+on this one.
 
 Profile page: show the user's groups as roles (where, role, what it allows)
 
@@ -19,7 +20,6 @@ All pages of the user's groups are read (the old list showed 20 per page);
 the collection or community is found by the UUID in the group name, since
 the group's object link names the object that manages the group, which by
 configuration can be the parent community.
-
 
 diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.html b/src/app/profile-page/profile-page-groups/profile-page-groups.component.html
 new file mode 100644
@@ -156,10 +156,10 @@ index 000000000..2acae09d4
 +}
 diff --git a/src/app/profile-page/profile-page-groups/profile-page-groups.component.ts b/src/app/profile-page/profile-page-groups/profile-page-groups.component.ts
 new file mode 100644
-index 000000000..b95bdd32b
+index 000000000..607d39605
 --- /dev/null
 +++ b/src/app/profile-page/profile-page-groups/profile-page-groups.component.ts
-@@ -0,0 +1,269 @@
+@@ -0,0 +1,288 @@
 +/**
 + * The groups of the logged-in user on the profile page, as a table: where the
 + * role applies (collection or community, linked), the role and what it allows,
@@ -210,7 +210,6 @@ index 000000000..b95bdd32b
 +
 +import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
 +import { ErrorComponent } from '../../shared/error/error.component';
-+import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 +import {
 +  compareRows,
 +  EMPTY_GROUP_ROLE_FILTER,
@@ -226,6 +225,7 @@ index 000000000..b95bdd32b
 +  presentScopes,
 +  wherePath,
 +} from '../../shared/group-role/group-role.utils';
++import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 +
 +const PAGE_SIZE = 100;
 +const PREFIX = 'profile.groups.';
@@ -255,22 +255,32 @@ index 000000000..b95bdd32b
 +  /** The logged-in user. */
 +  @Input() user?: EPerson;
 +
++  /** Prefix for the ids of the filter fields, unique per instance. */
 +  readonly id = `profile-page-groups-${nextId++}`;
++  /** True until the groups and their collections or communities are read. */
 +  readonly loading = signal(true);
++  /** True when the user's groups could not be read. */
 +  readonly failed = signal(false);
++  /** One row per group, sorted by place and role. */
 +  readonly rows = signal<GroupRoleRow[]>([]);
++  /** The text, place and role the table is filtered by. */
 +  readonly filter = signal<GroupRoleFilter>(EMPTY_GROUP_ROLE_FILTER);
 +  /** changes with the language, so translated texts are searched in the current one */
 +  private readonly lang = signal('');
 +
++  /** The kinds of place present in the rows, for the place menu. */
 +  readonly scopes = computed(() => presentScopes(this.rows()));
++  /** The roles present in the rows, for the role menu. */
 +  readonly roles = computed(() => presentRoles(this.rows()));
++  /** The filter is shown only for tables long enough to need it. */
 +  readonly showFilter = computed(() => this.rows().length >= FILTER_FROM_ROWS);
++  /** The rows that match the filter. */
 +  readonly visible = computed(() => {
 +    this.lang();
 +    const f = this.filter();
 +    return this.rows().filter((r) => matches(r, this.texts(r), f));
 +  });
++  /** True when any part of the filter is set. */
 +  readonly filtered = computed(() => {
 +    const f = this.filter();
 +    return !!(f.text.trim() || f.scope || f.role);
@@ -304,22 +314,27 @@ index 000000000..b95bdd32b
 +    });
 +  }
 +
++  /** Filter by words of the place, role or description. */
 +  setText(text: string): void {
 +    this.filter.update((f) => ({ ...f, text }));
 +  }
 +
++  /** Filter by the kind of place (repository, community, collection, other). */
 +  setScope(scope: string): void {
 +    this.filter.update((f) => ({ ...f, scope: scope as GroupRoleScope | '' }));
 +  }
 +
++  /** Filter by role. */
 +  setRole(role: string): void {
 +    this.filter.update((f) => ({ ...f, role: role as GroupRoleKey | '' }));
 +  }
 +
++  /** Clear the whole filter. */
 +  reset(): void {
 +    this.filter.set(EMPTY_GROUP_ROLE_FILTER);
 +  }
 +
++  /** The route of the row's community or collection, if it has one. */
 +  path(row: GroupRoleRow): string | undefined {
 +    return wherePath(row);
 +  }
@@ -333,6 +348,7 @@ index 000000000..b95bdd32b
 +    };
 +  }
 +
++  /** The translated name of the place the row's group applies to. */
 +  whereText(row: GroupRoleRow): string {
 +    if (row.scope === 'repository') {
 +      return this.t('where.repository');
@@ -343,6 +359,7 @@ index 000000000..b95bdd32b
 +    return row.where ?? this.t('where.missing');
 +  }
 +
++  /** The translated role, or the group's own name for groups that are not role groups. */
 +  roleName(row: GroupRoleRow): string {
 +    if (row.role === 'group' || row.role === 'special') {
 +      return row.groupName;
@@ -350,10 +367,12 @@ index 000000000..b95bdd32b
 +    return this.translate.instant(`group-role.role.${row.role}.name`, { role: row.workflowRole ?? '' });
 +  }
 +
++  /** The label of a kind of place in the place menu. */
 +  scopeLabel(scope: GroupRoleScope): string {
 +    return this.translate.instant(`group-role.scope.${scope}`);
 +  }
 +
++  /** The label of a role in the role menu. */
 +  roleLabel(role: GroupRoleKey): string {
 +    return this.translate.instant(`group-role.role.${role}.name`, { role: '…' });
 +  }

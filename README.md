@@ -193,7 +193,7 @@ the unmodified upstream release tags, and everything below is added on top.
   `AUTHOR_AUTHORITY_KEYS=true` (the backend accepts the keys; upstream refuses
   them on authors) and `BPP_URL` (see
   [docs/configuration.md](docs/configuration.md#authors-with-authority-keys-bpp)).
-- **Your roles on the profile page** (Angular UI, in development): instead of
+- **Your roles on the profile page** (Angular UI): instead of
   group names like `COLLECTION_<uuid>_WORKFLOW_ROLE_reviewer`, `/profile` shows
   a table of where each role applies (the collection or community by name,
   linked), the role and what it allows, with a text search and filters by place
@@ -201,14 +201,14 @@ the unmodified upstream release tags, and everything below is added on top.
   per page; special groups of the login are in the same table. Written for
   upstream and applied as a patch (see
   [below](#fixes-from-upstream-not-yet-released)); no change to the REST API.
-- **Readable role groups in access control** (Angular UI, in development): the
+- **Readable role groups in access control** (Angular UI): the
   group lists of *Access Control* (Groups, a person's groups, subgroups, the
   group picker of resource policies) show a role group as its role and
   collection or community, e.g. "Final editor — Theses"; the generated name
   (`COLLECTION_<uuid>_WORKFLOW_ROLE_finaleditor`, what the group search finds)
   moves below the id, and both have a copy button on hover. The group edit
   page shows the role under its heading. Written for upstream and applied as a patch.
-- **Groups by community and collection** (Angular UI, in development): the
+- **Groups by community and collection** (Angular UI): the
   Groups page opens on a tree of all groups: the whole repository, communities
   with their sub-communities and collections, other groups; each place opens
   into its roles. The second view is a flat list with each group's community
@@ -387,14 +387,14 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   times), with a notice, instead of leaving the page half-loaded or sending the
   visitor to the error page. Setting `rateLimitRetry` (`DSPACE_RATELIMITRETRY_ENABLED`,
   in the configurator's *Address and proxy* group); texts in English and Polish.
-- **Roles table on the profile page** (UI, `profile-groups-table.patch`, not
-  sent upstream yet): see [above](#for-visitors-and-repository-staff-user-interface).
+- **Roles table on the profile page** (UI, `6706-profile-groups-table.patch`,
+  [PR 6706](https://github.com/DSpace/dspace-angular/pull/6706)): see [above](#for-visitors-and-repository-staff-user-interface).
   Texts in English and Polish.
 - **Readable role groups in access control** (UI,
-  `role-names-in-access-control.patch`, builds on the previous one, not sent
-  upstream yet): see [above](#for-visitors-and-repository-staff-user-interface).
-- **Groups by community and collection** (UI, `role-tree-on-groups-page.patch`,
-  builds on the previous one, not sent upstream yet): see
+  `6707-role-names-in-access-control.patch`, [PR 6707](https://github.com/DSpace/dspace-angular/pull/6707), builds on
+  the previous one): see [above](#for-visitors-and-repository-staff-user-interface).
+- **Groups by community and collection** (UI, `6708-role-tree-on-groups-page.patch`,
+  [PR 6708](https://github.com/DSpace/dspace-angular/pull/6708), builds on the previous one): see
   [above](#for-visitors-and-repository-staff-user-interface).
 - **OAI-PMH file links to the REST API** (backend, [DSpace#12987](https://github.com/DSpace/DSpace/issues/12987),
   [PR 13468](https://github.com/DSpace/DSpace/pull/13468)): new setting
