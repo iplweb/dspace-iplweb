@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
 ### Added
 
 - **Author suggestions from BPP and ORCID** in the submission form
@@ -33,6 +35,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   [docs/cronicle.md](docs/cronicle.md#tasks-added-by-an-upgrade)). See
   [docs/configuration.md](docs/configuration.md#text-of-files-that-are-not-public).
 
+- **Google Search Console verification file** from `GOOGLE_SITE_VERIFICATION`
+  (e.g. `google0123abcd.html`): the proxy answers that one address with the
+  content Google expects, nothing is written to disk. See
+  [docs/configuration.md](docs/configuration.md#google-search-console).
+
 - **MCP without login** (dspace-mcp 0.4.0, `MCP_VERSION` default): with
   `MCP_PUBLIC=true` AI clients can connect to `/mcp/public` without a DSpace
   account. Read only (`search`, `get_item`, `browse`, `get_full_text`), every
@@ -46,6 +53,11 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - MCP `get_full_text` gives extracted text only to who may download the file it
   was extracted from (dspace-mcp 0.4.0). A file restricted after `filter-media`
   had run no longer shows through its text.
+- dspace-plain-frontend 0.1.25 (was 0.1.23): author suggestions in the
+  submission form (0.1.24); access types of a file (open access, lease,
+  embargo, administrator only) shown with labels in the interface language;
+  the submitter on the reviewers' task cards also for reviewers who are not
+  administrators (taken from the search index, which they may already see).
 
 ## [0.5.0] - 2026-12-16
 
