@@ -27,6 +27,10 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   (configurator *Login and accounts*, or
   `authentication__D__oidc__P__login__P__disable__D__email__D__verified=true`
   in `.env`) before upgrading, or nobody can log in with Microsoft 365.
+- Proxy: requests to `/server` carry `X-Forwarded-Port` when the public
+  address has a port (e.g. `http://localhost:8088`): DSpace 10.2 ignores a
+  port in `X-Forwarded-Host`, so the REST API's links lost it. Default ports
+  (443, 80) are unaffected.
 - Backend patches rebased onto `dspace-10.2`; `oidc-login-error-redirect.patch`
   keeps only our reasons (10.2 has the redirect), the OpenAIRE v4 crosswalk's
   language mapping covers 10.2's `en_US` fix.
