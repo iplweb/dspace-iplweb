@@ -211,7 +211,8 @@ the unmodified upstream release tags, and everything below is added on top.
   the pages ask for changes: the REST API, the discovery configuration and
   OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#order-of-community-and-collection-pages)).
-- **Covers view of search results** (dspace-plain, in development): a third
+- **Covers view of search results** (dspace-plain, since
+  0.4.10): a third
   view next to the list and the grid shows the whole covers, scaled onto
   sheets of A4 proportions, with the title and "year · first author" under
   them, or a generated title page when an item has no thumbnail; the visitor

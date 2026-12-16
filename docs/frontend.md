@@ -107,7 +107,7 @@ as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line 
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.20`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.21`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
@@ -182,7 +182,7 @@ Three settings in `.env` (configurator *Search*):
 The choice of view (`?view=`) and of columns (`?cols=`) stays in the address
 while filtering, sorting and paging. Apply with `make up` (recreates `plain`).
 Only dspace-plain has them; the Angular frontend has its list and grid as
-before. Needs the dspace-plain-frontend release with iplweb/dspace-plain-frontend#51.
+before. Since dspace-iplweb 0.4.10 (dspace-plain-frontend 0.1.21).
 
 ### Text of the OIDC login button
 

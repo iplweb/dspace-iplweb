@@ -13,8 +13,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   (default `list,grid,covers`, the first the default view), `COVERS_COLUMNS`
   (default `2-5`) and `COVERS_COLUMNS_DEFAULT` (default `4`) in `.env` and in
   the configurator (*Search*), passed to plain; a change recreates plain only.
-  Needs the dspace-plain-frontend release with iplweb/dspace-plain-frontend#51
+  The grid shows the whole thumbnail too and its whole card is the link
   (docs/frontend.md#views-of-search-results).
+
+### Changed
+
+- dspace-plain-frontend 0.1.21 (was 0.1.20): the covers view and the columns
+  switch; grid cards of equal height with the whole thumbnail, clickable
+  anywhere, without the *View* button.
 
 ## [0.4.9] - 2026-12-16
 
