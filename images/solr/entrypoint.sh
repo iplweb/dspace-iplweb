@@ -7,7 +7,7 @@ cd /var/solr/data
 init-var-solr
 for core in ${DSPACE_SOLR_CORES}; do
     precreate-core "$core" "/opt/solr/server/solr/configsets/$core"
-    cp -r "/opt/solr/server/solr/configsets/$core/"* "$core"
+    cp -R "/opt/solr/server/solr/configsets/$core/"* "$core"
 done
 chown -R solr:solr /var/solr
 exec runuser -u solr -- solr-foreground "$@"

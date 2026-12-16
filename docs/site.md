@@ -347,7 +347,7 @@ would also vanish from the form. Hints say what each field is for instead.
 With `FRONTEND=plain` the two licence fields are one: **Licence**, a choice
 from plain's licence list (CC BY, BY-SA, BY-NC, BY-NC-SA, BY-ND, BY-NC-ND 4.0,
 CC BY-NC-ND 3.0 PL, CC0, "All rights reserved", or none), which sets the
-name and the address together, the same choice as in the *Metadata* tab of
+name and the address together, the same choice as in the *Licence* tab of
 item editing; another list comes from plain's `LICENSES_FILE` (plain's README,
 "Licence list"). dspace-angular shows them as two text boxes. DSpace saves in a
 submission only the fields of its form, so the form needs both.
