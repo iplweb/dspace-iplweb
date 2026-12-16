@@ -1,0 +1,56 @@
+dspace-iplweb: a hierarchical browse finds the items below a node with
+children, not only below a leaf. Not submitted upstream yet. A hierarchical
+search filter with skipFirstNodeLevel (upstream's default, searchFilterSubject)
+leaves the first level out of every index field, so "Dziedzina nauk
+humanistycznych::historia" was indexed as keyword "historia" and the whole
+value, and the browse's filter on "Dziedzina nauk humanistycznych" (equals)
+found nothing; the same for srsc. The ancestors of the stored value now go to
+the <facet>_keyword field too; the facet (sidebar, <facet>_tax_*_filter,
+<facet>_filter) is unchanged. Needs a reindex (index-discovery -b) for existing
+content. Made against the dspace-10.2 tag.
+
+From 2dba642f4e89e19f5d48fc715dc370c5927f5705 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
+Date: Thu, 17 Dec 2026 00:50:54 +0100
+Subject: [PATCH] Index the ancestors of a hierarchical value that the facet
+ skips
+
+A hierarchical search filter with skipFirstNodeLevel (the default)
+indexed "A::B::C" as keywords "B", "B::C" and the whole value, so a
+filter on "A" or "A::B" (what the hierarchical browse sends for a
+node with children) found nothing. Add those paths to the _keyword
+field too; the facet fields are unchanged.
+---
+ .../discovery/indexobject/ItemIndexFactoryImpl.java      | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java b/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
+index e5003be1e7..89661ec057 100644
+--- a/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
++++ b/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
+@@ -14,6 +14,7 @@ import java.sql.SQLException;
+ import java.time.ZonedDateTime;
+ import java.time.format.DateTimeFormatter;
+ import java.util.ArrayList;
++import java.util.Arrays;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.Iterator;
+@@ -773,6 +774,14 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
+             String[] subValues = value.split(hierarchicalSidebarFacetConfiguration.getSplitter());
+             if (hierarchicalSidebarFacetConfiguration
+                 .isSkipFirstNodeLevel() && 1 < subValues.length) {
++                // The facet leaves the first level out, but a filter on the stored value of an
++                // ancestor ("A" or "A::B" of "A::B::C", which a hierarchical browse sends for a
++                // node with children) must still find the item: index those paths as keywords.
++                for (int i = 1; i < subValues.length; i++) {
++                    String ancestor = String.join(hierarchicalSidebarFacetConfiguration.getSplitter(),
++                                                  Arrays.copyOfRange(subValues, 0, i)).trim();
++                    doc.addField(searchFilter.getIndexFieldName() + "_keyword", ancestor);
++                }
+                 //Remove the first element of our array
+                 subValues = (String[]) ArrayUtils.subarray(subValues, 1, subValues.length);
+             }
+-- 
+2.53.0
+
