@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
 ### Changed
 
 - **DSpace 10.2** (was 10.1), backend and Angular UI: bug and security fixes
