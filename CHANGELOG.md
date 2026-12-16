@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-16
+
 ### Added
 
 - Views of search results (dspace-plain): a covers view, the whole covers on
