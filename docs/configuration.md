@@ -263,6 +263,66 @@ reindex is needed to turn it on (no value can have a key before). Turning it
 off later keeps the stored keys, which upstream's author browse then lists as
 separate entries: remove the keys first, or reindex after turning it back on.
 
+## Author suggestions (BPP and ORCID)
+
+While someone types an author or an editor in the submission form, a list
+under the field offers people from the BPP bibliography of the institution
+and from the ORCID registry. Choosing one stores the name with its key, as
+the BPP export does (see [above](#authors-with-authority-keys-bpp)); a name
+that is not on the lists is kept as typed, without a key.
+
+    AUTHOR_SUGGEST=bpp            # or bpp,orcid, or orcid; unset = off
+    BPP_URL=https://bpp.example.edu.pl
+    # AUTHOR_SUGGEST_BPP_AUTHORS=employees   # or all
+    # AUTHOR_SUGGEST_ORCID_CLIENT_ID=APP-XXXXXXXXXXXXXXXX
+    # AUTHOR_SUGGEST_ORCID_CLIENT_SECRET=…
+
+![The author list of the submission form (dspace-plain): people from BPP with their unit and ORCID iD, and the option that keeps what was typed](img/author-suggest.png)
+
+Then `make up`. `AUTHOR_SUGGEST` turns on the authority keys of
+`AUTHOR_AUTHORITY_KEYS` too (it needs them), and adds the authority source
+`IplwebAuthor` (`pl.iplweb.dspace.authority.BppOrcidAuthorAuthority`) for
+`dc.contributor.author` and `dc.contributor.editor`, with
+`choices.presentation = suggest` and an open vocabulary
+(`choices.closed = false`), in `config/modules/authority.cfg`. The form
+definition in the REST API then names the vocabulary for these fields, and
+both interfaces suggest from
+`/server/api/submission/vocabularies/IplwebAuthor/entries?filter=…` (logged-in
+users only): dspace-plain with its own list (keyboard, screen readers, the
+last option keeps what was typed), dspace-angular with its typeahead.
+
+What is suggested, in this order, at most 10:
+
+| Source | Request | Who | Key | Shown |
+|---|---|---|---|---|
+| BPP (`bpp`) | `GET <BPP_URL>/api/v1/autor/?nazwisko=<first 3 letters>&limit=500`, kept 10 minutes; the units from `GET <BPP_URL>/api/v1/jednostka/`, kept an hour | `employees` (default): authors whose current unit groups employees (*skupia pracowników* in BPP); `all`: every author BPP shows, employees first. Authors BPP hides from its API are never shown | `bpp:<id>`, `bpp:<id>\|orcid:<iD>` | *Kowalski, Jan — Instytut … — ORCID 0000-…* |
+| ORCID (`orcid`) | `GET https://pub.orcid.org/v3.0/expanded-search/?q=…` with a `/read-public` token of the client credentials, kept 10 minutes | anyone in the registry matching every word typed as the start of a name, or the iD typed; at most 5; not repeated when BPP already gave that iD | `orcid:<iD>` | *Kowalska, Ewa — institutions — ORCID 0000-…* |
+
+The BPP names are matched in DSpace: every word typed must start a word of
+"surname first names", case and Polish letters ignored ("kow" finds
+*Kowalski* and *Nowak-Kowalska*, "jan kowal" finds *Kowalski, Jan*). One BPP
+request serves all the letters typed after the first three, because BPP
+limits anonymous searches to 60 a minute per address and every user of the
+repository comes from the backend's address. ORCID needs at least three
+letters.
+
+ORCID needs the institution's **ORCID public API** client (free, registered
+by an ORCID account at *Developer tools*); without both
+`AUTHOR_SUGGEST_ORCID_CLIENT_ID` and `_SECRET` only BPP is asked (the start
+logs a warning). The id and secret stay in the backend's environment, not in a
+file. Other addresses (the ORCID sandbox, for tests):
+`iplweb__P__author__D__suggest__P__orcid__P__token__D__url=https://sandbox.orcid.org/oauth/token`
+and `…__P__orcid__P__api__D__url=https://pub.sandbox.orcid.org/v3.0`; the
+timeout of each request is `iplweb.author-suggest.timeout` (seconds, 4).
+
+A source that does not answer in time or answers with an error is logged and
+left out of that list (not cached); the other source still answers and typing
+by hand always works. No key is added automatically: a name stored without a
+key (typed, imported, sent through the REST API) stays without one, and no
+request is made for it — a namesake must not get someone else's key. Search,
+facets and the author browse go by the name, as with `AUTHOR_AUTHORITY_KEYS`.
+Turning it off removes the suggestions; the keys already stored stay.
+
 ## Public URL and the proxy
 
 `DSPACE_PUBLIC_URL` is the address users see (UI at `/`, REST API at `/server`,
