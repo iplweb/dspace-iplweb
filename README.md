@@ -149,6 +149,10 @@ the unmodified upstream release tags, and everything below is added on top.
   serves the standard rules itself instead of a 502. Needs a dspace-plain
   image after 0.1.6 (field `dspace.cms.robots`, see
   [docs/site.md](docs/site.md#texts-administrators-edit-in-the-ui)).
+- **Google Search Console verification file without copying files**:
+  `GOOGLE_SITE_VERIFICATION=google<hex>.html` in `.env`, and the proxy answers
+  that address with the content Google expects
+  ([docs/configuration.md](docs/configuration.md#google-search-console)).
 - **"Temporarily unavailable" page** (since 0.4.5) while the web interface does not answer
   (starting, restarting, down): the proxy shows a short Polish and English
   apology instead of an empty 502, with status 503 and `Retry-After`, so
