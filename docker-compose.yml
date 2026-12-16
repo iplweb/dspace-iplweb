@@ -432,6 +432,35 @@ services:
       - ./:/project
     network_mode: none
 
+  # Scheduled backups (daily: database, statistics, configuration; weekly:
+  # also the assetstore) into backups/auto/, uploaded encrypted with an rclone
+  # crypt remote, and a health check every 5 minutes; Healthchecks pings and
+  # GlitchTip reports. Off until COMPOSE_PROFILES=backup in .env (docs/backup.md).
+  backup:
+    image: ${IMAGE_REGISTRY:-ghcr.io/iplweb}/dspace-backup:0.5.0-dspace10.2
+    build:
+      context: images/backup
+      args:
+        <<: *build-args
+        POSTGRES_VERSION: ${POSTGRES_VERSION:-17}
+    profiles: [backup]
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+    volumes:
+      - ./backups:/backups
+      # Configuration files (.env, proxy/, ...): read only, see dspace-backup.
+      - ./:/stack:ro
+      - ${SITE_DIR:-./site}:/stack-site:ro
+      # Writable: rclone refreshes OAuth tokens (Dropbox, Google Drive) in it.
+      - ./rclone:/config/rclone
+      - assetstore:/data/assetstore:ro
+      - cronicle_data:/data/cronicle:ro
+      - mcp_data:/data/mcp:ro
+    depends_on: [db, solr]
+    networks: [dspacenet]
+
   proxy:
     image: docker.io/caddy:2
     restart: unless-stopped

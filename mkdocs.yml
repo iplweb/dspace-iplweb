@@ -63,6 +63,7 @@ nav:
       - Differences from upstream DSpace: upstream-differences.md
   - Operations:
       - Operations: operations.md
+      - Backups and monitoring: backup.md
       - Database: database.md
       - Scheduled tasks: cronicle.md
       - MCP server: mcp.md

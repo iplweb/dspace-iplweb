@@ -6,6 +6,23 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **Scheduled, encrypted backups and monitoring**: the optional `backup`
+  service and image (`dspace-backup`), on with `COMPOSE_PROFILES=backup`
+  ([docs/backup.md](docs/backup.md)). Daily: database, usage statistics (Solr
+  `statistics` core, exported as JSON), configuration (`.env`, `site/`,
+  `proxy/`, …), Cronicle and MCP data; weekly also the assetstore. Into
+  `backups/auto/` with a manifest and checksums (mode 600), local retention,
+  upload with rclone to a `crypt` remote only (`BACKUP_RCLONE_REMOTE`, monthly
+  folders kept 12 months). A health check every 5 minutes: REST API, web
+  interface through the proxy, TLS certificate expiry, disk space, age of the
+  newest backup. Healthchecks pings (`HEALTHCHECKS_PING_KEY`) and GlitchTip /
+  Sentry reports. New make targets: `backup-now`, `backup-check`,
+  `backup-rclone-config`, `backup-list`, `backup-fetch`, `restore`
+  (`scripts/restore-backup.sh`). Nothing changes for an installation that
+  does not turn the profile on.
+
 ## [0.5.0] - 2026-12-16
 
 ### Changed

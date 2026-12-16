@@ -14,10 +14,14 @@ in the panel and in the `cronicle_logs` volume.
 
 ## Backup
 
+Scheduled, encrypted backups with uploads off the server, restore and
+monitoring: [Backups and monitoring](backup.md) (`backup` service). By hand:
+
+    make backup-now      # a full backup with the backup service (docs/backup.md)
     make backup          # pg_dump -Fc into backups/dspace-<date>.dump
                          # + backups/handle-server-<date>.tar.gz (keys) if HANDLE_SERVER_DIR exists
 
-A complete backup also needs:
+Without the backup service, a complete backup also needs:
 
 - the `assetstore` volume (the repository's files), e.g.
   `docker run --rm -v dspace-iplweb_assetstore:/a:ro -v "$PWD/backups":/b alpine tar -C /a -czf /b/assetstore-$(date +%F).tgz .`
@@ -29,7 +33,7 @@ A complete backup also needs:
   (MCP grants and the audit log of writes). `sitemaps` needs no backup:
   DSpace makes the sitemaps again nightly, and at start when there are none.
 
-Restore: `docker compose stop backend cron`, then
+Restore of a `make backup` dump: `docker compose stop backend cron`, then
 `docker compose exec -T db pg_restore -U dspace -d dspace --clean --if-exists < backups/….dump`,
 restore the assetstore, `docker compose up -d`, `make dspace ARGS='index-discovery -b'`.
 

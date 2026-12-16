@@ -192,11 +192,12 @@ _PREFIX_RULES = (
     (("CADDY_", "HTTP_PORT", "HTTPS_PORT"), ("proxy",)),
     # Error reporting (docs/error-reporting.md): the REST API and the CLI (cron)
     # read the backend DSN, the UI (browser + SSR) the frontend one, both the rest.
-    (("SENTRY_DSN_BACKEND",), ("backend", "cron")),
+    (("BACKUP_", "HEALTHCHECKS_"), ("backup",)),
+    (("SENTRY_DSN_BACKEND",), ("backend", "cron", "backup")),
     # frontend and plain are the two web interfaces (FRONTEND picks the one that
     # runs; recreating the other is a no-op, it has no replica).
     (("SENTRY_DSN_FRONTEND",), ("frontend", "plain")),
-    (("SENTRY_",), ("backend", "cron", "frontend", "plain")),
+    (("SENTRY_",), ("backend", "cron", "frontend", "plain", "backup")),
     (("DSPACE_", "UI_"), ("frontend", "plain")),
     # Handles internal only: the plain interface, and the e-mails of the REST
     # API and the CLI (site-env.sh; docs/handle-server.md#handles-internal-only).
