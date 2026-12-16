@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365: https://login.microsoftonline.com/<tenant ID>/oauth2/v2.0/token.",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC: user data address (userinfo)",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365: https://graph.microsoft.com/oidc/userinfo. Accounts are matched by e-mail address; in Microsoft 365 the user must have the mail field filled in.",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC: skip the e-mail verified check",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "DSpace refuses an OIDC login unless the provider says the e-mail address is verified (email_verified). Microsoft 365 (Entra ID) does not send that claim: set true for it, or no one can log in.",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC: create accounts at first login",
   "featured.backend.authentication-oidc.can-self-register.help": "Yes: anyone the provider lets in gets an account. No: only people who already have an account with that e-mail address can log in.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: group for logged-in users",

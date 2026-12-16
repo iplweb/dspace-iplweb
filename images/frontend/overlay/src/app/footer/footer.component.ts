@@ -1,4 +1,4 @@
-// dspace-iplweb: the upstream component (DSpace 10.1) plus the editable
+// dspace-iplweb: the upstream component (DSpace 10.2; unchanged since 10.1) plus the editable
 // bottom bar: when the Site field "dspace.cms.footer-bottom" ("Site texts" ->
 // "Bottom footer bar") has text for the current language (same language rule
 // as the other texts, siteTextFor), the bar shows it (sanitised HTML, through

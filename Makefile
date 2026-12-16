@@ -1,5 +1,5 @@
 VERSION := $(shell cat VERSION)
-DSPACE_VERSION := 10.1
+DSPACE_VERSION := 10.2
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 # Release of dspace-plain-frontend (FRONTEND=plain) this stack is tested with:
 # the default of PLAIN_IMAGE in docker-compose.yml (make check-version).

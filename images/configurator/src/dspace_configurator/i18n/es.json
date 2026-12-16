@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365: https://login.microsoftonline.com/<ID del inquilino>/oauth2/v2.0/token.",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC: dirección de datos del usuario (userinfo)",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365: https://graph.microsoft.com/oidc/userinfo. Las cuentas se asocian por dirección de correo; en Microsoft 365 el usuario debe tener rellenado el campo de correo.",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC: omitir la comprobación del correo verificado",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "DSpace rechaza un inicio de sesión OIDC si el proveedor no indica que la dirección de correo está verificada (email_verified). Microsoft 365 (Entra ID) no envía ese dato: ponga true, o nadie podrá iniciar sesión.",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC: crear cuentas en el primer inicio de sesión",
   "featured.backend.authentication-oidc.can-self-register.help": "Sí: cualquiera admitido por el proveedor obtiene una cuenta. No: solo pueden entrar quienes ya tienen una cuenta con esa dirección de correo.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: grupo para usuarios conectados",

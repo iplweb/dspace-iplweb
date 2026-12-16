@@ -6,16 +6,46 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Changed
+
+- **DSpace 10.2** (was 10.1), backend and Angular UI: bug and security fixes
+  of the 10.x line (backend: 341 commits; UI: 244). Among them: X-Forwarded-*
+  headers are applied only from trusted proxies (`proxies.trusted.ipranges`,
+  which the stack sets to its network, now also as CIDR), Solr queries are
+  escaped and reject local params, Shibboleth and OIDC endpoints answer only
+  when enabled, ORCID and OIDC logins require a verified e-mail address,
+  hardened Process, QA event, workspace item, item template, version and
+  registration endpoints, linear ReDoS-prone regular expressions, LDAP
+  `starttls` and `search_scope` honoured again, CC licences from a local CSV
+  instead of the retired Creative Commons API, the OAI-PMH response cache off
+  by default, ORCID iDs in OpenAIRE v4 records, sitemaps with last-modified
+  dates. No database migration, no Solr schema change: no reindex needed, and
+  the database still runs on a standard 10.1.
+- **Upgrade note for Microsoft 365 (Entra ID) logins:** DSpace 10.2 refuses an
+  OIDC login unless the user info has `email_verified = true`, which Entra ID
+  does not send. Set `authentication-oidc.login.disable-email-verified = true`
+  (configurator *Login and accounts*, or
+  `authentication__D__oidc__P__login__P__disable__D__email__D__verified=true`
+  in `.env`) before upgrading, or nobody can log in with Microsoft 365.
+- Site texts: as in DSpace 10.2, `homePage.editHomeHeader` and
+  `homePage.editHomeNews` set to `false` take those two fields off the page.
+- Proxy: requests to `/server` carry `X-Forwarded-Port` when the public
+  address has a port (e.g. `http://localhost:8088`): DSpace 10.2 ignores a
+  port in `X-Forwarded-Host`, so the REST API's links lost it. Default ports
+  (443, 80) are unaffected.
+- Backend patches rebased onto `dspace-10.2`; `oidc-login-error-redirect.patch`
+  keeps only our reasons (10.2 has the redirect), the OpenAIRE v4 crosswalk's
+  language mapping covers 10.2's `en_US` fix.
+
 ### Fixed
 
 - A failed OIDC login (e.g. Microsoft 365 without a mailbox) no longer leaves
   the visitor on the REST API's bare "Whitelabel Error Page" (status 401):
   the backend redirects to the front end's `/error?status=401&code=oidc.<reason>`,
-  as DSpace 10.2 does (backported), and names the reason: `oidc.email-missing`,
+  as DSpace 10.2 does, and names more reasons than upstream: `oidc.email-missing`,
   `oidc.account-disabled`, `oidc.registration-disabled`, otherwise
   `oidc.generic-error`. Both front ends show their texts (English and
-  Polish; Angular through `images/frontend/i18n`). `GET /server/api/authn/oidc` answers a failure with 302
-  instead of 401; `POST /server/api/authn/login` is unchanged
+  Polish; Angular through `images/frontend/i18n`). `POST /server/api/authn/login` is unchanged
   (docs/upstream-differences.md#failed-oidc-login-on-the-uis-error-page).
 
 ## [0.4.11] - 2026-12-16

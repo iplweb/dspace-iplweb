@@ -128,10 +128,10 @@ patch('src/config/homepage-config.interface.ts', [
 ]);
 
 patch('src/config/default-app-config.ts', [
-  ['    showDiscoverFilters: false,\n  };\n',
+  ['    showDiscoverFilters: false,\n',
     '    showDiscoverFilters: false,\n' +
     `    // ${MARK}: items in the home page news block; 0 hides the block\n` +
-    '    news: {\n      pageSize: 5,\n    },\n  };\n'],
+    '    news: {\n      pageSize: 5,\n    },\n'],
 ]);
 
 patch('config/config.example.yml', [

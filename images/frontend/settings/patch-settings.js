@@ -1,4 +1,4 @@
-// UI settings dspace-angular 10.1 does not have, added at image build time
+// UI settings dspace-angular 10.2 does not have, added at image build time
 // (each patch checks the text it expects and fails the build if upstream
 // changed):
 //

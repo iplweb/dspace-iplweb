@@ -1,7 +1,7 @@
 # Differences from upstream DSpace (backend)
 
 What the `dspace-backend` image changes compared with the DSpace release it is
-built from (`DSpace/DSpace` tag `dspace-10.1`). The `dspace-cron` image is built
+built from (`DSpace/DSpace` tag `dspace-10.2`). The `dspace-cron` image is built
 on top of it, so the DSpace command line and scheduled tasks have the same
 changes. Keep this page current: every new patch, text edit, overlay file or
 start-up step of the backend belongs here.
@@ -26,7 +26,7 @@ it, so nothing drifts silently when the stack moves to a new DSpace release.
 Not changed: the database schema (DSpace migrates it itself), the Solr
 configsets (the `dspace-solr` image copies them from the same tag), the
 assetstore, and every upstream default not listed below. A database and
-assetstore of this stack can be run by a standard DSpace 10.1.
+assetstore of this stack can be run by a standard DSpace 10.2.
 
 ## 1. Patches of upstream code
 
@@ -47,7 +47,7 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `browse-authority-ignore.patch` | `discovery.browse.authority.ignore[.<index>] = true` indexes a value browse (such as *author*) by the values only, as its name says, instead of `value###key` and `value###null` ([below](#author-browse-without-authority-keys)) | bug fix; not yet proposed upstream (no PR) | `discovery.browse.authority.ignore` (`false`, as upstream; `AUTHOR_AUTHORITY_KEYS=true` sets it for *author*) |
 | `oai-earliest-datestamp-accessioned.patch` | OAI-PMH Identify's `earliestDatestamp` is the earliest `dc.date.available` or `dc.date.accessioned`, not the current time in a repository whose items have no `dc.date.available` (DSpace 7+ sets only `dc.date.accessioned` on deposit) | bug fix; not yet proposed upstream (no PR; related: issue [#13530](https://github.com/DSpace/DSpace/issues/13530)) | none |
 | `openaire4-crosswalk.patch` | OAI-PMH `oai_openaire` records valid against the OpenAIRE v4 schema and guidelines: `contributorType` for plain-text contributors, editors as creators of an edited work, own DOI/ISBN as alternate identifiers, ISO 639-3 languages, `oaire:version` ([below](#openaire-v4-records-oai_openaire)) | bug fix; not yet proposed upstream (no PR) | none (**differs from upstream**: the `oai_openaire` records; needs `oai import -c`) |
-| `oidc-login-error-redirect.patch` | a failed OIDC login sends the browser to the UI's error page with the reason (`/error?status=401&code=oidc.…`) instead of the REST API's bare 401 page ([below](#failed-oidc-login-on-the-uis-error-page)) | the redirect: [PR 13513](https://github.com/DSpace/DSpace/pull/13513), in DSpace 10.2 ([PR 13514](https://github.com/DSpace/DSpace/pull/13514)); the reasons `oidc.email-missing`, `oidc.account-disabled`, `oidc.registration-disabled`: not yet proposed upstream | none (**differs from upstream 10.1**: `GET /api/authn/oidc` answers a failure with 302 instead of 401) |
+| `oidc-login-error-redirect.patch` | a failed OIDC login names more reasons on the UI's error page (`/error?status=401&code=oidc.email-missing`, `.account-disabled`, `.registration-disabled`) than upstream's generic one ([below](#failed-oidc-login-on-the-uis-error-page)) | not yet proposed upstream (the redirect itself is upstream's since 10.2, [PR 13514](https://github.com/DSpace/DSpace/pull/13514)) | none |
 | `metadata-security-once-per-item.patch` | hidden metadata fields (such as `dc.description.provenance`) are checked once per field and the item edit permission once per item, instead of once per value ([below](#hidden-metadata-checked-once-per-item)) | performance fix; not proposed upstream | none (same output, faster) |
 
 The integration tests of the pull requests stay upstream; the patches carry
@@ -56,8 +56,8 @@ only the main code and configuration. The exception is
 carries its unit and integration tests, so it can be proposed as it is.
 `bitstream-inline-mime-case.patch` is a one-line hardening without its own test
 (see the section below). `oidc-login-error-redirect.patch` carries the changes
-to the existing `OidcAuthenticationRestControllerIT`, which would otherwise
-expect the old 401.
+to the existing `OidcAuthenticationRestControllerIT` and `OidcLoginFilterIT`,
+which would otherwise expect the generic reason.
 
 ### Login token in the Authorization cookie
 
@@ -109,42 +109,41 @@ changelog of the release.
 
 **What.** After the login at the OIDC provider (Microsoft 365 through Entra
 ID, for example) the browser comes back to `GET /server/api/authn/oidc?code=…`.
-In DSpace 10.1 a failure there answers 401, which the browser shows as the
-REST API's bare "Whitelabel Error Page … status=401 Authentication failed!",
-and the visitor is stuck on the REST API's address. With the patch the REST API
-redirects (302) to `dspace.ui.url/error?status=401&code=<reason>`, as DSpace
-has done for ORCID since 7.x and does for OIDC from 10.2 on. Both front ends
-show the reason's text there (`error-page.<reason>`, English and Polish;
-dspace-plain also a *Log in again* button):
+Since DSpace 10.2 a failure there redirects (302) to
+`dspace.ui.url/error?status=401&code=<reason>` (in 10.1 it answered 401, the
+REST API's bare "Whitelabel Error Page"), but upstream names only one reason,
+`oidc.email-unverified`; everything else is `oidc.generic-error`. The patch
+names three more, so the visitor learns what to do. Both front ends show the
+reason's text (`error-page.<reason>`, English and Polish; dspace-plain also a
+*Log in again* button):
 
-| `code` | When |
-|---|---|
-| `oidc.email-missing` | the user info has no email (`authentication-oidc.user-info.email`, default `email`): an account without a mailbox, or a claim the provider does not send |
-| `oidc.account-disabled` | the DSpace account with that email may not log in (*Can log in* off) |
-| `oidc.registration-disabled` | no DSpace account with that email and `authentication-oidc.can-self-register = false` |
-| `oidc.generic-error` | anything else: no or expired `code`, the token or user info endpoint failed, OIDC not enabled |
+| `code` | When | From |
+|---|---|---|
+| `oidc.email-missing` | the user info has no email (`authentication-oidc.user-info.email`, default `email`): an account without a mailbox, or a claim the provider does not send | this patch |
+| `oidc.account-disabled` | the DSpace account with that email may not log in (*Can log in* off) | this patch |
+| `oidc.registration-disabled` | no DSpace account with that email and `authentication-oidc.can-self-register = false` | this patch |
+| `oidc.email-unverified` | the user info has no `email_verified = true` (see below) | DSpace 10.2 |
+| `oidc.generic-error` | anything else: no or expired `code`, the token or user info endpoint failed, OIDC not enabled | DSpace 10.2 |
 
-The first three are dspace-iplweb's (`OidcAuthenticationBean` sets the request
-attribute `oidc.error-code` that 10.2's `OidcLoginFilter` reads); the redirect
-itself, `oidc.generic-error` and the check that OIDC is enabled are
-upstream's 10.2 code unchanged. The log says why too (`OidcAuthenticationBean`
-as before, plus a warning of `OidcLoginFilter` with the code). Unchanged: the
-password and LDAP login (`POST /api/authn/login`, still 401 with
-`WWW-Authenticate`), ORCID, Shibboleth and SAML.
+`OidcAuthenticationBean` sets the request attribute `oidc.error-code` that
+10.2's `OidcLoginFilter` reads. Unchanged: the password and LDAP login
+(`POST /api/authn/login`, still 401 with `WWW-Authenticate`), ORCID,
+Shibboleth and SAML.
 
-**Not ported from 10.2:** its strict `email_verified` check (an OIDC login is
-refused unless the user info has `email_verified = true`, code
-`oidc.email-unverified`; the front ends already have its text). Entra ID's
-user info has no such claim, so **when the stack moves to DSpace 10.2 a site
-logging in with Microsoft 365 needs
-`authentication-oidc.login.disable-email-verified = true`**, or every OIDC
-login fails.
+**Microsoft 365 needs a setting since 10.2.** DSpace 10.2 refuses an OIDC
+login unless the user info has `email_verified = true`. Entra ID's user info
+(`https://graph.microsoft.com/oidc/userinfo`) has no such claim, so every
+login fails with `oidc.email-unverified` until
+`authentication-oidc.login.disable-email-verified = true` is set (in `.env`:
+`authentication__D__oidc__P__login__P__disable__D__email__D__verified=true`;
+in the configurator's *Login and accounts* group). Entra ID's addresses are
+set by the organisation's administrators, so skipping the check there is what
+upstream's comment on the setting means by "strictly required by your OpenID
+provider".
 
-**When to remove it:** when the stack moves to DSpace 10.2 or later, keep only
-the three reasons (or propose them upstream first): the `OidcLoginFilter`
-and `OidcAuthentication` parts are then already there, and `git apply`
-refuses them. The `javap` checks after the Maven build in the Dockerfile go
-or change with it.
+**When to remove it:** when upstream names these reasons itself (not yet
+proposed). The `javap` check of `OidcAuthenticationBean` after the Maven
+build in the Dockerfile goes with it.
 
 ### Diacritics folded in facet search and browse
 

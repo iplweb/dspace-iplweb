@@ -6,7 +6,7 @@ AUTHOR_AUTHORITY_KEYS (docs/configuration.md#authors-with-authority-keys-bpp):
 an author with a BPP key and the same name typed by hand must stay one entry
 of the author browse. Only takes effect when the setting is true (upstream
 default false: unchanged). Needs a reindex (index-discovery -b) for existing
-content. Applies unchanged to the dspace-10.1 tag.
+content. Applies unchanged to the dspace-10.2 tag.
 
 From cd6cfe388fa85442d1e535126c50f54ce3a3109b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
@@ -25,7 +25,7 @@ indexes (metadataAuthority) are unchanged.
  1 file changed, 5 insertions(+), 3 deletions(-)
 
 diff --git a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java
-index aa0aecdbf4..74754c6c31 100644
+index aa0aecdbf43a44e57bcb1e5832c07b89251ab9ad..74754c6c318408f919ab83548de2483022952e1d 100644
 --- a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java
 +++ b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceMetadataBrowseIndexingPlugin.java
 @@ -158,9 +158,11 @@ public class SolrServiceMetadataBrowseIndexingPlugin implements SolrServiceIndex
@@ -43,6 +43,3 @@ index aa0aecdbf4..74754c6c31 100644
                                          distFAuths.add(val.getAuthority());
                                          distValuesForAC.add(val.getValue());
  
--- 
-2.53.0
-

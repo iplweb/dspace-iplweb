@@ -5,7 +5,7 @@ bitstream format registered by an administrator with a mixed-case MIME Type
 inline-eligible extension and a size under webui.content_disposition_threshold,
 was served inline as active content on the UI origin (stored XSS). Makes the
 deny-list comparison case-insensitive (purely restrictive). Applies unchanged
-to the dspace-10.1 tag; to be proposed to DSpace upstream.
+to the dspace-10.2 tag; to be proposed to DSpace upstream.
 
 From c88f61dc08805e6865b42fcfc008d1a88ad2510c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
@@ -31,7 +31,7 @@ move a format from inline to attachment, never the other way.
  1 file changed, 5 insertions(+), 1 deletion(-)
 
 diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java
-index c247e10316..b3fc5d10a8 100644
+index c247e10316b24aab17b034e4eb4d1d5b05fa7050..b3fc5d10a87afdfb4bb0f086065bb141dd026050 100644
 --- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java
 +++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/BitstreamRestController.java
 @@ -304,11 +304,15 @@ public class BitstreamRestController {
@@ -51,6 +51,3 @@ index c247e10316..b3fc5d10a8 100644
                  return false;
              }
          }
--- 
-2.53.0
-

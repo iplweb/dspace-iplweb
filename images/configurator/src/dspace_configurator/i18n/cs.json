@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365: https://login.microsoftonline.com/<ID tenanta>/oauth2/v2.0/token.",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC: adresa údajů uživatele (userinfo)",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365: https://graph.microsoft.com/oidc/userinfo. Účty se párují podle e-mailové adresy; v Microsoft 365 musí mít uživatel vyplněné pole pošty.",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC: neověřovat potvrzení e-mailu",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "DSpace odmítne přihlášení přes OIDC, pokud poskytovatel neuvede, že e-mailová adresa je ověřená (email_verified). Microsoft 365 (Entra ID) tento údaj neposílá: nastavte true, jinak se nikdo nepřihlásí.",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC: zakládat účty při prvním přihlášení",
   "featured.backend.authentication-oidc.can-self-register.help": "Ano: účet dostane každý, koho poskytovatel pustí. Ne: přihlásit se mohou jen lidé, kteří už mají účet s touto e-mailovou adresou.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: skupina pro přihlášené",

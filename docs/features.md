@@ -185,5 +185,5 @@ and to add only what makes daily work easier:
   normal DSpace. One exception, on by default: OAI-PMH's `oai_openaire` format
   gives records valid against the OpenAIRE v4 schema, where standard DSpace's
   are not ([Differences from upstream](upstream-differences.md#openaire-v4-records-oai_openaire)).
-- **No lock-in.** The database and files can be run by a standard DSpace 10.1;
+- **No lock-in.** The database and files can be run by a standard DSpace 10.2;
   our extra metadata is simply unused there.

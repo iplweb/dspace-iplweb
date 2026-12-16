@@ -59,7 +59,7 @@ REGULATION = [
         "sztuki filmowe i teatralne", "sztuki muzyczne", "sztuki plastyczne i konserwacja dzieł sztuki"]),
 ]
 
-# The two subject fields of upstream's submission-forms.xml (dspace-10.1), as
+# The two subject fields of upstream's submission-forms.xml (dspace-10.2), as
 # patch-submission-forms.sh expects them.
 STOCK_FORM = """<?xml version="1.0"?>
 <input-forms>

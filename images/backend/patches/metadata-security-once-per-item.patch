@@ -5,7 +5,7 @@ dc.description.provenance, and the admin check for every hidden value. The patch
 caches field visibility per filtering call and computes the edit check at most
 once, only when a hidden field is present. Same output; on a copy of a real
 repository 70% fewer resourcepolicy queries and search lists of 40 items about
-2x faster. Applies unchanged to the dspace-10.1 tag.
+2x faster. Applies unchanged to the dspace-10.2 tag.
 
 From 71a5a2765a5eac647a9f7553ab8d7e2b538ed529 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
@@ -22,7 +22,7 @@ canEdit at most once per filtering call.
  1 file changed, 37 insertions(+), 53 deletions(-)
 
 diff --git a/dspace-api/src/main/java/org/dspace/content/security/MetadataSecurityServiceImpl.java b/dspace-api/src/main/java/org/dspace/content/security/MetadataSecurityServiceImpl.java
-index a148744877..fccbe8ae5c 100644
+index a148744877a33c69dcd1cc2aa4ff44a8eb4b4514..fccbe8ae5c2f49e4c8811b968bcad13bd0cf8ce5 100644
 --- a/dspace-api/src/main/java/org/dspace/content/security/MetadataSecurityServiceImpl.java
 +++ b/dspace-api/src/main/java/org/dspace/content/security/MetadataSecurityServiceImpl.java
 @@ -197,8 +197,9 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
@@ -151,6 +151,3 @@ index a148744877..fccbe8ae5c 100644
                  filteredMetadataValues.add(metadataValue);
              }
          }
--- 
-2.53.0
-

@@ -127,6 +127,13 @@ Sitemap: {$DSPACE_PUBLIC_URL}/server/sitemaps/sitemap_index.xml
 
 	# REST API, OAI-PMH, sitemaps, signposting
 	handle /server* {
+		# DSpace 10.2 builds its links from X-Forwarded-Proto/-Host/-Port of the
+		# trusted proxies (RemoteIpFilter) and ignores a port in X-Forwarded-Host,
+		# so a public address on another port (http://localhost:8088) needs
+		# X-Forwarded-Port, or the REST API's links lose the port. Only when the
+		# Host has a port: on the default ports DSpace takes them from the scheme.
+		@hostport header_regexp hostport Host ^[^:\[\]]+:(\d+)$
+		request_header @hostport X-Forwarded-Port {re.hostport.1}
 		reverse_proxy backend:8080
 	}
 

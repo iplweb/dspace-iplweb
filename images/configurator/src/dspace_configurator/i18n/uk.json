@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365: https://login.microsoftonline.com/<ідентифікатор тенанта>/oauth2/v2.0/token.",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC: адреса даних користувача (userinfo)",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365: https://graph.microsoft.com/oidc/userinfo. Облікові записи зіставляються за адресою e-mail; у Microsoft 365 користувач повинен мати заповнене поле пошти.",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC: не перевіряти підтвердження e-mail",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "DSpace відхиляє вхід через OIDC, якщо постачальник не вказує, що адресу e-mail підтверджено (email_verified). Microsoft 365 (Entra ID) цього не надсилає: встановіть true, інакше ніхто не зможе увійти.",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC: створювати облікові записи під час першого входу",
   "featured.backend.authentication-oidc.can-self-register.help": "Так: обліковий запис отримує кожен, кого пропустить постачальник. Ні: увійти можуть лише ті, хто вже має обліковий запис із цією адресою e-mail.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: група для користувачів, що увійшли",

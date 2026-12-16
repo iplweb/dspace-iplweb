@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365：https://login.microsoftonline.com/<租户 ID>/oauth2/v2.0/token。",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC：用户信息地址（userinfo）",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365：https://graph.microsoft.com/oidc/userinfo。账户按电子邮件地址匹配；在 Microsoft 365 中，用户必须填写邮件字段。",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC：跳过邮箱已验证检查",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "如果身份提供方未表明邮箱地址已验证（email_verified），DSpace 会拒绝 OIDC 登录。Microsoft 365（Entra ID）不发送该声明：请设为 true，否则无人能登录。",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC：首次登录时创建账户",
   "featured.backend.authentication-oidc.can-self-register.help": "是：提供方允许的任何人都会获得账户。否：只有已拥有该电子邮件地址账户的人才能登录。",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC：已登录用户所属组",

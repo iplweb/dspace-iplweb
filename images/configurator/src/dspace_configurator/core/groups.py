@@ -176,6 +176,9 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "authentication-oidc.authorize-endpoint"),
             F(BACKEND, "authentication-oidc.token-endpoint"),
             F(BACKEND, "authentication-oidc.user-info-endpoint"),
+            # DSpace 10.2 refuses an OIDC login whose user info lacks email_verified=true;
+            # Microsoft 365 (Entra ID) does not send that claim
+            F(BACKEND, "authentication-oidc.login.disable-email-verified"),
             F(BACKEND, "authentication-oidc.can-self-register"),
             F(BACKEND, "authentication-oidc.login.specialgroup"),
             F(STACK, "LOGIN_LABEL_OIDC"),

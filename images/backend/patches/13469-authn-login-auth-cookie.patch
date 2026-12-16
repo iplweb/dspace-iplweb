@@ -1,11 +1,11 @@
 From: Michał Pasternak <m@iplweb.pl>
 Subject: [PATCH] Allow POST /api/authn/login to optionally return the auth token in the Authorization-cookie
 
-Port to dspace-10.1 of DSpace/DSpace commit 8d6d865ca3 (upstream PR
+Port to dspace-10.2 of DSpace/DSpace commit 8d6d865ca3 (upstream PR
 https://github.com/DSpace/DSpace/pull/13470, issue #13469). The Java change
-applies unchanged; in rest.cfg only the context differs (10.1 has no
-rest.cors.max-age yet), so the new setting follows rest.cors.allow-credentials.
-The integration tests stay upstream.
+applies unchanged; in rest.cfg the new setting follows rest.cors.max-age,
+as upstream (dspace-10.2 has it; the 10.1 port put it after
+rest.cors.allow-credentials). The integration tests stay upstream.
 
 Add rest.authn.login.allow-auth-cookie to rest.cfg (default false). When it is
 true, "POST /api/authn/login" with the request parameter "setCookie=true"
@@ -17,7 +17,7 @@ or with the setting off, the login behaves as in standard DSpace.
 
 ---
 diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
-index 70d731f0b7..8c68376b3b 100644
+index 70d731f0b7b269dd7aa928c3bdcaa2d93c57e3e1..8c68376b3bdf2e62cde5ae3a746d8424d2c0824f 100644
 --- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
 +++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
 @@ -14,10 +14,13 @@ import jakarta.servlet.FilterChain;
@@ -91,12 +91,12 @@ index 70d731f0b7..8c68376b3b 100644
  
      /**
 diff --git a/dspace/config/modules/rest.cfg b/dspace/config/modules/rest.cfg
-index fe18701490..f9f8290b90 100644
+index 991042e36a56e230b991d84a1e5a87dfe2bd4517..887aa40b9963fd6ee4c877a76b88cdeeb8f9de34 100644
 --- a/dspace/config/modules/rest.cfg
 +++ b/dspace/config/modules/rest.cfg
-@@ -18,6 +18,16 @@ rest.cors.allowed-origins = ${dspace.ui.url}
- # (Requires reboot of servlet container, e.g. Tomcat, to reload)
- rest.cors.allow-credentials = true
+@@ -23,6 +23,16 @@ rest.cors.allow-credentials = true
+ # Access-Control-Max-Age indicates how long the results of a preflight request can be cached.
+ rest.cors.max-age = 86400
  
 +# Whether a client may ask a login via "POST /api/authn/login" (e.g. password or LDAP authentication) to also return
 +# the auth token (JWT) in the temporary "Authorization-cookie", by sending the request parameter "setCookie=true".
