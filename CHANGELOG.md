@@ -18,6 +18,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   **Needs a reindex** (`make dspace ARGS='index-discovery -b'`): items indexed
   before stay unfound by their field until then.
 
+- *derivative-access* stopped after the first item it changed
+  (`LazyInitializationException`: the item was uncached after its commit had
+  ended the database session), so a run with several items to bring into step
+  failed and changed one item per run. The live test now changes two items in
+  one run.
+
 ## [0.5.1] - 2026-12-17
 
 ### Added

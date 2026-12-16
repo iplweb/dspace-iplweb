@@ -240,12 +240,18 @@ public final class DerivativeAccessSync {
         }
         if (changed && !dryRun) {
             context.commit();
+            // The commit ends the Hibernate session: the item loaded above is
+            // detached now, and uncaching it would walk its bundles' lazy
+            // collections (LazyInitializationException). Load it again.
+            item = itemService.find(context, id);
             // Reindex now: a changed policy sends no event of its own.
             IndexingService indexer = DSpaceServicesFactory.getInstance().getServiceManager()
                 .getServiceByName(IndexingService.class.getName(), IndexingService.class);
-            indexer.indexContent(context, new IndexableItem(itemService.find(context, id)), true, true);
+            indexer.indexContent(context, new IndexableItem(item), true, true);
         }
-        context.uncacheEntity(item);
+        if (item != null) {
+            context.uncacheEntity(item);
+        }
         return changed;
     }
 

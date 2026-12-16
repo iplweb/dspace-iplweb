@@ -200,10 +200,15 @@ def main():
             "set -e; d=/tmp/da/saf/item_000; rm -rf /tmp/da/saf /tmp/da/map; mkdir -p $d; cd $d;"
             f" cat > dublin_core.xml; printf '%s' '{contents}' > contents;"
             f" echo {pdf_b64} | base64 -d > {pdf_name};"
-            " convert -size 60x80 xc:navy okladka.jpg", stdin=dc)
+            " convert -size 60x80 xc:navy okladka.jpg;"
+            # A second item: one run must handle several items (a commit per
+            # item used to break the next one, LazyInitializationException).
+            " cp -r $d /tmp/da/saf/item_001", stdin=dc)
     dspace("import", "-a", "-e", email, "-c", coll_handle, "-s", "/tmp/da/saf", "-m", "/tmp/da/map")
-    handle = compose("cron", "cat", "/tmp/da/map").split()[1]
+    mapping = dict(line.split() for line in compose("cron", "cat", "/tmp/da/map").splitlines() if line.strip())
+    handle, handle2 = mapping["item_000"], mapping["item_001"]
     dspace("filter-media", "-i", handle)
+    dspace("filter-media", "-i", handle2)
     status, item = rest.request("GET", "/pid/find?id=" + urllib.parse.quote(handle))
     item_uuid = item["uuid"]
     print(f"  item {handle} ({item_uuid}), word {word}")
@@ -221,7 +226,7 @@ def main():
     found, highlights = anon_search(base, word)
     check(item_uuid in found, "anonymous search by the word finds the item")
     check(item_uuid in solr_fulltext_hits(word), "the word is in the item's indexed full text (Solr)")
-    if highlights != "[null]":
+    if any(h is not None for h in json.loads(highlights)):
         check(word[:6] in highlights, "hit highlighting quotes the word")
     check(anon_status(base, content_url(generated)) == 200, "generated thumbnail public")
     check(anon_status(base, content_url(cover)) == 200, "cover public")
@@ -240,8 +245,18 @@ def main():
         status, _ = rest.request("DELETE", f"/authz/resourcepolicies/{p['id']}")
         check(status == 204, "policy deleted")
     check(anon_status(base, content_url(pdf)) in (401, 403), "PDF no longer public")
+    status, item2 = rest.request("GET", "/pid/find?id=" + urllib.parse.quote(handle2))
+    pdf2 = bitstreams(rest, item2["uuid"])["ORIGINAL"][0]
+    status, data = rest.request("GET", "/authz/resourcepolicies/search/resource?uuid=" + pdf2["uuid"]
+                                + "&embed=group&size=50")
+    for p in data["_embedded"]["resourcepolicies"]:
+        if p["action"] == "READ" and p.get("_embedded", {}).get("group", {}).get("name") == "Anonymous":
+            rest.request("DELETE", f"/authz/resourcepolicies/{p['id']}")
     out = sync("hide")
     check("removed text" in out, "derivative-access removed the text")
+    check("2 changed" in out and "Exception" not in out, "one run changed both hidden items")
+    files2 = bitstreams(rest, item2["uuid"])
+    check(not [b for b in files2.get("TEXT", []) if b["name"] == pdf_name + ".txt"], "no TEXT of the second PDF")
     files = bitstreams(rest, item_uuid)
     check(not [b for b in files.get("TEXT", []) if b["name"] == pdf_name + ".txt"], "no TEXT of the PDF")
     thumbs = {b["name"]: b for b in files.get("THUMBNAIL", [])}
