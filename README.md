@@ -211,10 +211,12 @@ the unmodified upstream release tags, and everything below is added on top.
 - **Groups by community and collection** (Angular UI, in development): the
   Groups page opens on a tree of all groups: the whole repository, communities
   with their sub-communities and collections, other groups; each place opens
-  into its roles. Two filters above the columns (uuid or group name; role,
-  community or collection, diacritics ignored) narrow the tree. The paged list
-  with the REST search stays one click away. Written for upstream and applied
-  as a patch.
+  into its roles. The second view is a flat list with each group's community
+  path. Both have two filters above the columns: uuid or group name, and role,
+  community or collection (diacritics ignored), which suggests the matching
+  roles and places as you type. Replaces the paged list with one search
+  field; groups are deleted from their edit page. Written for upstream and
+  applied as a patch.
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 - **Result lists without abstracts** (dspace-plain, since 0.4.1):
