@@ -211,6 +211,17 @@ the unmodified upstream release tags, and everything below is added on top.
   the pages ask for changes: the REST API, the discovery configuration and
   OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#order-of-community-and-collection-pages)).
+- **Covers view of search results** (dspace-plain, since
+  0.4.10): a third
+  view next to the list and the grid shows the whole covers, scaled onto
+  sheets of A4 proportions, with the title and "year · first author" under
+  them, or a generated title page when an item has no thumbnail; the visitor
+  picks 2 to 5 covers in a row. `SEARCH_VIEWS` chooses which views the switch
+  offers and which is the default, `COVERS_COLUMNS` and
+  `COVERS_COLUMNS_DEFAULT` the covers in a row, all in the configurator. The
+  grid shows the whole thumbnail too, and its whole card is the link. Only
+  what the pages show changes: the REST API and OAI-PMH are the same
+  ([docs/frontend.md](docs/frontend.md#views-of-search-results)).
 - **Collections on the home page** (dspace-plain's portal home page, since
   0.4.2): a repository whose collections all sit in one community (e.g. a
   university press) shows the collections as the home page's cards, with

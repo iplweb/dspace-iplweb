@@ -201,7 +201,7 @@ services:
     extends:
       file: frontend-choice.yml
       service: plain-${FRONTEND:-angular}
-    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.20}
+    image: ${PLAIN_IMAGE:-ghcr.io/iplweb/dspace-plain-frontend:0.1.21}
     restart: unless-stopped
     stop_grace_period: 20s
     environment:
@@ -283,6 +283,12 @@ services:
       # dc.date.accessioned,DESC (date added), e.g. dc.date.issued,DESC
       # (docs/frontend.md#order-of-community-and-collection-pages).
       - COLLECTION_SORT
+      # Views of search results: SEARCH_VIEWS (default list,grid,covers, the
+      # first the default), COVERS_COLUMNS (default 2-5), COVERS_COLUMNS_DEFAULT
+      # (default 4) (docs/frontend.md#views-of-search-results).
+      - SEARCH_VIEWS
+      - COVERS_COLUMNS
+      - COVERS_COLUMNS_DEFAULT
       # Own text of the "Log in with OIDC" button, e.g. pl=Zaloguj przez
       # Microsoft 365|en=Log in with Microsoft 365 (docs/frontend.md#text-of-the-oidc-login-button).
       - LOGIN_LABEL_OIDC
