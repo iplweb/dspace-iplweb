@@ -74,5 +74,13 @@
   "browse.metadata.dyscypliny.breadcrumbs": "Browse by Field and Discipline",
   "browse.metadata.dyscypliny.tree.description": "Select a field or discipline to add as a search filter (official Polish names; point at one for the English name)",
   "menu.section.browse_global_by_dyscypliny": "By Field and Discipline",
-  "vocabulary-treeview.tree.description.dyscypliny": "Polish fields and disciplines of science and the arts"
+  "vocabulary-treeview.tree.description.dyscypliny": "Polish fields and disciplines of science and the arts",
+  // Failed OIDC logins: the backend (images/backend/patches/oidc-login-error-redirect.patch)
+  // sends the browser to /error?status=401&code=oidc.<reason>; dspace-angular 10.1
+  // has no texts for these (10.2 has only generic-error and email-unverified).
+  "error-page.oidc.generic-error": "Logging in through the external login service did not succeed. Please try again; if the error persists, contact the repository administrator.",
+  "error-page.oidc.email-missing": "Logging in through the external login service did not succeed: the account has no email address. Contact the repository administrator.",
+  "error-page.oidc.email-unverified": "Logging in through the external login service did not succeed: the login service has not verified the email address of the account. Verify it there and try again, or contact the repository administrator.",
+  "error-page.oidc.account-disabled": "Logging in through the external login service did not succeed: the repository account with this email address is blocked. Contact the repository administrator.",
+  "error-page.oidc.registration-disabled": "Logging in through the external login service did not succeed: the repository has no account with this email address and does not create new accounts at login. Contact the repository administrator."
 }
