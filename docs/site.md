@@ -236,7 +236,11 @@ only in the browser, so server-side rendering is unaffected; the upstream
 use it, its saving and re-acceptance unchanged); the footer template is patched to show its text
 without `homePage.showTopFooter` (which would also show placeholder text when
 empty), and the bottom bar is the footer component in the overlay
-(`src/app/footer/`) with its template patched there too. The copying is `SeedSiteTexts` in the backend overlay, run by
+(`src/app/footer/`) with its template patched there too. The list of fields
+is upstream's `cms.metadataList`, and, as upstream since DSpace 10.2,
+`homePage.editHomeHeader: false` / `homePage.editHomeNews: false` take the home
+page header / home page text off the page (`homePage.showTopFooter` does not hide
+the footer text here, since the stack shows it anyway). The copying is `SeedSiteTexts` in the backend overlay, run by
 `dspace-seed-site-texts` from the entrypoint.
 
 News items ("Aktualności") are edited on their own administrator page and

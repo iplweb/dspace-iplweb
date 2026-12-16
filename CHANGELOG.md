@@ -27,6 +27,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   (configurator *Login and accounts*, or
   `authentication__D__oidc__P__login__P__disable__D__email__D__verified=true`
   in `.env`) before upgrading, or nobody can log in with Microsoft 365.
+- Site texts: as in DSpace 10.2, `homePage.editHomeHeader` and
+  `homePage.editHomeNews` set to `false` take those two fields off the page.
 - Proxy: requests to `/server` carry `X-Forwarded-Port` when the public
   address has a port (e.g. `http://localhost:8088`): DSpace 10.2 ignores a
   port in `X-Forwarded-Host`, so the REST API's links lost it. Default ports

@@ -103,6 +103,14 @@ export class AdminEditCmsMetadataComponent implements OnInit {
       return i < 0 ? KNOWN_FIELDS.length : i;
     };
     for (const key of [...environment.cms.metadataList].sort((a, b) => order(a) - order(b))) {
+      // As upstream since 10.2: the home page texts can be switched off
+      // (homePage.editHomeHeader / editHomeNews, default true). Unlike upstream
+      // the footer stays editable without homePage.showTopFooter, because this
+      // stack shows its text anyway (site/patch-templates.js).
+      if ((key === 'dspace.cms.home-header' && !environment.homePage.editHomeHeader)
+        || (key === 'dspace.cms.home-news' && !environment.homePage.editHomeNews)) {
+        continue;
+      }
       this.fields.push(KNOWN_FIELDS.find((f) => f.key === key) ?? { key, format: 'html' });
     }
     this.refreshSiteWithAllLanguages();
