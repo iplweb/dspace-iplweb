@@ -13,9 +13,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   the backend redirects to the front end's `/error?status=401&code=oidc.<reason>`,
   as DSpace 10.2 does (backported), and names the reason: `oidc.email-missing`,
   `oidc.account-disabled`, `oidc.registration-disabled`, otherwise
-  `oidc.generic-error`. The Angular front end shows their texts (English and
-  Polish, `images/frontend/i18n`); dspace-plain once its release with them is
-  in the stack. `GET /server/api/authn/oidc` answers a failure with 302
+  `oidc.generic-error`. Both front ends show their texts (English and
+  Polish; Angular through `images/frontend/i18n`). `GET /server/api/authn/oidc` answers a failure with 302
   instead of 401; `POST /server/api/authn/login` is unchanged
   (docs/upstream-differences.md#failed-oidc-login-on-the-uis-error-page).
 

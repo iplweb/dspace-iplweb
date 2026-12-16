@@ -220,9 +220,7 @@ site can reword them in `site/i18n/<lang>.json`, e.g. for Microsoft 365:
 for dspace-plain (keys `plain:auth.error-page.oidc.<reason>`), or
 `"error-page.oidc.email-missing": "…"` for Angular. Reasons:
 `email-missing`, `account-disabled`, `registration-disabled`, `generic-error`
-(and `email-unverified`, from DSpace 10.2). The backend part works with any
-front end; the dspace-plain texts need dspace-plain-frontend with this change
-(not yet released).
+(and `email-unverified`, from DSpace 10.2). Since dspace-plain-frontend 0.1.23.
 
 ### Versions in the footer
 
