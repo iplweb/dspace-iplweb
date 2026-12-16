@@ -155,8 +155,8 @@ row=$(mktemp)
 # 2. Editor (dc.contributor.editor) right after Author, the same input type
 # as upstream's Author of this form (onebox).
 expect "$forms" '                    <dc-qualifier>author</dc-qualifier>' 1
-if ! grep -A3 -x '                    <dc-qualifier>author</dc-qualifier>' "$forms" \
-    | grep -qx '                    <input-type>onebox</input-type>'; then
+if ! grep -qx '                    <input-type>onebox</input-type>' \
+    < <(grep -A3 -x '                    <dc-qualifier>author</dc-qualifier>' "$forms"); then
     echo "patch-submission-forms: Author is no longer a onebox, check the Editor field" >&2
     exit 1
 fi

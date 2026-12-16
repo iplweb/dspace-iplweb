@@ -68,11 +68,11 @@ check() {
         log "downloaded file is too small ($size bytes)"
         return 1
     fi
-    if ! tail -c 200000 "$mmdb" | grep -aq $'\xab\xcd\xefMaxMind\.com'; then
+    if ! grep -aq $'\xab\xcd\xefMaxMind\.com' < <(tail -c 200000 "$mmdb"); then
         log "downloaded file is not an MMDB database"
         return 1
     fi
-    if ! tail -c 200000 "$mmdb" | grep -aqE 'GeoLite2-City|GeoIP2-City|DBIP-City'; then
+    if ! grep -aqE 'GeoLite2-City|GeoIP2-City|DBIP-City' < <(tail -c 200000 "$mmdb"); then
         log "downloaded database is not a City database"
         return 1
     fi

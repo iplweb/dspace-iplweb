@@ -23,7 +23,7 @@ set -euo pipefail
 image="${1:?usage: $0 CONFIGURATOR_IMAGE}"
 cd "$(dirname "$0")/.."
 
-if ! docker run --rm --network none "$image" web --help 2>/dev/null | grep -q -- --public-port; then
+if ! grep -q -- --public-port < <(docker run --rm --network none "$image" web --help 2>/dev/null); then
     echo "$image is older than this make target (it cannot run on its own yet)." >&2
     echo "Rebuild it: docker compose --profile tools build configurator" >&2
     exit 1
