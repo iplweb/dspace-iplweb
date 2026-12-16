@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.4.11 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.5.0 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -66,7 +66,7 @@ the unmodified upstream release tags, and everything below is added on top.
 ### Compatible with standard DSpace
 
 - **Same DSpace.** Backend and UI are built from the official `DSpace/DSpace` and
-  `DSpace/dspace-angular` tags (`dspace-10.1`). Our additions are new files plus
+  `DSpace/dspace-angular` tags (`dspace-10.2`). Our additions are new files plus
   a few small text patches that stop the build if upstream changes the patched
   code, instead of silently drifting. The same holds for the upstream fixes we
   apply before they are released (see [below](#fixes-from-upstream-not-yet-released)).
@@ -90,9 +90,7 @@ the unmodified upstream release tags, and everything below is added on top.
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
   *Ł* among the *L*s; the values themselves and filters on them are unchanged
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
-  reindex). Also on by default, as in DSpace 10.2: a failed OIDC login
-  (`GET /api/authn/oidc`) redirects the browser to the UI's error page (302)
-  instead of answering 401. Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
+  reindex). Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
   editors accept an authority key (BPP's `bpp:<id>|orcid:<iD>`), which
   standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
   format then return the key with the name, the database schema is the same,
@@ -108,7 +106,7 @@ the unmodified upstream release tags, and everything below is added on top.
   on the same field as upstream's srsc (`dc.subject`), so it changes the values
   new items get, not the schema or the interfaces.
 - **No lock-in.** The database and assetstore can be run by a standard DSpace
-  10.1; our extra metadata is simply unused there.
+  10.2 (or 10.1: 10.2 changes neither the database schema nor Solr); our extra metadata is simply unused there.
 - **Takes over existing installs.** `make adopt` takes over a DSpace 7, 8 or 9
   installed the classic way (see [Installation](#installation)).
 
@@ -269,9 +267,9 @@ the unmodified upstream release tags, and everything below is added on top.
   and Polish (the account has no email address, the DSpace account is
   blocked, no account and self-registration off, other errors), instead of
   the REST API's bare "Whitelabel Error Page" with status 401. The redirect
-  is DSpace 10.2's, backported; the reasons are ours. **REST API change:** a
-  failed `GET /server/api/authn/oidc` answers 302 instead of 401; the password
-  login still answers 401 ([details](docs/upstream-differences.md#failed-oidc-login-on-the-uis-error-page)).
+  is DSpace 10.2's; the reasons beyond its generic one are ours. Microsoft 365
+  needs `authentication-oidc.login.disable-email-verified = true` since 10.2
+  ([details](docs/upstream-differences.md#failed-oidc-login-on-the-uis-error-page)).
 - **Home page editor** (dspace-plain's portal home page, since 0.4.5):
   Administration > Home page edits every part of the home page in the
   browser: texts in each language (banner, chips, counters, cards, boxes,
@@ -389,7 +387,7 @@ Planned: reading PDFs aloud with highlighting.
 ### Fixes from upstream not yet released
 
 Fixes we wrote for DSpace — sent upstream, or (for a security hardening) being
-reported there — applied to the `dspace-10.1` sources as patch files
+reported there — applied to the `dspace-10.2` sources as patch files
 (`images/backend/patches/`, `images/frontend/patches/`). `git apply` refuses a
 patch whose context does not match exactly, so a change upstream fails the build
 instead of drifting. A patch is removed once a DSpace release contains its fix.
@@ -427,10 +425,10 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   `setCookie=true` also returns the token in the temporary `Authorization-cookie`
   used after Shibboleth logins, so a login page on another host can hand the
   session over to the UI.
-- **Failed OIDC login redirected to the UI** (backend, from DSpace 10.2,
-  [PR 13514](https://github.com/DSpace/DSpace/pull/13514), plus our own
-  reasons): see *Failed OIDC login explained* above. Without 10.2's strict
-  `email_verified` check, which Microsoft Entra ID's user info would fail.
+- **Reasons of a failed OIDC login** (backend, not yet proposed upstream):
+  `oidc.email-missing`, `oidc.account-disabled`, `oidc.registration-disabled`
+  on top of DSpace 10.2's generic reason; see *Failed OIDC login explained*
+  above.
 - **Bitstream inline MIME type matched case-insensitively** (backend, security
   hardening, being reported upstream): a bitstream format registered with a
   mixed-case MIME Type such as `Text/Html` no longer bypasses the deny-list that
@@ -544,7 +542,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.4.11  # a release tag, see Releases
+    git checkout v0.5.0  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -561,7 +559,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.11-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.0-dspace10.2
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it

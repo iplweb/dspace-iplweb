@@ -13,7 +13,7 @@
   templates that get the item's handle leave it out
   (docs/handle-server.md#handles-internal-only).
 
-The upstream side is tests/fixtures/dspace-10.1-emails.json, made from the
+The upstream side is tests/fixtures/dspace-10.2-emails.json, made from the
 release tag in a DSpace checkout:
 
     python3 tests/test_email_templates.py --update ~/Programowanie/DSpace
@@ -35,7 +35,7 @@ EMAILS = os.path.join(REPO, "images", "backend", "overlay", "dspace", "config", 
 APPLY_SITE = os.path.join(REPO, "images", "backend", "apply-site.sh")
 MESSAGES_PL = os.path.join(REPO, "images", "backend", "overlay", "dspace", "modules", "additions", "src", "main",
                            "resources", "Messages_pl.properties")
-DSPACE_TAG = "dspace-10.1"
+DSPACE_TAG = "dspace-10.2"
 FIXTURE = os.path.join(REPO, "tests", "fixtures", DSPACE_TAG + "-emails.json")
 
 PARAM = re.compile(r"\$!?\{?params\[(\d+)\]")

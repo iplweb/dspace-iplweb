@@ -4,7 +4,7 @@ For a server that already runs DSpace **7, 8 or 9 installed the classic way**:
 the backend in `[dspace]` under Tomcat (or the runnable `server-boot.jar`), the
 Angular UI under node/pm2, a system Solr 8/9 and a system PostgreSQL. The stack is
 installed next to it on the same disk, takes over its data and replaces it with
-DSpace 10.1.
+DSpace 10.2.
 
 DSpace 5 and 6 (XMLUI/JSPUI) are refused: they need the official upgrade to 7
 first. A DSpace 10 is moved with [`make import`](operations.md#importing-an-existing-dspace).

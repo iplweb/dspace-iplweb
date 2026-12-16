@@ -393,7 +393,7 @@ by the backend):
 
 ### Limitations by design
 
-- Variants are CSS over the DSpace 10.1 markup; an upstream upgrade may need
+- Variants are CSS over the DSpace 10.2 markup; an upstream upgrade may need
   their selectors checked (the designer's preview makes that quick).
 - Mobile keeps the upstream hamburger menu for all header variants except
   *bottom*.

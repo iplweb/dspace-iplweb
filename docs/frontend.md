@@ -6,7 +6,7 @@ runs; the choice is the `FRONTEND` setting in `.env`:
 | `FRONTEND` | Frontend | Service |
 |---|---|---|
 | `plain` | [dspace-plain-frontend](https://github.com/iplweb/dspace-plain-frontend): pages rendered on the server by a small Node.js program, no Angular, with the `iplweb-*` plugins that bring this stack's additions | `plain` |
-| `angular` | the stock DSpace UI (dspace-angular 10.1) with every dspace-iplweb addition, as in earlier releases | `frontend` |
+| `angular` | the stock DSpace UI (dspace-angular 10.2) with every dspace-iplweb addition, as in earlier releases | `frontend` |
 
 - **A new installation gets `plain`**: `make init` and `make web-configure`
   (when it creates `.env`) copy `FRONTEND=plain` from `.env.example`.
@@ -220,7 +220,8 @@ site can reword them in `site/i18n/<lang>.json`, e.g. for Microsoft 365:
 for dspace-plain (keys `plain:auth.error-page.oidc.<reason>`), or
 `"error-page.oidc.email-missing": "…"` for Angular. Reasons:
 `email-missing`, `account-disabled`, `registration-disabled`, `generic-error`
-(and `email-unverified`, from DSpace 10.2). Since dspace-plain-frontend 0.1.23.
+and `email-unverified` (DSpace 10.2's check; Microsoft 365 needs
+`authentication-oidc.login.disable-email-verified = true`). Since dspace-plain-frontend 0.1.23.
 
 ### Versions in the footer
 

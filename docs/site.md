@@ -321,7 +321,7 @@ starting (check `docker compose logs backend`).
 
 The stock submission form of the backend image (form `traditionalpageone`,
 used by every collection without a form of its own) has the fields a
-repository of a university's publications needs and the upstream DSpace 10.1
+repository of a university's publications needs and the upstream DSpace 10.2
 form lacks. All of them are fields of DSpace's default metadata registries
 (Dublin Core and OpenAIRE), except the BPP address:
 

@@ -1,6 +1,6 @@
 dspace-iplweb: OAI-PMH Identify's earliestDatestamp from dc.date.accessioned
 when the repository has no dc.date.available; not yet submitted upstream.
-Applies to the dspace-10.1 tag.
+Applies to the dspace-10.2 tag.
 
 DSpaceEarliestDateResolver takes the smallest dc.date.available, but since
 DSpace 7 installing an item sets only dc.date.accessioned
@@ -13,7 +13,7 @@ parsed (DSpace#13530, PR 13532; this patch keeps that code as it is, apart
 from catching DateTimeParseException instead of every Exception).
 
 diff --git a/dspace-oai/src/main/java/org/dspace/xoai/services/impl/DSpaceEarliestDateResolver.java b/dspace-oai/src/main/java/org/dspace/xoai/services/impl/DSpaceEarliestDateResolver.java
-index 08bbe90..a848610 100644
+index 08bbe901d2a44f431ff81def8b707ce360fec56b..a848610f647b98b00895b13b2428d49d3ae7574f 100644
 --- a/dspace-oai/src/main/java/org/dspace/xoai/services/impl/DSpaceEarliestDateResolver.java
 +++ b/dspace-oai/src/main/java/org/dspace/xoai/services/impl/DSpaceEarliestDateResolver.java
 @@ -9,6 +9,7 @@ package org.dspace.xoai.services.impl;

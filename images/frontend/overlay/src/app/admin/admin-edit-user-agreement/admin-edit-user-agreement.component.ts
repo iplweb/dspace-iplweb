@@ -1,4 +1,4 @@
-// dspace-iplweb: the upstream component (DSpace 10.1) with the plain text
+// dspace-iplweb: the upstream component (DSpace 10.2; unchanged since 10.1) with the plain text
 // boxes replaced by the visual HTML editor of "Site texts"
 // (shared/iplweb-html-editor/) and the languages shown as tabs. Loading,
 // saving and "force all users to accept again" (metadata-deletion script

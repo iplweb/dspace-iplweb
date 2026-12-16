@@ -1,6 +1,7 @@
 dspace-iplweb: OAI-PMH oai_openaire (OpenAIRE Guidelines for Literature
 Repositories v4) records that pass the OpenAIRE schema and guidelines; not yet
-submitted upstream. Applies to the dspace-10.1 tag. Upstream's records:
+submitted upstream. Applies to the dspace-10.2 tag (its en_US mapping of
+#12852 is covered by the base-language match below). Upstream's records:
 
 - give plain-text contributors (dc.contributor.editor, .advisor, .other...)
   no contributorType, which openaire.xsd requires: every item with an editor
@@ -23,7 +24,7 @@ Checked at build time: images/backend/test/oai (Saxon, as DSpace runs it, and
 xmllint against the OpenAIRE v4 schema).
 
 diff --git a/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl b/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl
-index 87dacec..dc9fa9a 100644
+index 291af237c2aa330e1ba2c8a93f4960b41efe6718..de9a46758e80a858f681aff12ac055350a1e10f4 100644
 --- a/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl
 +++ b/dspace/config/crosswalks/oai/metadataFormats/oai_openaire.xsl
 @@ -28,6 +28,21 @@
@@ -91,7 +92,7 @@ index 87dacec..dc9fa9a 100644
              <!-- oaire:citation* -->
              <xsl:apply-templates
                  select="doc:metadata/doc:element[@name='oaire']/doc:element[@name='citation']" mode="oaire"/>
-@@ -228,6 +263,12 @@
+@@ -238,6 +273,12 @@
                  <!-- simple text metadata -->
                  <xsl:otherwise>
                      <datacite:contributor>
@@ -104,7 +105,7 @@ index 87dacec..dc9fa9a 100644
                          <datacite:contributorName>
                              <xsl:value-of select="./text()"/>
                          </datacite:contributorName>
-@@ -491,9 +532,13 @@
+@@ -507,9 +548,13 @@
      <!-- datacite:relatedIdentifiers -->
      <!-- https://openaire-guidelines-for-literature-repository-managers.readthedocs.io/en/4.0.1/field_relatedidentifier.html -->
      <xsl:template match="doc:element[@name='dc']/doc:element[@name='identifier']" mode="datacite">
@@ -121,7 +122,7 @@ index 87dacec..dc9fa9a 100644
      </xsl:template>
          
     <!-- datacite:relatedIdentifier -->
-@@ -534,7 +579,9 @@
+@@ -550,7 +595,9 @@
  
      <!-- handle: dc.identifier.isbn -->
      <xsl:template match="doc:element[@name='isbn']" mode="datacite_ids">
@@ -132,7 +133,7 @@ index 87dacec..dc9fa9a 100644
              <xsl:call-template name="relatedIdentifierTemplate">
                  <xsl:with-param name="value" select="text()"/>
                  <xsl:with-param name="relatedIdentifierType" select="'ISBN'"/>
-@@ -566,16 +613,9 @@
+@@ -582,16 +629,9 @@
          </xsl:for-each>
      </xsl:template>    
  
@@ -152,7 +153,7 @@ index 87dacec..dc9fa9a 100644
  
      <!-- handle: dc.identifier.* -->
      <xsl:template match="doc:element" mode="datacite_ids"/>
-@@ -1781,6 +1821,62 @@
+@@ -1797,6 +1837,62 @@
          </xsl:if>
      </xsl:template>
  
@@ -216,7 +217,7 @@ index 87dacec..dc9fa9a 100644
      <xsl:variable name="ccstart">
          <xsl:value-of select="doc:metadata/doc:element[@name='dc']/doc:element[@name='date']/doc:element[@name='issued']/doc:element/doc:field[@name='value']/text()"/>
 diff --git a/dspace/config/crosswalks/oai/transformers/openaire4.xsl b/dspace/config/crosswalks/oai/transformers/openaire4.xsl
-index e5df383..f2fe3dd 100644
+index 443a76aa6cf96794e306c55698d0af1a3554c7b8..f2fe3dda5d2ed9277f0c51ff27d7db4f64db98d1 100644
 --- a/dspace/config/crosswalks/oai/transformers/openaire4.xsl
 +++ b/dspace/config/crosswalks/oai/transformers/openaire4.xsl
 @@ -29,42 +29,190 @@
@@ -234,7 +235,7 @@ index e5df383..f2fe3dd 100644
          </xsl:variable>
 +        <xsl:variable name="base" select="substring-before(concat(translate($lc_value, '-', '_'), '_'), '_')"/>
          <xsl:choose>
--            <xsl:when test="$lc_value = 'en_US'">
+-            <xsl:when test="$lc_value = 'en_us'">
 -                <xsl:text>eng</xsl:text>
 -            </xsl:when>
 -            <xsl:when test="$lc_value = 'en'">

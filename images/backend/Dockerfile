@@ -41,7 +41,7 @@ RUN bash /tmp/patch-error-reporting.sh pom /app "${SENTRY_JAVA_VERSION}"
 ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
 # After the build: unit tests of the report scrubbing (test/SentryScrubberTest.java,
 # JDK single-file launcher), a check that the appender plugin is registered, and
-# that the REST API was compiled from the patched login filters
+# that the REST API was compiled from the patched login filter and OIDC bean
 # (patches/13469-authn-login-auth-cookie.patch, patches/oidc-login-error-redirect.patch).
 # Only the installer is kept: the
 # source tree with its build output would make this layer several GB.
@@ -54,9 +54,6 @@ RUN --mount=type=cache,target=/root/.m2 \
     && javap -constants -cp "dspace-api/target/dspace-api-${DSPACE_VERSION}.jar" \
         org.dspace.authenticate.OidcAuthenticationBean \
         | grep -qF '"oidc.email-missing"' \
-    && javap -v -cp "dspace-server-webapp/target/dspace-server-webapp-${DSPACE_VERSION}.jar" \
-        org.dspace.app.rest.security.OidcLoginFilter \
-        | grep -qF '/error?status=401&code=' \
     && additions="dspace/modules/additions/target/additions-${DSPACE_VERSION}.jar" \
     && sentry="/root/.m2/repository/io/sentry/sentry/${SENTRY_JAVA_VERSION}/sentry-${SENTRY_JAVA_VERSION}.jar" \
     && jar tf "$additions" | grep -qx 'META-INF/org/apache/logging/log4j/core/config/plugins/Log4j2Plugins.dat' \

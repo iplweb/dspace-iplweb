@@ -1,6 +1,6 @@
 dspace-iplweb: DSpace/DSpace commit ff2714e847 (backport to dspace-10_x of
 upstream PR https://github.com/DSpace/DSpace/pull/13466, issue #13130),
-without its unit test. Applies unchanged to the dspace-10.1 tag.
+without its unit test. Applies unchanged to the dspace-10.2 tag.
 
 From ff2714e8474f11d9a6198dae57803e010fbe3466 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Micha=C5=82=20Pasternak?= <m@iplweb.pl>
@@ -39,7 +39,7 @@ mint(), delete() and getDOIByObject() are not changed.
  5 files changed, 118 insertions(+), 10 deletions(-)
 
 diff --git a/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java b/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java
-index 5a0f61454d..8661e9693e 100644
+index 5a0f61454d3ed3d94df769c82c2e743a25a0b816..8661e9693ec81ec3010de269b73220f042c3841b 100644
 --- a/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java
 +++ b/dspace-api/src/main/java/org/dspace/identifier/DOIIdentifierProvider.java
 @@ -684,7 +684,9 @@ public class DOIIdentifierProvider extends FilteredIdentifierProvider {
@@ -63,7 +63,7 @@ index 5a0f61454d..8661e9693e 100644
  
      /**
 diff --git a/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java b/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java
-index a702494b74..1864dc4a60 100644
+index a702494b74870aa0684568c1c9e48c10779cbade..1864dc4a6058cc97b70ade29be6129eab100bd29 100644
 --- a/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java
 +++ b/dspace-api/src/main/java/org/dspace/identifier/DOIServiceImpl.java
 @@ -83,6 +83,12 @@ public class DOIServiceImpl implements DOIService {
@@ -80,7 +80,7 @@ index a702494b74..1864dc4a60 100644
      public String DOIToExternalForm(String identifier) throws IdentifierException {
          if (null == identifier) {
 diff --git a/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java b/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java
-index 52ef570d73..f6f8e5e57f 100644
+index 52ef570d737e1731869c9695645aa0bc726a1064..f6f8e5e57fd2dcc5f8cf7e85e1f36fe7f3407504 100644
 --- a/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java
 +++ b/dspace-api/src/main/java/org/dspace/identifier/dao/DOIDAO.java
 @@ -28,6 +28,38 @@ public interface DOIDAO extends GenericDAO<DOI> {
@@ -123,7 +123,7 @@ index 52ef570d73..f6f8e5e57f 100644
          throws SQLException;
  
 diff --git a/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java b/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java
-index 297086f16d..d8f3e78621 100644
+index 297086f16dae495a3cc7c34c86eef249369d9a1d..d8f3e78621a5c2e39d1ae27b4e9c8f6237387a75 100644
 --- a/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java
 +++ b/dspace-api/src/main/java/org/dspace/identifier/dao/impl/DOIDAOImpl.java
 @@ -11,8 +11,10 @@ import java.sql.SQLException;
@@ -202,7 +202,7 @@ index 297086f16d..d8f3e78621 100644
  
      @Override
 diff --git a/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java b/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java
-index 19b92e843c..82ab201506 100644
+index 19b92e843cae4121e406ebed8f60f920b6969dce..82ab201506b3db07f28cfec0173fb8416458282d 100644
 --- a/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java
 +++ b/dspace-api/src/main/java/org/dspace/identifier/service/DOIService.java
 @@ -93,6 +93,38 @@ public interface DOIService {

@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365: https://login.microsoftonline.com/<Mandanten-ID>/oauth2/v2.0/token.",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC: Adresse der Benutzerdaten (userinfo)",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365: https://graph.microsoft.com/oidc/userinfo. Konten werden über die E-Mail-Adresse zugeordnet; in Microsoft 365 muss das Mail-Feld des Benutzers ausgefüllt sein.",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC: Prüfung der E-Mail-Bestätigung überspringen",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "DSpace lehnt eine OIDC-Anmeldung ab, wenn der Anbieter die E-Mail-Adresse nicht als bestätigt meldet (email_verified). Microsoft 365 (Entra ID) sendet diesen Claim nicht: dafür true setzen, sonst kann sich niemand anmelden.",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC: Konten bei der ersten Anmeldung anlegen",
   "featured.backend.authentication-oidc.can-self-register.help": "Ja: jede vom Anbieter zugelassene Person erhält ein Konto. Nein: nur Personen mit einem bestehenden Konto unter dieser E-Mail-Adresse können sich anmelden.",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC: Gruppe für angemeldete Benutzer",

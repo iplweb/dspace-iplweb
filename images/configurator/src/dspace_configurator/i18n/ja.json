@@ -446,6 +446,8 @@
   "featured.backend.authentication-oidc.token-endpoint.help": "Microsoft 365：https://login.microsoftonline.com/<テナント ID>/oauth2/v2.0/token。",
   "featured.backend.authentication-oidc.user-info-endpoint.label": "OIDC：ユーザー情報アドレス（userinfo）",
   "featured.backend.authentication-oidc.user-info-endpoint.help": "Microsoft 365：https://graph.microsoft.com/oidc/userinfo。アカウントはメールアドレスで照合されます。Microsoft 365 ではユーザーのメール欄が入力されている必要があります。",
+  "featured.backend.authentication-oidc.login.disable-email-verified.label": "OIDC: メール確認のチェックを省略",
+  "featured.backend.authentication-oidc.login.disable-email-verified.help": "プロバイダーがメールアドレスの確認済み（email_verified）を返さない場合、DSpace は OIDC ログインを拒否します。Microsoft 365（Entra ID）はこの値を送らないため、true にしてください。そうしないと誰もログインできません。",
   "featured.backend.authentication-oidc.can-self-register.label": "OIDC：初回ログイン時にアカウントを作成",
   "featured.backend.authentication-oidc.can-self-register.help": "はい：プロバイダーが許可した人は誰でもアカウントを取得します。いいえ：そのメールアドレスのアカウントを既に持つ人だけがログインできます。",
   "featured.backend.authentication-oidc.login.specialgroup.label": "OIDC：ログインユーザーのグループ",

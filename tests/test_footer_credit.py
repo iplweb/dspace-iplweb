@@ -2,7 +2,7 @@
 
 The Angular frontend: images/frontend/site/patch-templates.js adds "with
 dspace-iplweb improvements" ("wraz z poprawkami dspace-iplweb") after the
-LYRASIS link, run here on dspace-angular 10.1's footer template
+LYRASIS link, run here on dspace-angular 10.2's footer template
 (tests/fixtures, a copy of src/app/footer/footer.component.html) and skipped
 without node. dspace-plain: docker-compose.yml sets CREDIT_DSPACE_IPLWEB=1,
 so plain says "with dspace-iplweb improvements and the dspace-plain front end".
@@ -65,7 +65,7 @@ class AngularTest(unittest.TestCase):
     @unittest.skipIf(shutil.which("node") is None, "node not installed")
     def test_template_patch(self):
         with tempfile.TemporaryDirectory() as root:
-            write(root, FOOTER, read("tests", "fixtures", "dspace-angular-10.1-footer.component.html"))
+            write(root, FOOTER, read("tests", "fixtures", "dspace-angular-10.2-footer.component.html"))
             write(root, PRIVACY, "<h1>{{ 'info.privacy.head' | translate }}</h1>\n<p>Upstream</p>\n")
             write(root, EUA, "<h1>{{ 'info.end-user-agreement.head' | translate }}</h1>\n\n"
                   "@if (userAgreementText$ | async; as text) {\n  <p>{{ text }}</p>\n} @else {\n  <p>Upstream</p>\n}\n")

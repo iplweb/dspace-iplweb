@@ -1,104 +1,40 @@
 From: Michał Pasternak <m@iplweb.pl>
-Subject: [PATCH] OIDC: a failed login redirects to the UI's error page with a reason
+Subject: [PATCH] OIDC: name the reason of a failed login on the UI's error page
 
-Port to dspace-10.1 of the redirect part of DSpace/DSpace commit e78a5571b7
-(PR https://github.com/DSpace/DSpace/pull/13513, in DSpace 10.2 as
-https://github.com/DSpace/DSpace/pull/13514): OidcLoginFilter's
-unsuccessfulAuthentication sends the browser to
-dspace.ui.url/error?status=401&code=<request attribute oidc.error-code,
-default oidc.generic-error> instead of answering 401 with Spring's
-"Whitelabel Error Page", as OrcidLoginFilter has done since DSpace 7, and
-GET /api/authn/oidc answers the same when OIDC is not enabled. The OidcLoginFilter
-and OidcAuthentication changes are upstream's unchanged, plus one warning line
-in the log.
-
-Not ported: the strict email_verified check of that commit (10.2 refuses an
-OIDC login whose user info has no email_verified=true; Microsoft Entra ID's
-user info has no such claim, so after the move to 10.2 a site logging in with
-Microsoft 365 needs authentication-oidc.login.disable-email-verified = true).
-
-dspace-iplweb's additions, not upstream: OidcAuthenticationBean names the
-reason in more cases, so the UI can tell the visitor what to do:
+dspace-iplweb, not yet proposed upstream. Since DSpace 10.2
+(https://github.com/DSpace/DSpace/pull/13514) OidcLoginFilter sends a failed
+OIDC login to dspace.ui.url/error?status=401&code=<request attribute
+oidc.error-code, default oidc.generic-error>, and OidcAuthenticationBean
+names one reason, oidc.email-unverified. This patch names three more, so the
+UI can tell the visitor what to do:
   oidc.email-missing          the user info has no email (an account without
                               a mailbox, or authentication-oidc.user-info.email
-                              names a claim the provider does not send)
+                              names a claim the provider does not send); not
+                              set when the user info could not be retrieved
   oidc.account-disabled       the matching EPerson may not log in
   oidc.registration-disabled  no matching EPerson and
                               authentication-oidc.can-self-register = false
-Every other failure (no code, bad or expired code, token or user info
-endpoint errors, OIDC disabled) stays oidc.generic-error. The password login
-(POST /api/authn/login) is unchanged: 401 with WWW-Authenticate.
-OidcAuthenticationRestControllerIT expects the redirects and checks the new
-codes and the unchanged password login.
+Everything else stays oidc.generic-error, as upstream. The integration tests
+(OidcAuthenticationRestControllerIT, OidcLoginFilterIT) expect the new codes,
+check a user info without email and that the password login
+(POST /api/authn/login) still answers 401 with WWW-Authenticate.
 
 ---
-diff --git a/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthentication.java b/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthentication.java
-index c7ac1ff557..0f9af93dff 100644
---- a/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthentication.java
-+++ b/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthentication.java
-@@ -8,10 +8,12 @@
- package org.dspace.authenticate;
- 
- import java.sql.SQLException;
-+import java.util.Iterator;
- import java.util.List;
- 
- import jakarta.servlet.http.HttpServletRequest;
- import jakarta.servlet.http.HttpServletResponse;
-+import org.dspace.authenticate.factory.AuthenticateServiceFactory;
- import org.dspace.core.Context;
- import org.dspace.eperson.EPerson;
- import org.dspace.eperson.Group;
-@@ -31,6 +33,26 @@ public class OidcAuthentication implements AuthenticationMethod {
- 
-     private static final String OIDC_AUTHENTICATED = "oidc.authenticated";
- 
-+    /**
-+     * Check if OidcAuthentication plugin is enabled
-+     * @return true if enabled, false otherwise
-+     */
-+    public static boolean isEnabled() {
-+
-+        String pluginName = new OidcAuthentication().getName();
-+
-+        Iterator<AuthenticationMethod> authenticationMethodIterator = AuthenticateServiceFactory.getInstance()
-+            .getAuthenticationService().authenticationMethodIterator();
-+
-+        while (authenticationMethodIterator.hasNext()) {
-+            if (pluginName.equals(authenticationMethodIterator.next().getName())) {
-+                return true;
-+            }
-+        }
-+
-+        return false;
-+    }
-+
-     @Override
-     public boolean canSelfRegister(Context context, HttpServletRequest request, String username) throws SQLException {
-         return getOidcAuthentication().canSelfRegister(context, request, username);
 diff --git a/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthenticationBean.java b/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthenticationBean.java
-index f2145f33cb..d0d25f80fc 100644
+index 6bcf18f1a94b13283f9a57561e9668ee944d071b..1fc7b1580f3b6776dc4d00d49d27472c787ca1d7 100644
 --- a/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthenticationBean.java
 +++ b/dspace-api/src/main/java/org/dspace/authenticate/OidcAuthenticationBean.java
-@@ -61,6 +61,17 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
- 
-     private static final String OIDC_AUTHENTICATED = "oidc.authenticated";
- 
-+    // Message keys for generic or specific error codes: the request attribute
-+    // OIDC_AUTHENTICATION_ERROR_CODE names why the login failed, and
-+    // OidcLoginFilter sends the browser to the UI's /error page with it
-+    // (dspace.ui.url/error?status=401&code=<key>; the UI shows error-page.<key>).
-+    // The first two as in DSpace 10.2; the others are dspace-iplweb's.
-+    public static final String OIDC_AUTHENTICATION_ERROR_CODE = "oidc.error-code";
-+    public static final String OIDC_GENERIC_ERROR_MESSAGE = "oidc.generic-error";
+@@ -65,6 +65,9 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
+     public static final String OIDC_AUTHENTICATION_ERROR_CODE = "oidc.error-code";
+     public static final String OIDC_GENERIC_ERROR_MESSAGE = "oidc.generic-error";
+     private static final String OIDC_UNVERIFIED_ERROR_MESSAGE = "oidc.email-unverified";
 +    public static final String OIDC_EMAIL_MISSING_ERROR_MESSAGE = "oidc.email-missing";
 +    public static final String OIDC_ACCOUNT_DISABLED_ERROR_MESSAGE = "oidc.account-disabled";
 +    public static final String OIDC_REGISTRATION_DISABLED_ERROR_MESSAGE = "oidc.registration-disabled";
-+
+ 
      @Autowired
      private ConfigurationService configurationService;
- 
-@@ -154,19 +165,29 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
+@@ -159,6 +162,10 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
          String email = getAttributeAsString(userInfo, getEmailAttribute());
          if (StringUtils.isBlank(email)) {
              LOGGER.warn("No email found in the user info attributes");
@@ -109,6 +45,7 @@ index f2145f33cb..d0d25f80fc 100644
              return NO_SUCH_USER;
          }
  
+@@ -171,13 +178,19 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
          EPerson ePerson = ePersonService.findByEmail(context, email);
          if (ePerson != null) {
              request.setAttribute(OIDC_AUTHENTICATED, true);
@@ -129,153 +66,50 @@ index f2145f33cb..d0d25f80fc 100644
              return NO_SUCH_USER;
          } else {
              int result = registerNewEPerson(context, userInfo, email);
-diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/OidcLoginFilter.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/OidcLoginFilter.java
-index b6f4e21c04..d8a4bf1d0e 100644
---- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/OidcLoginFilter.java
-+++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/OidcLoginFilter.java
-@@ -7,7 +7,9 @@
-  */
- package org.dspace.app.rest.security;
- 
-+import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_AUTHENTICATION_ERROR_CODE;
- import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_AUTH_ATTRIBUTE;
-+import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_GENERIC_ERROR_MESSAGE;
- 
- import java.io.IOException;
- import java.util.ArrayList;
-@@ -20,10 +22,12 @@ import org.apache.commons.lang3.StringUtils;
- import org.apache.commons.lang3.Strings;
- import org.apache.logging.log4j.LogManager;
- import org.apache.logging.log4j.Logger;
-+import org.dspace.authenticate.OidcAuthentication;
- import org.dspace.core.Utils;
- import org.dspace.services.ConfigurationService;
- import org.dspace.services.factory.DSpaceServicesFactory;
- import org.springframework.security.authentication.AuthenticationManager;
-+import org.springframework.security.authentication.ProviderNotFoundException;
- import org.springframework.security.core.Authentication;
- import org.springframework.security.core.AuthenticationException;
- 
-@@ -49,6 +53,9 @@ public class OidcLoginFilter extends StatelessLoginFilter {
-     @Override
-     public Authentication attemptAuthentication(HttpServletRequest req, HttpServletResponse res)
-         throws AuthenticationException {
-+        if (!OidcAuthentication.isEnabled()) {
-+            throw new ProviderNotFoundException("OIDC login is disabled.");
-+        }
-         req.setAttribute(OIDC_AUTH_ATTRIBUTE, OIDC_AUTH_ATTRIBUTE);
-         // NOTE: because this authentication is implicit, we pass in an empty DSpaceAuthentication
-         return authenticationManager.authenticate(new DSpaceAuthentication());
-@@ -61,6 +68,21 @@ public class OidcLoginFilter extends StatelessLoginFilter {
-         redirectAfterSuccess(req, res);
-     }
- 
-+    @Override
-+    protected void unsuccessfulAuthentication(HttpServletRequest request, HttpServletResponse response,
-+                                              AuthenticationException failed) throws IOException, ServletException {
-+        String baseRediredirectUrl = configurationService.getProperty("dspace.ui.url");
-+        Object errorAttribute = request.getAttribute(OIDC_AUTHENTICATION_ERROR_CODE);
-+        String errorCode = errorAttribute != null ? errorAttribute.toString() : null;
-+        if (StringUtils.isBlank(errorCode)) {
-+            errorCode = OIDC_GENERIC_ERROR_MESSAGE;
-+        }
-+        String redirectUrl = baseRediredirectUrl + "/error?status=401&code=" + errorCode;
-+        log.warn("OIDC authentication failed ({}), redirecting to the UI's error page", errorCode);
-+        response.sendRedirect(redirectUrl);
-+        this.closeOpenContext(request);
-+    }
-+
-     /**
-      * After successful login, redirect to the DSpace URL specified by this OIDC
-      * request (in the "redirectUrl" request parameter). If that 'redirectUrl' is
 diff --git a/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcAuthenticationRestControllerIT.java b/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcAuthenticationRestControllerIT.java
-index b3a805fda5..c3c50f5e52 100644
+index 18761dbf0a9679c133b1db0c449df229e57a8cb1..d44709b0ec526f9476ec0f5580e1595d0b685050 100644
 --- a/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcAuthenticationRestControllerIT.java
 +++ b/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcAuthenticationRestControllerIT.java
-@@ -18,6 +18,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
+@@ -9,6 +9,7 @@ package org.dspace.app.rest;
+ 
+ import static java.util.Arrays.asList;
+ import static org.hamcrest.MatcherAssert.assertThat;
++import static org.hamcrest.Matchers.containsString;
+ import static org.hamcrest.Matchers.equalTo;
+ import static org.hamcrest.Matchers.notNullValue;
+ import static org.hamcrest.Matchers.nullValue;
+@@ -18,7 +19,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
  import static org.mockito.Mockito.verifyNoMoreInteractions;
  import static org.mockito.Mockito.when;
  import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 +import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
  import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
- import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
  import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-@@ -160,15 +161,11 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
-         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
-         when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it"));
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
  
--        MvcResult mvcResult = getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
-+        getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+@@ -164,7 +167,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
+         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
              .param("code", CODE))
--            .andExpect(status().isUnauthorized())
--            .andExpect(cookie().doesNotExist("Authorization-cookie"))
--            .andExpect(header().exists("WWW-Authenticate"))
--            .andReturn();
--
--        String authenticateHeader = mvcResult.getResponse().getHeader("WWW-Authenticate");
--        assertThat(authenticateHeader, containsString("oidc realm=\"DSpace REST API\""));
-+            .andExpect(status().is3xxRedirection())
+             .andExpect(status().is3xxRedirection())
+-            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
 +            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.registration-disabled"))
-+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
+             .andExpect(cookie().doesNotExist("Authorization-cookie"));
  
          verify(oidcClientMock).getAccessToken(CODE);
-         verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
-@@ -180,9 +177,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
-     public void testWithoutAuthorizationCode() throws Exception {
- 
-         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc"))
--            .andExpect(status().isUnauthorized())
--            .andExpect(cookie().doesNotExist("Authorization-cookie"))
--            .andExpect(header().exists("WWW-Authenticate"));
-+            .andExpect(status().is3xxRedirection())
-+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
-+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
- 
-         verifyNoInteractions(oidcClientMock);
- 
-@@ -239,9 +236,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
- 
+@@ -237,7 +240,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
          getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
              .param("code", CODE))
--            .andExpect(status().isUnauthorized())
--            .andExpect(cookie().doesNotExist("Authorization-cookie"))
--            .andExpect(header().exists("WWW-Authenticate"));
-+            .andExpect(status().is3xxRedirection())
+             .andExpect(status().is3xxRedirection())
+-            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
 +            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.account-disabled"))
-+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
+             .andExpect(cookie().doesNotExist("Authorization-cookie"));
  
          verify(oidcClientMock).getAccessToken(CODE);
-         verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
-@@ -266,9 +263,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
+@@ -402,6 +405,38 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
+         assertThat(ePersonService.findByEmail(context, "new-user@email.it"), nullValue());
+     }
  
-         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
-             .param("code", CODE))
--            .andExpect(status().isUnauthorized())
--            .andExpect(cookie().doesNotExist("Authorization-cookie"))
--            .andExpect(header().exists("WWW-Authenticate"));
-+            .andExpect(status().is3xxRedirection())
-+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
-+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
- 
-         verify(oidcClientMock).getAccessToken(CODE);
-         verifyNoMoreInteractions(oidcClientMock);
-@@ -293,9 +290,27 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
- 
-         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
-             .param("code", CODE))
--            .andExpect(status().isUnauthorized())
--            .andExpect(cookie().doesNotExist("Authorization-cookie"))
--            .andExpect(header().exists("WWW-Authenticate"));
-+            .andExpect(status().is3xxRedirection())
-+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
-+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
-+
-+        verify(oidcClientMock).getAccessToken(CODE);
-+        verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
-+        verifyNoMoreInteractions(oidcClientMock);
-+
-+    }
-+
 +    @Test
 +    public void testNoAuthenticationIfUserInfoHasNoEmail() throws Exception {
 +
@@ -287,26 +121,10 @@ index b3a805fda5..c3c50f5e52 100644
 +            .andExpect(status().is3xxRedirection())
 +            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.email-missing"))
 +            .andExpect(cookie().doesNotExist("Authorization-cookie"));
- 
-         verify(oidcClientMock).getAccessToken(CODE);
-         verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
-@@ -303,6 +318,36 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
- 
-     }
- 
-+    @Test
-+    public void testRedirectToErrorIfOidcDisabled() throws Exception {
 +
-+        configurationService.setProperty("plugin.sequence.org.dspace.authenticate.AuthenticationMethod",
-+            new String[] { "org.dspace.authenticate.PasswordAuthentication" });
-+
-+        getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
-+            .param("code", CODE))
-+            .andExpect(status().is3xxRedirection())
-+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
-+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
-+
-+        verifyNoInteractions(oidcClientMock);
++        verify(oidcClientMock).getAccessToken(CODE);
++        verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
++        verifyNoMoreInteractions(oidcClientMock);
 +
 +    }
 +
@@ -327,3 +145,25 @@ index b3a805fda5..c3c50f5e52 100644
      private OidcTokenResponseDTO buildOidcTokenResponse(String accessToken) {
          OidcTokenResponseDTO token = new OidcTokenResponseDTO();
          token.setAccessToken(accessToken);
+diff --git a/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcLoginFilterIT.java b/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcLoginFilterIT.java
+index ba5a0c0941085e80c287e92861762d27f8d66cd0..f8a117db6d1f44a14c91c2ad7384a93076f97ae9 100644
+--- a/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcLoginFilterIT.java
++++ b/dspace-server-webapp/src/test/java/org/dspace/app/rest/OidcLoginFilterIT.java
+@@ -151,7 +151,7 @@ public class OidcLoginFilterIT extends AbstractControllerIntegrationTest {
+         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+             .param("code", CODE))
+             .andExpect(status().is3xxRedirection())
+-            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
++            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.registration-disabled"))
+             .andExpect(cookie().doesNotExist("Authorization-cookie"));
+ 
+         verify(oidcClientMock).getAccessToken(CODE);
+@@ -203,7 +203,7 @@ public class OidcLoginFilterIT extends AbstractControllerIntegrationTest {
+         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+             .param("code", CODE))
+             .andExpect(status().is3xxRedirection())
+-            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
++            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.account-disabled"))
+             .andExpect(cookie().doesNotExist("Authorization-cookie"));
+ 
+         verify(oidcClientMock).getAccessToken(CODE);

@@ -11,8 +11,8 @@ at build time. These tests check, without the DSpace sources:
   translation (both UIs translate form texts with the text as the key). The
   texts, as REST serves them, are listed in submission-form-texts.json.
 
-With DSPACE_SOURCE set to a DSpace 10.1 source tree (git checkout of tag
-dspace-10.1), they also run the script on the real file and check that the list of texts
+With DSPACE_SOURCE set to a DSpace 10.2 source tree (git checkout of tag
+dspace-10.2), they also run the script on the real file and check that the list of texts
 is the patched file's:
 
 DSPACE_SOURCE=~/src/DSpace python3 -m unittest discover -s tests
@@ -38,7 +38,7 @@ FIELD_ORDER = ["dc-schema", "dc-element", "dc-qualifier", "language", "repeatabl
 ADDED = ["dc.contributor.editor", "dc.relation.ispartof", "oaire.citation.volume", "oaire.citation.issue",
          "oaire.citation.startPage", "oaire.citation.endPage", "dc.rights", "dc.rights.uri"]
 
-# traditionalpageone after the script (upstream's 10.1 fields plus ours).
+# traditionalpageone after the script (upstream's 10.2 fields plus ours).
 PAGE_ONE = [
     "dc.contributor.author", "dc.contributor.editor", "dc.title", "dc.title.alternative", "dc.date.issued",
     "dc.publisher", "dc.identifier.citation", "dc.relation.ispartof", "oaire.citation.volume",
@@ -186,7 +186,7 @@ class PolishFormTextsTest(unittest.TestCase):
             self.assertIn("„{}”".format(self.overrides[entry]), self.overrides[hint])
 
 
-@unittest.skipUnless(os.environ.get("DSPACE_SOURCE"), "DSPACE_SOURCE (DSpace 10.1 sources) not set")
+@unittest.skipUnless(os.environ.get("DSPACE_SOURCE"), "DSPACE_SOURCE (DSpace 10.2 sources) not set")
 @unittest.skipUnless(shutil.which("bash") and shutil.which("xmllint"), "bash or xmllint not available")
 class RealFormTest(unittest.TestCase):
     def setUp(self):

@@ -2,7 +2,7 @@ dspace-iplweb: facet value search (prefix) and browse "starts with" ignore
 diacritics, including letters without a Unicode decomposition (ł, ø, đ, ß...):
 "lodz" finds "Łódź". Addresses upstream issue
 https://github.com/DSpace/DSpace/issues/11521 (open, no pull request yet);
-not yet proposed upstream. Written against the dspace-10.1 tag, with its unit
+not yet proposed upstream. Written against the dspace-10.1 tag, applies unchanged to dspace-10.2, with its unit
 and integration tests (StripDiacriticsTest, DiscoveryRestControllerIT,
 BrowsesResourceControllerIT), so it can be sent as a pull request as it is.
 Setting discovery.fold-diacritics (default true; false = upstream behaviour).
@@ -63,7 +63,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java
 
 diff --git a/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java b/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java
-index e94b1f2fb7..3e20c3f963 100644
+index e94b1f2fb71b6e57e78d6ae3a812b3d51fde1b59..3e20c3f9638106942e85910856272e4ae4d2873c 100644
 --- a/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java
 +++ b/dspace-api/src/main/java/org/dspace/discovery/SearchUtils.java
 @@ -26,6 +26,8 @@ import org.dspace.discovery.configuration.DiscoveryConfigurationService;
@@ -104,10 +104,10 @@ index e94b1f2fb7..3e20c3f963 100644
       * Return an instance of the {@link SearchService}.
       */
 diff --git a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java
-index b8b19f0f7c..4ffb8caa01 100644
+index ebcce06bef4239c133c6a0d8af263ff396755074..d11f5fd1874e3ba0e90c4997549d00b6624a09ac 100644
 --- a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java
 +++ b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceImpl.java
-@@ -939,7 +939,12 @@ public class SolrServiceImpl implements SearchService, IndexingService {
+@@ -1010,7 +1010,12 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                                         String.valueOf(facetFieldConfig.getOffset()));
                  }
                  if (facetFieldConfig.getPrefix() != null) {
@@ -122,7 +122,7 @@ index b8b19f0f7c..4ffb8caa01 100644
              }
          }
 diff --git a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java
-index 5e9d60f7da..fe0b35f0d0 100644
+index 5e9d60f7da8fe47c61c4b61db074d98704c15dab..fe0b35f0d00faa910ab7a5a67b1eede90dbc63c0 100644
 --- a/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java
 +++ b/dspace-api/src/main/java/org/dspace/discovery/SolrServiceValuePairsIndexPlugin.java
 @@ -202,7 +202,9 @@ public class SolrServiceValuePairsIndexPlugin implements SolrServiceIndexPlugin
@@ -137,7 +137,7 @@ index 5e9d60f7da..fe0b35f0d0 100644
          document.addField(fieldNameWithLanguage + "_keyword", keywordField);
          document.addField(fieldNameWithLanguage + "_acid", acidField);
 diff --git a/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java b/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
-index e5003be1e7..4dc0089ad5 100644
+index e5003be1e7af1d22e5ca8802fddc5728be98e636..4dc0089ad5e25e379f71b36d933522ddc6cc75d5 100644
 --- a/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
 +++ b/dspace-api/src/main/java/org/dspace/discovery/indexobject/ItemIndexFactoryImpl.java
 @@ -801,7 +801,9 @@ public class ItemIndexFactoryImpl extends DSpaceObjectIndexFactoryImpl<Indexable
@@ -166,7 +166,7 @@ index e5003be1e7..4dc0089ad5 100644
          }
      }
 diff --git a/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java b/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java
-index 380ca7fd41..f547b8a724 100644
+index 380ca7fd41bbf89e1ce6ca1a784ba1214bd421e2..f547b8a72413fff7aa09d0ba75106840ca1c74cd 100644
 --- a/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java
 +++ b/dspace-api/src/main/java/org/dspace/text/filter/StripDiacritics.java
 @@ -7,20 +7,121 @@
@@ -296,7 +296,7 @@ index 380ca7fd41..f547b8a724 100644
  }
 diff --git a/dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java b/dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java
 new file mode 100644
-index 0000000000..7092faa889
+index 0000000000000000000000000000000000000000..7092faa8893c79874981d3f1fc4c00bc70cd80ab
 --- /dev/null
 +++ b/dspace-api/src/test/java/org/dspace/text/filter/StripDiacriticsTest.java
 @@ -0,0 +1,88 @@
@@ -389,7 +389,7 @@ index 0000000000..7092faa889
 +    }
 +}
 diff --git a/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java b/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java
-index 4bbedce8dc..3e1d5a3717 100644
+index 70f6a09e4b2be62e2cf0b76f43c7917fdd86fef8..b617f988938f843130caac37284414daa1a86b79 100644
 --- a/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java
 +++ b/dspace-server-webapp/src/test/java/org/dspace/app/rest/BrowsesResourceControllerIT.java
 @@ -1879,6 +1879,66 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
@@ -460,7 +460,7 @@ index 4bbedce8dc..3e1d5a3717 100644
      public void testBrowseByItemsStartsWith() throws Exception {
          context.turnOffAuthorisationSystem();
 diff --git a/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java b/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java
-index 27cd6ce1b8..18b306c7b5 100644
+index 88b65d9c11d2a1b849d22bcd8558bb88eb6227c0..d2270fe4e369804bd85555c5afc4268e3858c6d6 100644
 --- a/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java
 +++ b/dspace-server-webapp/src/test/java/org/dspace/app/rest/DiscoveryRestControllerIT.java
 @@ -542,6 +542,113 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
@@ -578,7 +578,7 @@ index 27cd6ce1b8..18b306c7b5 100644
      public void discoverFacetsAuthorTestWithPrefixFirstName() throws Exception {
          context.turnOffAuthorisationSystem();
 diff --git a/dspace/config/modules/discovery.cfg b/dspace/config/modules/discovery.cfg
-index 536a2322ec..19775e8e53 100644
+index 536a2322ec7bbed006b1a23aaf6c8595d6a9b3af..19775e8e53639e9cb9c8f9d28a75d6120cd051eb 100644
 --- a/dspace/config/modules/discovery.cfg
 +++ b/dspace/config/modules/discovery.cfg
 @@ -14,6 +14,15 @@ discovery.search.server = ${solr.server}/${solr.multicorePrefix}search
@@ -597,6 +597,3 @@ index 536a2322ec..19775e8e53 100644
  # Limit to number of characters indexed by Discovery/Solr in the fulltext of a document
  # Default is 100,000 characters. Unlimited characters = -1
  # Be aware that setting this to a large value (or unlimited) will require more memory and space in Solr.
--- 
-2.53.0
-
