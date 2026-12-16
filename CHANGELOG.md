@@ -6,6 +6,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Fixed
+
+- *derivative-access* stopped after the first item it changed
+  (`LazyInitializationException`: the item was uncached after its commit had
+  ended the database session), so a run with several items to bring into step
+  failed and changed one item per run. The live test now changes two items in
+  one run.
+
 ## [0.5.1] - 2026-12-17
 
 ### Added

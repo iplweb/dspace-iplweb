@@ -226,7 +226,7 @@ def main():
     found, highlights = anon_search(base, word)
     check(item_uuid in found, "anonymous search by the word finds the item")
     check(item_uuid in solr_fulltext_hits(word), "the word is in the item's indexed full text (Solr)")
-    if highlights != "[null]":
+    if any(h is not None for h in json.loads(highlights)):
         check(word[:6] in highlights, "hit highlighting quotes the word")
     check(anon_status(base, content_url(generated)) == 200, "generated thumbnail public")
     check(anon_status(base, content_url(cover)) == 200, "cover public")
