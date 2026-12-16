@@ -380,6 +380,21 @@ the unmodified upstream release tags, and everything below is added on top.
   to 600 × 800 px, instead of upstream's PDFBox thumbnails of 175 × 175 px,
   which are blurry once a page shows them larger than a list icon. Older
   thumbnails are replaced by `dspace filter-media -f`.
+- **Hidden files stay hidden in search** (backend and cron, since 0.5.1):
+  when an editor takes away public access to a file, the thumbnail
+  filter-media made of it follows within 5 minutes (the Cronicle task
+  *derivative-access*), and back again when the file is public. With
+  `TEXT_EXTRACTION_PUBLIC_ONLY=true` text is extracted for search only from
+  files anonymous visitors may download; the text of a file hidden later is
+  removed and the item reindexed, so nobody finds it by words of a file they
+  may not open nor sees them quoted in search results. Upstream leaves
+  derivatives as they were made and extracts text from every file (DSpace
+  issues [11017](https://github.com/DSpace/DSpace/issues/11017),
+  [13525](https://github.com/DSpace/DSpace/issues/13525)). Covers uploaded by
+  hand are never touched. Off by default (upstream's behaviour for text): a
+  repository that wants its restricted files found by their content keeps
+  it. No schema or REST API change; Discovery holds less text with the
+  setting on ([docs/configuration.md](docs/configuration.md#text-of-files-that-are-not-public)).
 - **Credit in the footer.** The upstream line "DSpace software copyright ©
   2002-… LYRASIS" (kept as it is, the BSD licence attribution) goes on with
   "with [dspace-iplweb](https://dspace.iplweb.pl) improvements" in the Angular

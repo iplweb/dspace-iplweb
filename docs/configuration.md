@@ -323,6 +323,79 @@ request is made for it — a namesake must not get someone else's key. Search,
 facets and the author browse go by the name, as with `AUTHOR_AUTHORITY_KEYS`.
 Turning it off removes the suggestions; the keys already stored stay.
 
+## Text of files that are not public
+
+filter-media (Cronicle, every night at 01:00) extracts the text of files
+(PDF, DOCX, ODT, PPTX, RTF, TXT and the other formats of *Text Extractor*)
+into the TEXT bundle of the item, and Discovery indexes it with the item. In
+standard DSpace that happens for every file, public or not, and nothing
+changes when an editor later restricts a file: whoever may see the item finds
+it by words of the file and sees them quoted in search results (hit
+highlighting), and the thumbnail made of the file keeps the access the file
+had when it was made (DSpace issues
+[11017](https://github.com/DSpace/DSpace/issues/11017) and
+[13525](https://github.com/DSpace/DSpace/issues/13525)).
+
+**Thumbnails follow their file (always on).** The Cronicle task
+*derivative-access* (every 5 minutes) gives every file filter-media made from
+a file of the ORIGINAL bundle (its thumbnail `<file>.jpg`, preview, kept text
+`<file>.txt`) the policies of that file whenever they differ: an editor hides
+the PDF, its thumbnail is hidden within 5 minutes; the PDF is public again,
+so is the thumbnail. Files in `core.authorization.restricted-bundle` (by
+default TEXT, LICENSE, SWORD: administrators only) are left as they are, like
+derivatives of filters in `filter.org.dspace.app.mediafilter.publicPermission`.
+A file counts as made by filter-media when its name is the filter's name for
+the source file and its *source* (`dc.source`) is "Written by FormatFilter …",
+which filter-media writes. Anything uploaded by hand, such as a cover in the
+THUMBNAIL bundle ("Okładka …"), is never touched and keeps its own access.
+
+**Text of public files only: `TEXT_EXTRACTION_PUBLIC_ONLY=true`.** Off by
+default (as standard DSpace: some repositories want restricted files found by
+their content, with a "request a copy" button). With it on:
+
+- filter-media extracts text only from files an anonymous visitor may
+  download: READ for Anonymous (directly or through a group), valid today
+  (an embargo with a future start date counts as not public), in an archived
+  item anonymous visitors may read. DSpace's own authorisation decides, as for
+  a download through the REST API. Files that are not public are listed as
+  `SKIPPED: … because it is not public` in the filter-media log;
+- *derivative-access* removes the text of every file that is not public,
+  whatever the access of the text itself (also with TEXT made public, i.e.
+  `core.authorization.restricted-bundle` without TEXT), and reindexes the
+  item: the words of the file no longer find the item, nor appear in hit
+  highlighting, nor in the REST API;
+- a file that becomes public again (an editor's change, an embargo that
+  ends) gets its text at the next filter-media run, which checks every file
+  without text each night; until then the item is found by its metadata only.
+  To have it at once, run *filter-media* in the panel (*Run Now*), or
+  `docker compose exec cron dspace filter-media -i <handle>`.
+
+The `.env` line, then `make up` (recreates backend and cron):
+
+```
+TEXT_EXTRACTION_PUBLIC_ONLY=true
+```
+
+To see what the task would do without changing anything:
+`docker compose exec cron dspace dsrun pl.iplweb.dspace.mediafilter.DerivativeAccessSync --dry-run`
+(`--all` checks every archived item instead of only those the database query
+picks, `--verbose` also lists derivatives already in step). Its log in the
+Cronicle panel names each item, file and change, then a summary
+(`done: N item(s) checked, M changed …`).
+
+How it stays cheap: each run is one database query (about 0.2 s on 13,000
+items with 50,000 files) that picks only the items where a derivative's READ
+policies differ from its file's, or where a file without READ for Anonymous
+has text. Only those items are loaded and checked; a run with nothing to do
+changes nothing and reindexes nothing. A whole run takes about 4 seconds,
+nearly all of it the start of the DSpace command line (about 5% of one CPU
+core on average at every 5 minutes); make the schedule longer in the panel
+if that matters more than how soon a hidden file disappears from search.
+
+To check it on a local test stack (never on a production site: it creates
+test content), `scripts/derivative-access-test.py` hides and unhides a test
+PDF and checks search, the indexed text, thumbnail and cover at each step.
+
 ## Public URL and the proxy
 
 `DSPACE_PUBLIC_URL` is the address users see (UI at `/`, REST API at `/server`,

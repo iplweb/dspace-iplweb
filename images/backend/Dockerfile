@@ -115,6 +115,20 @@ RUN for line in 'filter.plugins = JPEG Thumbnail' 'filter.plugins = PDFBox JPEG 
     && grep -qx 'thumbnail.maxheight = 800' dspace.cfg \
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/local/lib/dspace-imagemagick' dspace.cfg \
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144' dspace.cfg
+# dspace-iplweb: the text extractor of filter-media (Text Extractor, Apache
+# Tika) is our subclass, which with TEXT_EXTRACTION_PUBLIC_ONLY=true (set in
+# docker-compose.yml) skips
+# files anonymous visitors may not read (docs/configuration.md#text-of-files-that-are-not-public,
+# overlay .../pl/iplweb/dspace/mediafilter). Its input formats are configured
+# under its class name, so every key of the upstream class is renamed.
+RUN grep -qx 'plugin.named.org.dspace.app.mediafilter.FormatFilter = org.dspace.app.mediafilter.TikaTextExtractionFilter = Text Extractor' dspace.cfg \
+    && [ "$(grep -c '^filter.org.dspace.app.mediafilter.TikaTextExtractionFilter.inputFormats = ' dspace.cfg)" -ge 10 ] \
+    && sed -i \
+        -e 's|^\(plugin.named.org.dspace.app.mediafilter.FormatFilter = \)org.dspace.app.mediafilter.TikaTextExtractionFilter\( = Text Extractor\)$|\1pl.iplweb.dspace.mediafilter.PublicOnlyTextExtractionFilter\2|' \
+        -e 's|^filter.org.dspace.app.mediafilter.TikaTextExtractionFilter.inputFormats = |filter.pl.iplweb.dspace.mediafilter.PublicOnlyTextExtractionFilter.inputFormats = |' \
+        dspace.cfg \
+    && ! grep -q '^[^#]*org.dspace.app.mediafilter.TikaTextExtractionFilter' dspace.cfg \
+    && grep -qx 'plugin.named.org.dspace.app.mediafilter.FormatFilter = pl.iplweb.dspace.mediafilter.PublicOnlyTextExtractionFilter = Text Extractor' dspace.cfg
 # dspace-iplweb: fields for published works in the stock submission form
 # (docs/site.md#submission-forms-fields-for-published-works); xmllint checks
 # that the edits add no error against submission-forms.dtd and that the fields
@@ -177,9 +191,12 @@ WORKDIR /dspace
 # Author suggestions from BPP and ORCID (overlay .../pl/iplweb/dspace/authority,
 # docs/configuration.md#author-suggestions-bpp-and-orcid): tested against a fake
 # BPP and ORCID (test/AuthorSuggesterTest.java).
-COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java /tmp/test/
+# dspace-iplweb: access of derivatives (overlay .../pl/iplweb/dspace/mediafilter,
+# test/DerivativeAccessTest.java), and its wiring in dspace.cfg.
+COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java test/DerivativeAccessTest.java /tmp/test/
 RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
     && java -cp '/dspace/lib/*' /tmp/test/AuthorSuggesterTest.java \
+    && java -cp '/dspace/lib/*' /tmp/test/DerivativeAccessTest.java /dspace/config/dspace.cfg \
     && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh

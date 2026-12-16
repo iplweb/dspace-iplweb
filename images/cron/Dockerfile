@@ -15,8 +15,13 @@ WORKDIR /opt/cronicle
 COPY patch-subpath.js /tmp/
 RUN node /tmp/patch-subpath.js . \
     && npm install --omit=dev && node bin/build.js dist
-COPY jobs.json add-jobs.js /tmp/
+COPY jobs.json add-jobs.js jobs-lib.js /tmp/
 RUN node /tmp/add-jobs.js /tmp/jobs.json conf/setup.json
+# For the entrypoint: tasks new since an installation's first start
+# (upgrade-jobs.js), added to it once.
+COPY jobs.json conf/dspace-jobs.json
+COPY jobs-lib.js conf/jobs-lib.js
+COPY upgrade-jobs.js conf/dspace-upgrade-jobs.js
 
 FROM docker.io/node:${NODE_VERSION}-bookworm-slim AS node
 

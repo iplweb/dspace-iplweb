@@ -19,7 +19,12 @@ if [ ! -e data/.dspace-iplweb-setup-done ]; then
     else
         echo "WARNING: CRON_ADMIN_PASSWORD not set, Cronicle admin password is 'admin'" >&2
     fi
+    node conf/dspace-upgrade-jobs.js --record conf/dspace-jobs.json
     touch data/.dspace-iplweb-setup-done
+else
+    # Set up by an earlier release: add the tasks that are new since (once;
+    # docs/cronicle.md#tasks-added-by-an-upgrade).
+    node conf/dspace-upgrade-jobs.js conf/dspace-jobs.json
 fi
 
 exec node lib/main.js "$@"

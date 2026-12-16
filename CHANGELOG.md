@@ -17,6 +17,22 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   stored with its key (`bpp:<id>|orcid:<iD>`, `orcid:<iD>`), anything else as
   typed. A new authority source in the overlay (`IplwebAuthor`); turns
   `AUTHOR_AUTHORITY_KEYS` on. docs/configuration.md#author-suggestions-bpp-and-orcid
+- **Derivatives follow the access of their file** (DSpace issues 11017,
+  13525): the new Cronicle task *derivative-access* (every 5 minutes) gives
+  thumbnails made by filter-media the access of their file again after an
+  editor hides it or makes it public; covers uploaded by hand are never
+  touched. With `TEXT_EXTRACTION_PUBLIC_ONLY=true` (off by default)
+  filter-media extracts text for search only from files anonymous visitors
+  may download, and the task removes the text of files that are not public
+  (whatever the access of the text itself) and reindexes the item, so search
+  and hit highlighting do not show it. A file made public again gets its text
+  at the next filter-media (01:00). Incremental: one database query per run,
+  items are loaded only when something is out of step. An existing
+  installation gets the task at the first start of the new cron image
+  (tasks new in a release are now added once, see
+  [docs/cronicle.md](docs/cronicle.md#tasks-added-by-an-upgrade)). See
+  [docs/configuration.md](docs/configuration.md#text-of-files-that-are-not-public).
+
 - **MCP without login** (dspace-mcp 0.4.0, `MCP_VERSION` default): with
   `MCP_PUBLIC=true` AI clients can connect to `/mcp/public` without a DSpace
   account. Read only (`search`, `get_item`, `browse`, `get_full_text`), every
