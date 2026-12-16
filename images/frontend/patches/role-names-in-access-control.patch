@@ -1,0 +1,354 @@
+dspace-iplweb: DSpace/dspace-angular commit 6c6148ef9 (branch
+access-control-role-names, on top of profile-roles; not sent upstream
+yet), applies after profile-groups-table.patch to the dspace-10.1 tag.
+Left out: the unit tests (group-role-name.component.spec.ts, the
+isRoleGroup test, the DSpaceObjectDataService stub in
+subgroups-list.component.spec.ts). The Polish texts are in
+../i18n/pl.overrides.json5.
+
+Access control: show role groups by their role and collection
+
+The group lists of the admin pages (Groups, the groups a person is a
+member of, subgroups, the group picker of resource policies) showed role
+groups by their generated name, e.g.
+COLLECTION_282164f5-d325-4740-8dd1-fa4d6d3e7200_WORKFLOW_ROLE_finaleditor.
+They now show the role and the collection or community it belongs to
+("Final editor — Theses"), with the group's own name below it, since that
+is the name the group search finds. The group edit page shows the role
+below its heading. Other groups are shown as before.
+
+The new ds-group-role-name component uses parseGroupRole() from the
+profile page change; the collection or community comes from the UUID in
+the group name, not from the group's object link, which can point to the
+parent community.
+
+
+diff --git a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html
+index b6d45a9cb..470259474 100644
+--- a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html
++++ b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html
+@@ -83,7 +83,7 @@
+                         <td class="align-middle">
+                           <a (click)="groupRegistryService.startEditingNewGroup(group)"
+                             [routerLink]="[getGroupEditPageRouterLink(group)]">
+-                            {{ dsoNameService.getName(group) }}
++                            <ds-group-role-name [group]="group"></ds-group-role-name>
+                           </a>
+                         </td>
+                         <td class="align-middle">
+diff --git a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts
+index ad23a3554..946d32910 100644
+--- a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts
++++ b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts
+@@ -78,6 +78,7 @@ import {
+ import { GroupRegistryService } from '../../group-registry/group-registry.service';
+ import { EpeopleRegistryService } from '../epeople-registry.service';
+ import { ValidateEmailNotTaken } from './validators/email-taken.validator';
++import { GroupRoleNameComponent } from '../../../shared/group-role/group-role-name.component';
+ 
+ @Component({
+   selector: 'ds-eperson-form',
+@@ -86,6 +87,7 @@ import { ValidateEmailNotTaken } from './validators/email-taken.validator';
+     AsyncPipe,
+     BtnDisabledDirective,
+     FormComponent,
++    GroupRoleNameComponent,
+     HasNoValuePipe,
+     PaginationComponent,
+     RouterLink,
+diff --git a/src/app/access-control/group-registry/group-form/group-form.component.html b/src/app/access-control/group-registry/group-form/group-form.component.html
+index 060cc5b86..19d3bcfd6 100644
+--- a/src/app/access-control/group-registry/group-form/group-form.component.html
++++ b/src/app/access-control/group-registry/group-form/group-form.component.html
+@@ -15,6 +15,11 @@
+             {{messagePrefix + '.head.edit' | translate}}
+           </span>
+         </h1>
++        @if (isRoleGroup((activeGroup$ | async)?.name)) {
++          <p class="lead" data-test="group-role">
++            <ds-group-role-name [group]="activeGroup$ | async"></ds-group-role-name>
++          </p>
++        }
+       } @else {
+         <h1 class="border-bottom pb-2">{{messagePrefix + '.head.create' | translate}}</h1>
+       }
+diff --git a/src/app/access-control/group-registry/group-form/group-form.component.ts b/src/app/access-control/group-registry/group-form/group-form.component.ts
+index f6ce8e9c4..6939e9120 100644
+--- a/src/app/access-control/group-registry/group-form/group-form.component.ts
++++ b/src/app/access-control/group-registry/group-form/group-form.component.ts
+@@ -83,6 +83,8 @@ import { GroupRegistryService } from '../group-registry.service';
+ import { MembersListComponent } from './members-list/members-list.component';
+ import { SubgroupsListComponent } from './subgroup-list/subgroups-list.component';
+ import { ValidateGroupExists } from './validators/group-exists.validator';
++import { GroupRoleNameComponent } from '../../../shared/group-role/group-role-name.component';
++import { isRoleGroup } from '../../../shared/group-role/group-role.utils';
+ 
+ @Component({
+   selector: 'ds-group-form',
+@@ -92,6 +94,7 @@ import { ValidateGroupExists } from './validators/group-exists.validator';
+     AsyncPipe,
+     ContextHelpDirective,
+     FormComponent,
++    GroupRoleNameComponent,
+     MembersListComponent,
+     SubgroupsListComponent,
+     TranslateModule,
+@@ -182,6 +185,9 @@ export class GroupFormComponent implements OnInit, OnDestroy {
+    */
+   public readonly AlertType = AlertType;
+ 
++  /** a role group gets its role shown below the heading */
++  public readonly isRoleGroup = isRoleGroup;
++
+   /**
+    * Subscription to email field value change
+    */
+diff --git a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html
+index c39298865..c9acf0344 100644
+--- a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html
++++ b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html
+@@ -26,7 +26,7 @@
+                 <td class="align-middle">
+                   <a (click)="groupRegistryService.startEditingNewGroup(group)"
+                     [routerLink]="[getGroupEditPageRouterLink(group)]">
+-                    {{ dsoNameService.getName(group) }}
++                    <ds-group-role-name [group]="group"></ds-group-role-name>
+                   </a>
+                 </td>
+                 <td class="align-middle">{{ dsoNameService.getName((group.object | async)?.payload)}}</td>
+@@ -109,7 +109,7 @@
+                 <td class="align-middle">
+                   <a (click)="groupRegistryService.startEditingNewGroup(group)"
+                     [routerLink]="[getGroupEditPageRouterLink(group)]">
+-                    {{ dsoNameService.getName(group) }}
++                    <ds-group-role-name [group]="group"></ds-group-role-name>
+                   </a>
+                 </td>
+                 <td class="align-middle">{{ dsoNameService.getName((group.object | async)?.payload) }}</td>
+diff --git a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts
+index f13467432..22d4bf296 100644
+--- a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts
++++ b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts
+@@ -47,6 +47,7 @@ import { ContextHelpDirective } from '../../../../shared/context-help.directive'
+ import { PaginationComponent } from '../../../../shared/pagination/pagination.component';
+ import { getGroupEditPageRouterLink } from '../../../access-control-routing-paths';
+ import { GroupRegistryService } from '../../group-registry.service';
++import { GroupRoleNameComponent } from '../../../../shared/group-role/group-role-name.component';
+ 
+ /**
+  * Keys to keep track of specific subscriptions
+@@ -63,6 +64,7 @@ enum SubKey {
+   imports: [
+     AsyncPipe,
+     ContextHelpDirective,
++    GroupRoleNameComponent,
+     PaginationComponent,
+     ReactiveFormsModule,
+     RouterLink,
+diff --git a/src/app/access-control/group-registry/groups-registry.component.html b/src/app/access-control/group-registry/groups-registry.component.html
+index 1ce2bb972..89598907c 100644
+--- a/src/app/access-control/group-registry/groups-registry.component.html
++++ b/src/app/access-control/group-registry/groups-registry.component.html
+@@ -57,7 +57,7 @@
+                 @for (groupDto of (groupsDto$ | async)?.page; track groupDto) {
+                   <tr>
+                     <td>{{groupDto.group.id}}</td>
+-                    <td>{{ dsoNameService.getName(groupDto.group) }}</td>
++                    <td><ds-group-role-name [group]="groupDto.group"></ds-group-role-name></td>
+                     <td>{{ dsoNameService.getName((groupDto.group.object | async)?.payload) }}</td>
+                     <td>{{groupDto.epersons?.totalElements + groupDto.subgroups?.totalElements}}</td>
+                     <td>
+diff --git a/src/app/access-control/group-registry/groups-registry.component.ts b/src/app/access-control/group-registry/groups-registry.component.ts
+index d48ff3f49..54c2d24a7 100644
+--- a/src/app/access-control/group-registry/groups-registry.component.ts
++++ b/src/app/access-control/group-registry/groups-registry.component.ts
+@@ -69,6 +69,7 @@ import { ConfirmationModalComponent } from '../../shared/confirmation-modal/conf
+ import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
+ import { PaginationComponent } from '../../shared/pagination/pagination.component';
+ import { getGroupEditPageRouterLink } from '../access-control-routing-paths';
++import { GroupRoleNameComponent } from '../../shared/group-role/group-role-name.component';
+ 
+ @Component({
+   selector: 'ds-groups-registry',
+@@ -76,6 +77,7 @@ import { getGroupEditPageRouterLink } from '../access-control-routing-paths';
+   imports: [
+     AsyncPipe,
+     BtnDisabledDirective,
++    GroupRoleNameComponent,
+     NgbTooltip,
+     PaginationComponent,
+     ReactiveFormsModule,
+diff --git a/src/app/shared/eperson-group-list/eperson-group-list.component.html b/src/app/shared/eperson-group-list/eperson-group-list.component.html
+index 743d893f6..57c8b5512 100644
+--- a/src/app/shared/eperson-group-list/eperson-group-list.component.html
++++ b/src/app/shared/eperson-group-list/eperson-group-list.component.html
+@@ -25,7 +25,13 @@
+             @for (entry of list.page; track entry) {
+               <tr [class.table-primary]="(entrySelectedId$ | async) === entry.id">
+                 <td>{{ entry.id }}</td>
+-                <td>{{ dsoNameService.getName(entry) }}</td>
++                <td>
++                  @if (isListOfEPerson) {
++                    {{ dsoNameService.getName(entry) }}
++                  } @else {
++                    <ds-group-role-name [group]="entry"></ds-group-role-name>
++                  }
++                </td>
+                 <td class="text-center">
+                   <button class="btn btn-sm btn-outline-primary" (click)="emitSelect(entry)">
+                     {{'resource-policies.form.eperson-group-list.select.btn' | translate}}
+diff --git a/src/app/shared/eperson-group-list/eperson-group-list.component.ts b/src/app/shared/eperson-group-list/eperson-group-list.component.ts
+index 7c33cf7e5..87126a085 100644
+--- a/src/app/shared/eperson-group-list/eperson-group-list.component.ts
++++ b/src/app/shared/eperson-group-list/eperson-group-list.component.ts
+@@ -44,6 +44,7 @@ import { PaginationComponent } from '../pagination/pagination.component';
+ import { SearchEvent } from './eperson-group-list-event-type';
+ import { EpersonSearchBoxComponent } from './eperson-search-box/eperson-search-box.component';
+ import { GroupSearchBoxComponent } from './group-search-box/group-search-box.component';
++import { GroupRoleNameComponent } from '../group-role/group-role-name.component';
+ 
+ 
+ @Component({
+@@ -56,6 +57,7 @@ import { GroupSearchBoxComponent } from './group-search-box/group-search-box.com
+   imports: [
+     AsyncPipe,
+     EpersonSearchBoxComponent,
++    GroupRoleNameComponent,
+     GroupSearchBoxComponent,
+     PaginationComponent,
+     TranslateModule,
+diff --git a/src/app/shared/group-role/group-role-name.component.html b/src/app/shared/group-role/group-role-name.component.html
+new file mode 100644
+index 000000000..ca9a45aea
+--- /dev/null
++++ b/src/app/shared/group-role/group-role-name.component.html
+@@ -0,0 +1,14 @@
++@if (role) {
++  @let where = where$ | async;
++  @if (role.uuid && where !== undefined) {
++    {{ 'group-role.name-in' | translate: {
++      role: ('group-role.role.' + role.role + '.name' | translate: { role: role.workflowRole ?? '' }),
++      where: where ?? ('group-role.where.missing' | translate)
++    } }}
++  } @else {
++    {{ 'group-role.role.' + role.role + '.name' | translate: { role: role.workflowRole ?? '' } }}
++  }
++  <small class="d-block text-break" data-test="group-name">{{ name }}</small>
++} @else {
++  {{ name }}
++}
+diff --git a/src/app/shared/group-role/group-role-name.component.ts b/src/app/shared/group-role/group-role-name.component.ts
+new file mode 100644
+index 000000000..e5649d2ca
+--- /dev/null
++++ b/src/app/shared/group-role/group-role-name.component.ts
+@@ -0,0 +1,74 @@
++import { AsyncPipe } from '@angular/common';
++import {
++  ChangeDetectionStrategy,
++  Component,
++  Input,
++  OnChanges,
++} from '@angular/core';
++import { DSONameService } from '@dspace/core/breadcrumbs/dso-name.service';
++import { DSpaceObjectDataService } from '@dspace/core/data/dspace-object-data.service';
++import { Group } from '@dspace/core/eperson/models/group.model';
++import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
++import { TranslateModule } from '@ngx-translate/core';
++import {
++  Observable,
++  of,
++} from 'rxjs';
++import {
++  map,
++  startWith,
++} from 'rxjs/operators';
++
++import {
++  GroupRole,
++  isRoleGroup,
++  parseGroupRole,
++} from './group-role.utils';
++
++/**
++ * The name of a group, readable: for a role group such as
++ * COLLECTION_<uuid>_WORKFLOW_ROLE_editor it shows the role and the name of the
++ * collection or community ("Editor — Theses"), with the group's own name
++ * below it, as that is the name the group search finds. Other groups show
++ * their name only.
++ */
++@Component({
++  selector: 'ds-group-role-name',
++  templateUrl: './group-role-name.component.html',
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [
++    AsyncPipe,
++    TranslateModule,
++  ],
++})
++export class GroupRoleNameComponent implements OnChanges {
++
++  @Input({ required: true }) group: Group;
++
++  /** the group's name */
++  name = '';
++
++  /** the role the group gives; undefined for groups that are not role groups */
++  role: GroupRole | undefined;
++
++  /** the collection or community: undefined while it loads, null when it cannot be read */
++  where$: Observable<string | null | undefined> = of(undefined);
++
++  constructor(
++    private dsoNameService: DSONameService,
++    private dsoService: DSpaceObjectDataService,
++  ) {
++  }
++
++  ngOnChanges(): void {
++    this.name = this.dsoNameService.getName(this.group);
++    this.role = isRoleGroup(this.group?.name) ? parseGroupRole(this.group.name) : undefined;
++    this.where$ = this.role?.uuid
++      ? this.dsoService.findById(this.role.uuid).pipe(
++        getFirstCompletedRemoteData(),
++        map((rd) => rd.hasSucceeded && rd.payload ? this.dsoNameService.getName(rd.payload) : null),
++        startWith(undefined),
++      )
++      : of(undefined);
++  }
++}
+diff --git a/src/app/shared/group-role/group-role.utils.ts b/src/app/shared/group-role/group-role.utils.ts
+index 8bdc3b8d1..c4b17d600 100644
+--- a/src/app/shared/group-role/group-role.utils.ts
++++ b/src/app/shared/group-role/group-role.utils.ts
+@@ -112,6 +112,15 @@ export function parseGroupRole(name: string | undefined | null, special = false)
+   return { scope: 'group', role: 'group' };
+ }
+ 
++/**
++ * Whether a group's name is one DSpace gives a role group (collection or
++ * community roles, Administrator, Anonymous, ReviewManagers), so a readable
++ * role can be shown in place of the name.
++ */
++export function isRoleGroup(name: string | undefined | null): boolean {
++  return parseGroupRole(name).role !== 'group';
++}
++
+ /** One row of the table. */
+ export interface GroupRoleRow extends GroupRole {
+   /** the group's own name, shown for plain groups and as a hint */
+diff --git a/src/assets/i18n/en.json5 b/src/assets/i18n/en.json5
+index 47662ea2d..15a78ce4b 100644
+--- a/src/assets/i18n/en.json5
++++ b/src/assets/i18n/en.json5
+@@ -4427,6 +4427,10 @@
+ 
+   "profile.groups.filter.empty": "No role matches the filter.",
+ 
++  "group-role.name-in": "{{ role }} — {{ where }}",
++
++  "group-role.where.missing": "(not available or deleted)",
++
+   "group-role.scope.repository": "Whole repository",
+ 
+   "group-role.scope.community": "Community",
