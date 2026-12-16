@@ -1,0 +1,1550 @@
+dspace-iplweb: DSpace/dspace-angular commit 1ceb7f965 (branch groups-tree,
+pull request https://github.com/DSpace/dspace-angular/pull/6708, on top of
+6707), applies after 6707-role-names-in-access-control.patch to the
+dspace-10.1 tag. Left out: the unit tests (groups-tree component and utils
+specs, the new groups-registry.component.spec.ts). The Polish texts are in
+../i18n/pl.overrides.json5.
+
+Groups page: groups by community and collection, with column filters
+
+The Groups page listed five groups per page with one search field that
+matches the group name or exact uuid, and the role groups of one
+collection came one after another with the collection repeated in every
+row. The page now reads all groups the user can manage and shows them in
+two views of one component (ds-groups-tree):
+
+- a tree, the default: the whole repository, the communities with their
+  sub-communities and collections, and the other groups; a place opens
+  into its role groups (by role) and the places below it;
+- a flat list (?view=list) with the community path of each group in a
+  column of its own.
+
+Both have two filters above the columns: the id column takes a uuid or
+part of the group name, the name column a role or the name of a
+community or collection (any place above a group; diacritics ignored).
+As you type, the name filter suggests the matching roles and places,
+places with the communities above them so two collections of the same
+name can be told apart; picking one filters by it exactly, shown as a
+button that removes it.
+
+The groups are read 100 per request (searchGroups with no query), then
+each community and collection once and the communities above them.
+Member counts are read only for the rows shown, at most 200 group rows
+at a time. Groups are deleted from their edit page, as before for role
+groups.
+
+diff --git a/src/app/access-control/group-registry/groups-registry.component.html b/src/app/access-control/group-registry/groups-registry.component.html
+index 30666e5a2..c4de66aae 100644
+--- a/src/app/access-control/group-registry/groups-registry.component.html
++++ b/src/app/access-control/group-registry/groups-registry.component.html
+@@ -12,100 +12,18 @@
+         </div>
+       </div>
+ 
+-      <h2 id="search" class="border-bottom pb-2">{{messagePrefix + 'search.head' | translate}}</h2>
+-      <form [formGroup]="searchForm" (ngSubmit)="search(searchForm.value)" class="d-flex justify-content-between">
+-        <div class="flex-grow-1 me-3">
+-          <div class="mb-3 input-group">
+-            <input type="text" name="query" id="query" formControlName="query"
+-              class="form-control" [attr.aria-label]="messagePrefix + 'search.placeholder' | translate"
+-              [placeholder]="(messagePrefix + 'search.placeholder' | translate)" >
+-            <span class="input-group-append">
+-              <button type="submit" class="search-button btn btn-primary">
+-                <i class="fas fa-search"></i> {{ messagePrefix + 'search.button' | translate }}
+-              </button>
+-            </span>
+-          </div>
+-        </div>
+-        <div>
+-          <button (click)="clearFormAndResetResult();" class="btn btn-secondary">
+-            {{messagePrefix + 'button.see-all' | translate}}
+-          </button>
+-        </div>
+-      </form>
+-
+-      @if (loading$ | async) {
+-        <ds-loading></ds-loading>
+-      }
+-      @if ((pageInfoState$ | async)?.totalElements > 0 && (loading$ | async) !== true) {
+-        <ds-pagination
+-          [paginationOptions]="config"
+-          [collectionSize]="(pageInfoState$ | async)?.totalElements"
+-          [hideGear]="true"
+-          [hidePagerWhenSinglePage]="true">
+-          <div  class="table-responsive">
+-            <table id="groups" class="table table-striped table-hover table-bordered">
+-              <thead>
+-                <tr>
+-                  <th scope="col">{{messagePrefix + 'table.id' | translate}}</th>
+-                  <th scope="col">{{messagePrefix + 'table.name' | translate}}</th>
+-                  <th scope="col">{{messagePrefix + 'table.collectionOrCommunity' | translate}}</th>
+-                  <th scope="col">{{messagePrefix + 'table.members' | translate}}</th>
+-                  <th>{{messagePrefix + 'table.edit' | translate}}</th>
+-                </tr>
+-              </thead>
+-              <tbody>
+-                @for (groupDto of (groupsDto$ | async)?.page; track groupDto) {
+-                  <tr>
+-                    <td><ds-group-ids [group]="groupDto.group"></ds-group-ids></td>
+-                    <td><ds-group-role-name [group]="groupDto.group"></ds-group-role-name></td>
+-                    <td>{{ dsoNameService.getName((groupDto.group.object | async)?.payload) }}</td>
+-                    <td>{{groupDto.epersons?.totalElements + groupDto.subgroups?.totalElements}}</td>
+-                    <td>
+-                      <div class="btn-group edit-field">
+-                        @switch (groupDto.ableToEdit) {
+-                          @case (true) {
+-                            <button
+-                              [routerLink]="getGroupEditPageRouterLink(groupDto.group)"
+-                              class="btn btn-outline-primary btn-sm btn-edit"
+-                              title="{{messagePrefix + 'table.edit.buttons.edit' | translate: {name: dsoNameService.getName(groupDto.group) } }}"
+-                              >
+-                              <i class="fas fa-edit fa-fw"></i>
+-                            </button>
+-                          }
+-                          @case (false) {
+-                            <button
+-                              [dsBtnDisabled]="true"
+-                              class="btn btn-outline-primary btn-sm btn-edit"
+-                              placement="left"
+-                              [ngbTooltip]="'admin.access-control.epeople.table.edit.buttons.edit-disabled' | translate"
+-                              >
+-                              <i class="fas fa-edit fa-fw"></i>
+-                            </button>
+-                          }
+-                        }
+-                        @if (!groupDto.group?.permanent && groupDto.ableToDelete) {
+-                          <button
+-                            (click)="confirmDelete(groupDto)" class="btn btn-outline-danger btn-sm btn-delete"
+-                            title="{{messagePrefix + 'table.edit.buttons.remove' | translate: {name: dsoNameService.getName(groupDto.group) } }}">
+-                            <i class="fas fa-trash-alt fa-fw"></i>
+-                          </button>
+-                        }
+-                      </div>
+-                    </td>
+-                  </tr>
+-                }
+-              </tbody>
+-            </table>
+-          </div>
+-        </ds-pagination>
+-      }
+-
+-      @if ((pageInfoState$ | async)?.totalElements === 0) {
+-        <div class="alert alert-info w-100 mb-2" role="alert">
+-          {{messagePrefix + 'no-items' | translate}}
+-        </div>
+-      }
++      <div class="btn-group mb-3" role="group" [attr.aria-label]="messagePrefix + 'view' | translate">
++        <a class="btn btn-outline-secondary" data-test="view-tree" [routerLink]="[]" [queryParams]="{ view: null }"
++          queryParamsHandling="merge" [class.active]="view === 'tree'" [attr.aria-current]="view === 'tree' ? 'page' : null">
++          <i class="fas fa-sitemap" aria-hidden="true"></i> {{ messagePrefix + 'view.tree' | translate }}
++        </a>
++        <a class="btn btn-outline-secondary" data-test="view-list" [routerLink]="[]" [queryParams]="{ view: 'list' }"
++          queryParamsHandling="merge" [class.active]="view === 'list'" [attr.aria-current]="view === 'list' ? 'page' : null">
++          <i class="fas fa-list" aria-hidden="true"></i> {{ messagePrefix + 'view.list' | translate }}
++        </a>
++      </div>
+ 
++      <ds-groups-tree [mode]="view"></ds-groups-tree>
+     </div>
+   </div>
+ </div>
+diff --git a/src/app/access-control/group-registry/groups-registry.component.ts b/src/app/access-control/group-registry/groups-registry.component.ts
+index 378376a9d..da6049e7f 100644
+--- a/src/app/access-control/group-registry/groups-registry.component.ts
++++ b/src/app/access-control/group-registry/groups-registry.component.ts
+@@ -1,356 +1,45 @@
+-import { AsyncPipe } from '@angular/common';
+ import {
+   Component,
+-  OnDestroy,
++  DestroyRef,
++  inject,
+   OnInit,
+ } from '@angular/core';
+-import {
+-  ReactiveFormsModule,
+-  UntypedFormBuilder,
+-} from '@angular/forms';
++import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { RouterLink } from '@angular/router';
+-import { DSONameService } from '@dspace/core/breadcrumbs/dso-name.service';
+-import { DSpaceObjectDataService } from '@dspace/core/data/dspace-object-data.service';
+-import { AuthorizationDataService } from '@dspace/core/data/feature-authorization/authorization-data.service';
+-import { FeatureID } from '@dspace/core/data/feature-authorization/feature-id';
+-import {
+-  buildPaginatedList,
+-  PaginatedList,
+-} from '@dspace/core/data/paginated-list.model';
+-import { RemoteData } from '@dspace/core/data/remote-data';
+-import { RequestService } from '@dspace/core/data/request.service';
+-import { EPersonDataService } from '@dspace/core/eperson/eperson-data.service';
+-import { GroupDataService } from '@dspace/core/eperson/group-data.service';
+-import { EPerson } from '@dspace/core/eperson/models/eperson.model';
+-import { Group } from '@dspace/core/eperson/models/group.model';
+-import { GroupDtoModel } from '@dspace/core/eperson/models/group-dto.model';
+-import { NotificationsService } from '@dspace/core/notification-system/notifications.service';
+-import { PaginationService } from '@dspace/core/pagination/pagination.service';
+-import { PaginationComponentOptions } from '@dspace/core/pagination/pagination-component-options.model';
+ import { RouteService } from '@dspace/core/services/route.service';
+-import { DSpaceObject } from '@dspace/core/shared/dspace-object.model';
+-import { followLink } from '@dspace/core/shared/follow-link-config.model';
+-import { NoContent } from '@dspace/core/shared/NoContent.model';
+-import {
+-  getAllSucceededRemoteData,
+-  getFirstCompletedRemoteData,
+-  getFirstSucceededRemoteData,
+-  getRemoteDataPayload,
+-} from '@dspace/core/shared/operators';
+-import { PageInfo } from '@dspace/core/shared/page-info.model';
+-import { hasValue } from '@dspace/shared/utils/empty.util';
+-import {
+-  NgbModal,
+-  NgbTooltip,
+-} from '@ng-bootstrap/ng-bootstrap';
+-import {
+-  TranslateModule,
+-  TranslateService,
+-} from '@ngx-translate/core';
+-import {
+-  BehaviorSubject,
+-  combineLatest as observableCombineLatest,
+-  EMPTY,
+-  Observable,
+-  of,
+-  Subscription,
+-} from 'rxjs';
+-import {
+-  catchError,
+-  defaultIfEmpty,
+-  map,
+-  switchMap,
+-  takeUntil,
+-  tap,
+-} from 'rxjs/operators';
++import { TranslateModule } from '@ngx-translate/core';
+ 
+-import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
+-import { ConfirmationModalComponent } from '../../shared/confirmation-modal/confirmation-modal.component';
+-import { GroupIdsComponent } from '../../shared/group-role/group-ids.component';
+-import { GroupRoleNameComponent } from '../../shared/group-role/group-role-name.component';
+-import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
+-import { PaginationComponent } from '../../shared/pagination/pagination.component';
+-import { getGroupEditPageRouterLink } from '../access-control-routing-paths';
++import { GroupsTreeComponent } from './groups-tree/groups-tree.component';
+ 
++/**
++ * The groups of the repository, for the admin to create and edit them: as a
++ * tree by community and collection (the default) or as a flat list
++ * (?view=list), both with filters by id or name and by role or place
++ * (ds-groups-tree). Groups are deleted from their edit page.
++ */
+ @Component({
+   selector: 'ds-groups-registry',
+   templateUrl: './groups-registry.component.html',
+   imports: [
+-    AsyncPipe,
+-    BtnDisabledDirective,
+-    GroupIdsComponent,
+-    GroupRoleNameComponent,
+-    NgbTooltip,
+-    PaginationComponent,
+-    ReactiveFormsModule,
++    GroupsTreeComponent,
+     RouterLink,
+-    ThemedLoadingComponent,
+     TranslateModule,
+   ],
+ })
+-/**
+- * A component used for managing all existing groups within the repository.
+- * The admin can create, edit or delete groups here.
+- */
+-export class GroupsRegistryComponent implements OnInit, OnDestroy {
++export class GroupsRegistryComponent implements OnInit {
+ 
+   messagePrefix = 'admin.access-control.groups.';
+ 
+-  /**
+-   * Pagination config used to display the list of groups
+-   */
+-  config: PaginationComponentOptions = Object.assign(new PaginationComponentOptions(), {
+-    id: 'gl',
+-    pageSize: 5,
+-    currentPage: 1,
+-  });
+-
+-  /**
+-   * A BehaviorSubject with the list of GroupDtoModel objects made from the Groups in the repository or
+-   * as the result of the search
+-   */
+-  groupsDto$: BehaviorSubject<PaginatedList<GroupDtoModel>> = new BehaviorSubject<PaginatedList<GroupDtoModel>>({} as any);
+-  deletedGroupsIds: string[] = [];
+-
+-  /**
+-   * An observable for the pageInfo, needed to pass to the pagination component
+-   */
+-  pageInfoState$: BehaviorSubject<PageInfo> = new BehaviorSubject<PageInfo>(undefined);
+-
+-  // The search form
+-  searchForm;
+-
+-  /**
+-   * A boolean representing if a search is pending
+-   */
+-  loading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+-
+-  // Current search in groups registry
+-  currentSearchQuery: string;
+-
+-  /**
+-   * The subscription for the search method
+-   */
+-  searchSub: Subscription;
+-
+-  paginationSub: Subscription;
+-
+-  /**
+-   * List of subscriptions
+-   */
+-  subs: Subscription[] = [];
+-
+-  protected readonly getGroupEditPageRouterLink = getGroupEditPageRouterLink;
+-
+-  constructor(public groupService: GroupDataService,
+-              private ePersonDataService: EPersonDataService,
+-              private dSpaceObjectDataService: DSpaceObjectDataService,
+-              private translateService: TranslateService,
+-              private notificationsService: NotificationsService,
+-              private formBuilder: UntypedFormBuilder,
+-              protected routeService: RouteService,
+-              private authorizationService: AuthorizationDataService,
+-              private paginationService: PaginationService,
+-              public requestService: RequestService,
+-              public dsoNameService: DSONameService,
+-              private modalService: NgbModal,
+-  ) {
+-    this.currentSearchQuery = '';
+-    this.searchForm = this.formBuilder.group(({
+-      query: this.currentSearchQuery,
+-    }));
+-  }
+-
+-  ngOnInit() {
+-    this.search({ query: this.currentSearchQuery });
+-  }
++  /** The view from the ?view= query parameter: the tree by default, or the list. */
++  view: 'tree' | 'list' = 'tree';
+ 
+-  /**
+-   * Search in the groups (searches by group name and by uuid exact match)
+-   * @param data  Contains query param
+-   */
+-  search(data: any) {
+-    if (hasValue(this.searchSub)) {
+-      this.searchSub.unsubscribe();
+-      this.subs = this.subs.filter((sub: Subscription) => sub !== this.searchSub);
+-    }
+-    this.searchSub = this.paginationService.getCurrentPagination(this.config.id, this.config).pipe(
+-      tap(() => this.loading$.next(true)),
+-      switchMap((paginationOptions) => {
+-        const query: string = data.query;
+-        if (query != null && this.currentSearchQuery !== query) {
+-          this.currentSearchQuery = query;
+-          this.paginationService.updateRouteWithUrl(this.config.id, [], { page: 1 });
+-        }
+-        return this.groupService.searchGroups(this.currentSearchQuery.trim(), {
+-          currentPage: paginationOptions.currentPage,
+-          elementsPerPage: paginationOptions.pageSize,
+-        }, true, true, followLink('object'));
+-      }),
+-      getAllSucceededRemoteData(),
+-      getRemoteDataPayload(),
+-      switchMap((groups: PaginatedList<Group>) => {
+-        if (groups.page.length === 0) {
+-          return of(buildPaginatedList(groups.pageInfo, []));
+-        }
+-        return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
+-          switchMap((isSiteAdmin: boolean) => {
+-            return observableCombineLatest([...groups.page.map((group: Group) => {
+-              if (hasValue(group) && !this.deletedGroupsIds.includes(group.id)) {
+-                return observableCombineLatest([
+-                  this.authorizationService.isAuthorized(FeatureID.CanDelete, group.self),
+-                  this.canManageGroup$(isSiteAdmin, group),
+-                  this.hasLinkedDSO(group),
+-                  this.getSubgroups(group),
+-                  this.getMembers(group),
+-                ]).pipe(
+-                  map(([canDelete, canManageGroup, hasLinkedDSO, subgroups, members]:
+-                         [boolean, boolean, boolean, RemoteData<PaginatedList<Group>>, RemoteData<PaginatedList<EPerson>>]) => {
+-                    const groupDtoModel: GroupDtoModel = new GroupDtoModel();
+-                    groupDtoModel.ableToDelete = canDelete && !hasLinkedDSO;
+-                    groupDtoModel.ableToEdit = canManageGroup;
+-                    groupDtoModel.group = group;
+-                    groupDtoModel.subgroups = subgroups.payload;
+-                    groupDtoModel.epersons = members.payload;
+-                    return groupDtoModel;
+-                  },
+-                  ),
+-                );
+-              } else {
+-                return EMPTY;
+-              }
+-            })]).pipe(defaultIfEmpty([]), map((dtos: GroupDtoModel[]) => {
+-              return buildPaginatedList(groups.pageInfo, dtos);
+-            }));
+-          }),
+-        );
+-      }),
+-    ).subscribe((value: PaginatedList<GroupDtoModel>) => {
+-      this.groupsDto$.next(value);
+-      this.pageInfoState$.next(value.pageInfo);
+-      this.loading$.next(false);
+-    });
++  private readonly routeService = inject(RouteService);
++  private readonly destroyRef = inject(DestroyRef);
+ 
+-    this.subs.push(this.searchSub);
++  ngOnInit(): void {
++    this.routeService.getQueryParameterValue('view').pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe((view) => {
++        this.view = view === 'list' ? 'list' : 'tree';
++      });
+   }
+-
+-  canManageGroup$(isSiteAdmin: boolean, group: Group): Observable<boolean> {
+-    if (isSiteAdmin) {
+-      return of(true);
+-    } else {
+-      return this.authorizationService.isAuthorized(FeatureID.CanManageGroup, group.self);
+-    }
+-  }
+-
+-  /**
+-   * Delete Group
+-   */
+-  deleteGroup(group: GroupDtoModel) {
+-    if (hasValue(group.group.id)) {
+-      this.groupService.delete(group.group.id).pipe(getFirstCompletedRemoteData())
+-        .subscribe((rd: RemoteData<NoContent>) => {
+-          if (rd.hasSucceeded) {
+-            this.deletedGroupsIds = [...this.deletedGroupsIds, group.group.id];
+-            this.notificationsService.success(this.translateService.get(this.messagePrefix + 'notification.deleted.success', { name: this.dsoNameService.getName(group.group) }));
+-          } else {
+-            this.notificationsService.error(
+-              this.translateService.get(this.messagePrefix + 'notification.deleted.failure.title', { name: this.dsoNameService.getName(group.group) }),
+-              this.translateService.get(this.messagePrefix + 'notification.deleted.failure.content', { cause: rd.errorMessage }));
+-          }
+-        });
+-    }
+-  }
+-
+-  /**
+-   * Get the members (epersons embedded value of a group)
+-   * NOTE: At this time we only grab the *first* member in order to receive the `totalElements` value
+-   * needed for our HTML template.
+-   * @param group
+-   */
+-  getMembers(group: Group): Observable<RemoteData<PaginatedList<EPerson>>> {
+-    return this.ePersonDataService.findListByHref(group._links.epersons.href, {
+-      currentPage: 1,
+-      elementsPerPage: 1,
+-    }).pipe(getFirstSucceededRemoteData());
+-  }
+-
+-  /**
+-   * Get the subgroups (groups embedded value of a group)
+-   * NOTE: At this time we only grab the *first* subgroup in order to receive the `totalElements` value
+-   * needed for our HTML template.
+-   * @param group
+-   */
+-  getSubgroups(group: Group): Observable<RemoteData<PaginatedList<Group>>> {
+-    return this.groupService.findListByHref(group._links.subgroups.href, {
+-      currentPage: 1,
+-      elementsPerPage: 1,
+-    }).pipe(getFirstSucceededRemoteData());
+-  }
+-
+-  /**
+-   * Check if group has a linked object (community or collection linked to a workflow group)
+-   * @param group
+-   */
+-  hasLinkedDSO(group: Group): Observable<boolean> {
+-    return this.dSpaceObjectDataService.findByHref(group._links.object.href).pipe(
+-      getFirstSucceededRemoteData(),
+-      map((rd: RemoteData<DSpaceObject>) => hasValue(rd) && hasValue(rd.payload)),
+-      catchError(() => of(false)),
+-    );
+-  }
+-
+-  /**
+-   * Reset all input-fields to be empty and search all search
+-   */
+-  clearFormAndResetResult() {
+-    this.searchForm.patchValue({
+-      query: '',
+-    });
+-    this.search({ query: '' });
+-  }
+-
+-  /**
+-   * Unsub all subscriptions
+-   */
+-  ngOnDestroy(): void {
+-    this.cleanupSubscribes();
+-    this.paginationService.clearPagination(this.config.id);
+-  }
+-
+-
+-  cleanupSubscribes() {
+-    if (hasValue(this.paginationSub)) {
+-      this.paginationSub.unsubscribe();
+-    }
+-    this.subs.filter((sub) => hasValue(sub)).forEach((sub) => sub.unsubscribe());
+-    this.paginationService.clearPagination(this.config.id);
+-  }
+-
+-  confirmDelete(group: GroupDtoModel): void {
+-    const modalRef = this.modalService.open(ConfirmationModalComponent);
+-    modalRef.componentInstance.name = this.dsoNameService.getName(group.group);
+-    modalRef.componentInstance.headerLabel = 'admin.access-control.epeople.table.edit.buttons.remove.modal.header';
+-    modalRef.componentInstance.infoLabel = 'admin.access-control.epeople.table.edit.buttons.remove.modal.info';
+-    modalRef.componentInstance.cancelLabel = 'admin.access-control.epeople.table.edit.buttons.remove.modal.cancel';
+-    modalRef.componentInstance.confirmLabel = 'admin.access-control.epeople.table.edit.buttons.remove.modal.confirm';
+-    modalRef.componentInstance.brandColor = 'danger';
+-    modalRef.componentInstance.confirmIcon = 'fas fa-trash';
+-
+-    const modalSub: Subscription = modalRef.componentInstance.response.pipe(
+-      takeUntil(modalRef.closed),
+-    ).subscribe((result: boolean) => {
+-      if (result === true) {
+-        this.deleteGroup(group);
+-      }
+-    });
+-
+-    void modalRef.result.then().finally(() => {
+-      modalRef.close();
+-      if (modalSub && !modalSub.closed) {
+-        modalSub.unsubscribe();
+-      }
+-    });
+-  }
+-
+-
+ }
+diff --git a/src/app/access-control/group-registry/groups-tree/group-member-count.component.ts b/src/app/access-control/group-registry/groups-tree/group-member-count.component.ts
+new file mode 100644
+index 000000000..058dbc0c9
+--- /dev/null
++++ b/src/app/access-control/group-registry/groups-tree/group-member-count.component.ts
+@@ -0,0 +1,48 @@
++import { AsyncPipe } from '@angular/common';
++import {
++  ChangeDetectionStrategy,
++  Component,
++  inject,
++  Input,
++  OnChanges,
++} from '@angular/core';
++import { EPersonDataService } from '@dspace/core/eperson/eperson-data.service';
++import { GroupDataService } from '@dspace/core/eperson/group-data.service';
++import { Group } from '@dspace/core/eperson/models/group.model';
++import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
++import {
++  combineLatest,
++  Observable,
++} from 'rxjs';
++import { map } from 'rxjs/operators';
++
++/** People and subgroups in a group, counted as the group list does; read when the row is shown. */
++@Component({
++  selector: 'ds-group-member-count',
++  template: `{{ count$ | async }}`,
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [
++    AsyncPipe,
++  ],
++})
++export class GroupMemberCountComponent implements OnChanges {
++  /** The group whose members are counted. */
++  @Input({ required: true }) group: Group;
++
++  /** People plus subgroups; empty when the counts could not be read. */
++  count$: Observable<number | ''>;
++
++  private readonly ePersonService = inject(EPersonDataService);
++  private readonly groupService = inject(GroupDataService);
++
++  /** Read both counts with a page size of one; only totalElements is used. */
++  ngOnChanges(): void {
++    const one = { currentPage: 1, elementsPerPage: 1 };
++    this.count$ = combineLatest([
++      this.ePersonService.findListByHref(this.group._links.epersons.href, one).pipe(getFirstCompletedRemoteData()),
++      this.groupService.findListByHref(this.group._links.subgroups.href, one).pipe(getFirstCompletedRemoteData()),
++    ]).pipe(map(([people, groups]) => people.hasSucceeded && groups.hasSucceeded
++      ? people.payload.totalElements + groups.payload.totalElements
++      : ''));
++  }
++}
+diff --git a/src/app/access-control/group-registry/groups-tree/groups-tree.component.html b/src/app/access-control/group-registry/groups-tree/groups-tree.component.html
+new file mode 100644
+index 000000000..80cba176f
+--- /dev/null
++++ b/src/app/access-control/group-registry/groups-tree/groups-tree.component.html
+@@ -0,0 +1,160 @@
++<section class="groups-tree" data-test="groups-tree">
++  @if (loading()) {
++    <ds-loading [message]="'groups-tree.loading' | translate"></ds-loading>
++  } @else if (failed()) {
++    <div class="alert alert-danger" role="alert">{{ 'groups-tree.failed' | translate }}</div>
++  } @else {
++    @let list = mode() === 'list';
++    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
++      <p class="mb-0 me-auto" aria-live="polite" data-test="count">
++        @if (filtering()) {
++          {{ 'groups-tree.count.filtered' | translate: { shown: shown(), total: total() } }}
++        } @else {
++          {{ 'groups-tree.count' | translate: { total: total(), places: placeCount() } }}
++        }
++      </p>
++      @if (!list && !filtering()) {
++        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expandAll()" data-test="expand-all">
++          {{ 'groups-tree.expand-all' | translate }}
++        </button>
++        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="collapseAll()" data-test="collapse-all">
++          {{ 'groups-tree.collapse-all' | translate }}
++        </button>
++      }
++    </div>
++    <div class="table-responsive">
++      <table class="table groups-tree__table">
++        <caption class="visually-hidden">{{ (list ? 'groups-tree.caption.list' : 'groups-tree.caption') | translate }}</caption>
++        <thead>
++          <tr>
++            <th scope="col">{{ 'groups-tree.col.id' | translate }}</th>
++            <th scope="col">{{ 'groups-tree.col.name' | translate }}</th>
++            @if (list) {
++              <th scope="col">{{ 'groups-tree.col.place' | translate }}</th>
++            }
++            <th scope="col">{{ 'groups-tree.col.members' | translate }}</th>
++            <th scope="col">{{ 'groups-tree.col.edit' | translate }}</th>
++          </tr>
++          <tr role="search">
++            <td>
++              <input type="search" class="form-control form-control-sm" data-test="filter-id"
++                [value]="filter().id" (input)="setId($any($event.target).value)"
++                [attr.aria-label]="'groups-tree.filter.id' | translate"
++                [placeholder]="'groups-tree.filter.id' | translate">
++            </td>
++            <td [attr.colspan]="list ? 2 : 1">
++              <input type="search" class="form-control form-control-sm" data-test="filter-name"
++                [value]="filter().name" (input)="setName($any($event.target).value)"
++                [ngbTypeahead]="suggestions" [resultTemplate]="suggestion" [inputFormatter]="noText"
++                (selectItem)="pick($event)" container="body" [focusFirst]="false"
++                [attr.aria-label]="'groups-tree.filter.name' | translate"
++                [placeholder]="'groups-tree.filter.name' | translate">
++              @if (pickedPlace(); as picked) {
++                <button type="button" class="btn btn-sm btn-outline-secondary mt-1 me-1 text-start" data-test="picked-place"
++                  (click)="clearPlace()" [attr.aria-label]="'groups-tree.filter.remove' | translate: { name: nodeLabel(picked.node) }">
++                  {{ 'group-role.scope.' + picked.node.kind | translate }}: {{ nodeLabel(picked.node) }}
++                  @if (picked.path.length) { <span class="small">({{ pathLabel(picked.path) }})</span> }
++                  <i class="fas fa-times ms-1" aria-hidden="true"></i>
++                </button>
++              }
++              @if (filter().role; as role) {
++                <button type="button" class="btn btn-sm btn-outline-secondary mt-1" data-test="picked-role"
++                  (click)="clearRole()" [attr.aria-label]="'groups-tree.filter.remove' | translate: { name: roleLabel(role) }">
++                  {{ 'groups-tree.filter.role' | translate }}: {{ roleLabel(role) }}
++                  <i class="fas fa-times ms-1" aria-hidden="true"></i>
++                </button>
++              }
++            </td>
++            <td colspan="2">
++              @if (filtering()) {
++                <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" (click)="reset()" data-test="filter-reset">
++                  {{ 'groups-tree.filter.reset' | translate }}
++                </button>
++              }
++            </td>
++          </tr>
++        </thead>
++        <tbody>
++          @for (row of table().rows; track row.type === 'node' ? 'n:' + row.node.key : 'g:' + row.entry.group.id) {
++            @if (row.type === 'node') {
++              <tr class="groups-tree__node" data-test="node">
++                <td colspan="4" [style.padding-left.rem]="0.5 + row.depth * 1.5">
++                  <button type="button" class="btn btn-link p-0 me-1 groups-tree__toggle"
++                    [attr.aria-expanded]="row.expanded" [dsBtnDisabled]="filtering()"
++                    [attr.aria-label]="(row.expanded ? 'groups-tree.collapse' : 'groups-tree.expand') | translate: { name: nodeLabel(row.node) }"
++                    (click)="toggle(row.node)">
++                    <i class="fas fa-fw" [class.fa-caret-down]="row.expanded" [class.fa-caret-right]="!row.expanded" aria-hidden="true"></i>
++                  </button>
++                  @if (nodePath(row.node); as path) {
++                    <a [routerLink]="path">{{ nodeLabel(row.node) }}</a>
++                  } @else {
++                    <span>{{ nodeLabel(row.node) }}</span>
++                  }
++                  <span class="ms-2 small">
++                    @if (row.node.kind === 'community' || row.node.kind === 'collection') {
++                      {{ 'group-role.scope.' + row.node.kind | translate }} ·
++                    }
++                    @if (row.node.kind === 'missing') {
++                      {{ row.node.uuid }} ·
++                    }
++                    {{ 'groups-tree.node.count' | translate: { count: row.node.total } }}
++                  </span>
++                </td>
++              </tr>
++            } @else {
++              <tr data-test="group">
++                <td [style.padding-left.rem]="0.5 + row.depth * 1.5">
++                  <ds-group-ids [group]="row.entry.group"></ds-group-ids>
++                </td>
++                <td>{{ roleName(row.entry) }}</td>
++                @if (list) {
++                  @let place = row.path[row.path.length - 1];
++                  <td data-test="place">
++                    @if (row.path.length > 1) {
++                      <span class="small d-block">{{ pathLabel(row.path.slice(0, -1)) }}</span>
++                    }
++                    @if (nodePath(place); as path) {
++                      <a [routerLink]="path">{{ nodeLabel(place) }}</a>
++                    } @else {
++                      {{ nodeLabel(place) }}
++                    }
++                  </td>
++                }
++                <td><ds-group-member-count [group]="row.entry.group"></ds-group-member-count></td>
++                <td>
++                  <a class="btn btn-sm btn-outline-primary"
++                    [routerLink]="getGroupEditPageRouterLink(row.entry.group)"
++                    (click)="groupRegistryService.startEditingNewGroup(row.entry.group)"
++                    [title]="'groups-tree.edit' | translate: { name: roleName(row.entry) }"
++                    [attr.aria-label]="'groups-tree.edit' | translate: { name: roleName(row.entry) }">
++                    <i class="fas fa-edit fa-fw" aria-hidden="true"></i>
++                  </a>
++                </td>
++              </tr>
++            }
++          }
++        </tbody>
++      </table>
++    </div>
++    @if (filtering() && shown() === 0) {
++      <p data-test="empty">{{ 'groups-tree.filter.empty' | translate }}</p>
++    }
++    @if (table().more) {
++      <button type="button" class="btn btn-outline-secondary" (click)="showMore()" data-test="more">
++        {{ 'groups-tree.more' | translate }}
++      </button>
++    }
++  }
++</section>
++
++<ng-template #suggestion let-item="result">
++  @if (item.kind === 'place') {
++    <span>{{ nodeLabel(item.node) }}</span>
++    <span class="small d-block">
++      {{ 'group-role.scope.' + item.node.kind | translate }}@if (item.path.length) { · {{ pathLabel(item.path) }} }
++    </span>
++  } @else {
++    <span>{{ roleLabel(item.role) }}</span>
++    <span class="small d-block">{{ 'groups-tree.filter.role' | translate }}</span>
++  }
++</ng-template>
+diff --git a/src/app/access-control/group-registry/groups-tree/groups-tree.component.scss b/src/app/access-control/group-registry/groups-tree/groups-tree.component.scss
+new file mode 100644
+index 000000000..1095cd9c8
+--- /dev/null
++++ b/src/app/access-control/group-registry/groups-tree/groups-tree.component.scss
+@@ -0,0 +1,21 @@
++.groups-tree__table td,
++.groups-tree__table th {
++  vertical-align: top;
++}
++
++.groups-tree__table tbody td:first-child {
++  min-width: 18rem;
++}
++
++.groups-tree__node td {
++  font-weight: 600;
++}
++
++.groups-tree__node .small {
++  font-weight: normal;
++}
++
++.groups-tree__toggle {
++  line-height: 1;
++  vertical-align: baseline;
++}
+diff --git a/src/app/access-control/group-registry/groups-tree/groups-tree.component.ts b/src/app/access-control/group-registry/groups-tree/groups-tree.component.ts
+new file mode 100644
+index 000000000..05fe1a237
+--- /dev/null
++++ b/src/app/access-control/group-registry/groups-tree/groups-tree.component.ts
+@@ -0,0 +1,379 @@
++import {
++  ChangeDetectionStrategy,
++  Component,
++  computed,
++  DestroyRef,
++  inject,
++  input,
++  OnInit,
++  signal,
++} from '@angular/core';
++import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
++import { RouterLink } from '@angular/router';
++import { DSONameService } from '@dspace/core/breadcrumbs/dso-name.service';
++import { CommunityDataService } from '@dspace/core/data/community-data.service';
++import { DSpaceObjectDataService } from '@dspace/core/data/dspace-object-data.service';
++import { PaginatedList } from '@dspace/core/data/paginated-list.model';
++import { RemoteData } from '@dspace/core/data/remote-data';
++import { GroupDataService } from '@dspace/core/eperson/group-data.service';
++import { Group } from '@dspace/core/eperson/models/group.model';
++import {
++  getCollectionPageRoute,
++  getCommunityPageRoute,
++} from '@dspace/core/router/utils/dso-route.utils';
++import { DSpaceObject } from '@dspace/core/shared/dspace-object.model';
++import { getFirstCompletedRemoteData } from '@dspace/core/shared/operators';
++import { ResourceType } from '@dspace/core/shared/resource-type';
++import {
++  NgbTypeahead,
++  NgbTypeaheadSelectItemEvent,
++} from '@ng-bootstrap/ng-bootstrap';
++import {
++  TranslateModule,
++  TranslateService,
++} from '@ngx-translate/core';
++import {
++  forkJoin,
++  Observable,
++  of,
++} from 'rxjs';
++import {
++  debounceTime,
++  distinctUntilChanged,
++  map,
++  switchMap,
++} from 'rxjs/operators';
++
++import { BtnDisabledDirective } from '../../../shared/btn-disabled.directive';
++import { GroupIdsComponent } from '../../../shared/group-role/group-ids.component';
++import { GroupRoleKey } from '../../../shared/group-role/group-role.utils';
++import { ThemedLoadingComponent } from '../../../shared/loading/themed-loading.component';
++import { getGroupEditPageRouterLink } from '../../access-control-routing-paths';
++import { GroupRegistryService } from '../group-registry.service';
++import { GroupMemberCountComponent } from './group-member-count.component';
++import {
++  allKeys,
++  buildTree,
++  countPlaces,
++  EMPTY_TREE_FILTER,
++  filterTree,
++  flattenTree,
++  GroupPlace,
++  isFiltering,
++  listRows,
++  suggest,
++  TreeFilter,
++  TreeGroup,
++  TreeNode,
++  TreeSuggestion,
++} from './groups-tree.utils';
++
++/** groups read per request */
++const PAGE_SIZE = 100;
++/** group rows shown at first, and added by "show more" */
++/** Group rows shown at first and added by "show more"; each row reads its member count. */
++export const ROWS_STEP = 200;
++
++/**
++ * The groups of the repository by where they apply: the whole repository,
++ * the communities with their sub-communities and collections, other groups.
++ * Every place can be expanded; two filters, by id or group name and by role
++ * or place, narrow the tree and expand what they keep. The name filter
++ * suggests places and roles as you type; picking one filters by it exactly.
++ * In list mode the same groups and filters make a flat table with the place
++ * of each group in a column of its own.
++ */
++@Component({
++  selector: 'ds-groups-tree',
++  templateUrl: './groups-tree.component.html',
++  styleUrls: ['./groups-tree.component.scss'],
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [
++    BtnDisabledDirective,
++    GroupIdsComponent,
++    GroupMemberCountComponent,
++    NgbTypeahead,
++    RouterLink,
++    ThemedLoadingComponent,
++    TranslateModule,
++  ],
++})
++export class GroupsTreeComponent implements OnInit {
++
++  /** a tree of places, or a flat list of the groups */
++  readonly mode = input<'tree' | 'list'>('tree');
++
++  /** the place picked in the name filter, with the places above it */
++  readonly pickedPlace = signal<TreeSuggestion & { kind: 'place' } | null>(null);
++
++  /** True until the groups and their places are read. */
++  readonly loading = signal(true);
++  /** True when the groups could not be read. */
++  readonly failed = signal(false);
++  /** All groups the user may manage. */
++  readonly groups = signal<Group[]>([]);
++  /** The communities and collections of the groups and the communities above them, by UUID. */
++  readonly places = signal(new Map<string, GroupPlace>());
++  /** The id filter, the name filter and the place or role picked from the suggestions. */
++  readonly filter = signal<TreeFilter>(EMPTY_TREE_FILTER);
++  /** Keys of the open tree nodes. */
++  readonly expanded = signal(new Set<string>());
++  /** How many group rows are shown; grows with "show more". */
++  readonly limit = signal(ROWS_STEP);
++  private readonly lang = signal('');
++
++  /** The groups by place: repository, communities and collections, other groups. */
++  readonly tree = computed(() => {
++    this.lang();
++    return buildTree(this.groups(), this.places(), new Intl.Collator(this.lang() || undefined));
++  });
++
++  /** True when any filter is set; the tree is then shown open. */
++  readonly filtering = computed(() => isFiltering(this.filter()));
++
++  /** The tree with only the groups that match the filter. */
++  readonly visible = computed(() => this.filtering()
++    ? filterTree(this.tree(), this.filter(), (e) => this.roleName(e), (n) => this.nodeLabel(n))
++    : this.tree());
++
++  /** The rows of the table for the current view, at most limit() group rows. */
++  readonly table = computed(() => {
++    if (this.mode() === 'list') {
++      return listRows(this.visible(), this.limit());
++    }
++    const expanded = this.expanded();
++    const all = this.filtering();
++    return flattenTree(this.visible(), (n) => all || expanded.has(n.key), this.limit());
++  });
++
++  /** The number of all groups. */
++  readonly total = computed(() => this.groups().length);
++  /** The number of groups that match the filter. */
++  readonly shown = computed(() => this.visible().reduce((sum, n) => sum + n.total, 0));
++  /** The number of communities and collections in the tree. */
++  readonly placeCount = computed(() => countPlaces(this.tree()));
++
++  readonly getGroupEditPageRouterLink = getGroupEditPageRouterLink;
++
++  private readonly groupService = inject(GroupDataService);
++  private readonly dsoService = inject(DSpaceObjectDataService);
++  private readonly communityService = inject(CommunityDataService);
++  private readonly dsoNameService = inject(DSONameService);
++  private readonly translate = inject(TranslateService);
++  private readonly destroyRef = inject(DestroyRef);
++  readonly groupRegistryService = inject(GroupRegistryService);
++
++  ngOnInit(): void {
++    this.lang.set(this.translate.getCurrentLang() ?? '');
++    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef))
++      .subscribe((e) => this.lang.set(e.lang));
++    this.loadGroups().pipe(
++      switchMap((groups) => groups === null
++        ? of({ groups, places: [] as GroupPlace[] })
++        : this.loadPlaces(groups).pipe(map((places) => ({ groups, places })))),
++      takeUntilDestroyed(this.destroyRef),
++    ).subscribe(({ groups, places }) => {
++      if (groups === null) {
++        this.failed.set(true);
++      } else {
++        this.places.set(new Map(places.map((p) => [p.uuid, p])));
++        this.groups.set(groups);
++      }
++      this.loading.set(false);
++    });
++  }
++
++  /** Filter by UUID or part of the generated group name. */
++  setId(text: string): void {
++    this.filter.update((f) => ({ ...f, id: text }));
++    this.limit.set(ROWS_STEP);
++  }
++
++  /** Filter by words of the role or of a place above the group. */
++  setName(text: string): void {
++    this.filter.update((f) => ({ ...f, name: text }));
++    this.limit.set(ROWS_STEP);
++  }
++
++  /** Clear all filters. */
++  reset(): void {
++    this.filter.set(EMPTY_TREE_FILTER);
++    this.pickedPlace.set(null);
++    this.limit.set(ROWS_STEP);
++  }
++
++  /** Suggestions for the name filter (NgbTypeahead). */
++  readonly suggestions = (text$: Observable<string>): Observable<TreeSuggestion[]> => text$.pipe(
++    debounceTime(150),
++    distinctUntilChanged(),
++    map((text) => suggest(this.tree(), text, (n) => this.nodeLabel(n), (r) => this.roleLabel(r))),
++  );
++
++  /** A suggestion picked: filter by it exactly instead of by the text typed. */
++  pick(event: NgbTypeaheadSelectItemEvent<TreeSuggestion>): void {
++    event.preventDefault();
++    const item = event.item;
++    if (item.kind === 'place') {
++      this.pickedPlace.set(item);
++      this.filter.update((f) => ({ ...f, name: '', place: item.node.uuid }));
++    } else {
++      this.filter.update((f) => ({ ...f, name: '', role: item.role }));
++    }
++    this.limit.set(ROWS_STEP);
++  }
++
++  /** the input keeps the text typed, not the suggestion picked */
++  readonly noText = (): string => '';
++
++  /** Remove the place picked from the suggestions. */
++  clearPlace(): void {
++    this.pickedPlace.set(null);
++    this.filter.update((f) => ({ ...f, place: undefined }));
++  }
++
++  /** Remove the role picked from the suggestions. */
++  clearRole(): void {
++    this.filter.update((f) => ({ ...f, role: undefined }));
++  }
++
++  /** The translated name of a role, for the suggestions. */
++  roleLabel(role: GroupRoleKey): string {
++    return this.translate.instant(`group-role.role.${role}.name`, { role: '…' });
++  }
++
++  /** "Faculty › Department" */
++  pathLabel(path: TreeNode<any>[]): string {
++    return path.map((n) => this.nodeLabel(n)).join(' › ');
++  }
++
++  /** Open or close a tree node. */
++  toggle(node: TreeNode<Group>): void {
++    this.expanded.update((set) => {
++      const next = new Set(set);
++      if (next.has(node.key)) {
++        next.delete(node.key);
++      } else {
++        next.add(node.key);
++      }
++      return next;
++    });
++  }
++
++  /** Open every tree node. */
++  expandAll(): void {
++    this.expanded.set(new Set(allKeys(this.tree())));
++  }
++
++  /** Close every tree node. */
++  collapseAll(): void {
++    this.expanded.set(new Set());
++    this.limit.set(ROWS_STEP);
++  }
++
++  /** Show the next ROWS_STEP group rows. */
++  showMore(): void {
++    this.limit.update((n) => n + ROWS_STEP);
++  }
++
++  /** The name of a group row: its role, or its own name for groups that are not role groups. */
++  roleName(entry: TreeGroup): string {
++    if (entry.role.role === 'group') {
++      return entry.group.name;
++    }
++    return this.translate.instant(`group-role.role.${entry.role.role}.name`, { role: entry.role.workflowRole ?? '' });
++  }
++
++  /** The translated label of a tree node. */
++  nodeLabel(node: TreeNode<any>): string {
++    switch (node.kind) {
++      case 'repository':
++        return this.translate.instant('groups-tree.node.repository');
++      case 'other':
++        return this.translate.instant('groups-tree.node.other');
++      case 'missing':
++        return this.translate.instant('group-role.where.missing');
++      default:
++        return node.name;
++    }
++  }
++
++  /** The route of a community or collection node; undefined for the others. */
++  nodePath(node: TreeNode<any>): string | undefined {
++    if (node.kind === 'community') {
++      return getCommunityPageRoute(node.uuid);
++    }
++    if (node.kind === 'collection') {
++      return getCollectionPageRoute(node.uuid);
++    }
++    return undefined;
++  }
++
++  /** All the groups: the search with no query returns every group the user may manage. */
++  private loadGroups(): Observable<Group[] | null> {
++    const page = (currentPage: number) => this.groupService.searchGroups('', {
++      currentPage,
++      elementsPerPage: PAGE_SIZE,
++    }).pipe(getFirstCompletedRemoteData());
++    return page(1).pipe(
++      switchMap((first: RemoteData<PaginatedList<Group>>) => {
++        if (!first.hasSucceeded) {
++          return of(null);
++        }
++        const pages = first.payload.totalPages ?? 1;
++        if (pages <= 1) {
++          return of(first.payload.page);
++        }
++        const rest = Array.from({ length: pages - 1 }, (_, i) => page(i + 2));
++        return forkJoin(rest).pipe(map((more) => more.some((rd) => !rd.hasSucceeded)
++          ? null
++          : [first, ...more].flatMap((rd) => rd.payload.page)));
++      }),
++    );
++  }
++
++  /**
++   * The communities and collections of the role groups, with the communities
++   * above them. One that cannot be read is left out; its groups are shown
++   * under "not available".
++   */
++  private loadPlaces(groups: Group[]): Observable<GroupPlace[]> {
++    const uuids = [...new Set(buildTree(groups, new Map(), new Intl.Collator())
++      .flatMap((n) => n.uuid ? [n.uuid] : []))];
++    if (!uuids.length) {
++      return of([]);
++    }
++    const seen = new Set<string>();
++    return forkJoin(uuids.map((uuid) => this.dsoService.findById(uuid).pipe(
++      getFirstCompletedRemoteData(),
++      switchMap((rd) => rd.hasSucceeded && rd.payload ? this.withParents(rd.payload, seen) : of([])),
++    ))).pipe(map((lists) => lists.flat()));
++  }
++
++  private withParents(dso: DSpaceObject, seen: Set<string>): Observable<GroupPlace[]> {
++    seen.add(dso.uuid);
++    const type = typeof dso.type === 'string' ? dso.type : (dso.type as ResourceType)?.value;
++    const place = (parent?: string): GroupPlace => ({
++      uuid: dso.uuid,
++      type: type === 'community' ? 'community' : 'collection',
++      name: this.dsoNameService.getName(dso),
++      parent,
++    });
++    const href = (dso._links as unknown as Record<string, { href: string } | undefined>)?.parentCommunity?.href;
++    if (!href) {
++      return of([place()]);
++    }
++    return this.communityService.findByHref(href).pipe(
++      getFirstCompletedRemoteData(),
++      switchMap((rd) => {
++        const parent = rd.hasSucceeded ? rd.payload : null;
++        if (!parent) {
++          return of([place()]);
++        }
++        if (seen.has(parent.uuid)) {
++          return of([place(parent.uuid)]);
++        }
++        return this.withParents(parent, seen).pipe(map((up) => [place(parent.uuid), ...up]));
++      }),
++    );
++  }
++}
+diff --git a/src/app/access-control/group-registry/groups-tree/groups-tree.utils.ts b/src/app/access-control/group-registry/groups-tree/groups-tree.utils.ts
+new file mode 100644
+index 000000000..26fdc59d1
+--- /dev/null
++++ b/src/app/access-control/group-registry/groups-tree/groups-tree.utils.ts
+@@ -0,0 +1,302 @@
++/**
++ * The groups of the repository arranged by where they apply: the whole
++ * repository, the community tree with its collections, and the other groups.
++ * Pure functions; GroupsTreeComponent loads the groups and the places.
++ */
++import {
++  fold,
++  GROUP_ROLE_KEYS,
++  GroupRole,
++  GroupRoleKey,
++  parseGroupRole,
++} from '../../../shared/group-role/group-role.utils';
++
++/** A community or collection that groups belong to. */
++export interface GroupPlace {
++  uuid: string;
++  type: 'community' | 'collection';
++  name: string;
++  /** uuid of the parent community; none for a top community */
++  parent?: string;
++}
++
++/** The parts of a group the tree uses. */
++export interface TreeGroupSource {
++  id: string;
++  name: string;
++}
++
++export interface TreeGroup<G extends TreeGroupSource = TreeGroupSource> {
++  group: G;
++  role: GroupRole;
++}
++
++export type TreeNodeKind = 'repository' | 'community' | 'collection' | 'missing' | 'other';
++
++export interface TreeNode<G extends TreeGroupSource = TreeGroupSource> {
++  /** stable key: the uuid of a place, or the kind for the fixed nodes */
++  key: string;
++  kind: TreeNodeKind;
++  uuid?: string;
++  /** a place's name; empty for the fixed nodes (their label is translated) */
++  name: string;
++  groups: TreeGroup<G>[];
++  children: TreeNode<G>[];
++  /** groups in this node and below */
++  total: number;
++}
++
++/** One line of the table. */
++export type TreeRow<G extends TreeGroupSource = TreeGroupSource> =
++  | { type: 'node'; node: TreeNode<G>; depth: number; expanded: boolean }
++  | { type: 'group'; entry: TreeGroup<G>; depth: number; path: TreeNode<G>[] };
++
++export interface TreeFilter {
++  /** matched against the group's id and its own name */
++  id: string;
++  /** matched against the role, the group's name and the names of its places */
++  name: string;
++  /** a community or collection picked from the suggestions: its groups and those below it */
++  place?: string;
++  /** a role picked from the suggestions */
++  role?: GroupRoleKey;
++}
++
++export const EMPTY_TREE_FILTER: TreeFilter = { id: '', name: '' };
++
++/** What the name filter suggests as you type: a place, or a role. */
++export type TreeSuggestion =
++  | { kind: 'place'; node: TreeNode<any>; path: TreeNode<any>[] }
++  | { kind: 'role'; role: GroupRoleKey };
++
++/** The texts of a group the name filter searches, besides its places. */
++export type RoleText = (entry: TreeGroup) => string;
++
++function sortGroups<G extends TreeGroupSource>(groups: TreeGroup<G>[], collator: Intl.Collator): void {
++  groups.sort((a, b) => GROUP_ROLE_KEYS.indexOf(a.role.role) - GROUP_ROLE_KEYS.indexOf(b.role.role)
++    || collator.compare(a.group.name, b.group.name));
++}
++
++function sortNodes<G extends TreeGroupSource>(nodes: TreeNode<G>[], collator: Intl.Collator): void {
++  const order: TreeNodeKind[] = ['repository', 'community', 'collection', 'missing', 'other'];
++  nodes.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || collator.compare(a.name, b.name));
++  nodes.forEach((n) => {
++    sortGroups(n.groups, collator);
++    sortNodes(n.children, collator);
++  });
++}
++
++function countTotals(node: TreeNode<any>): number {
++  node.total = node.groups.length + node.children.reduce((sum, c) => sum + countTotals(c), 0);
++  return node.total;
++}
++
++/**
++ * The tree of the groups. A place that could not be read (deleted, no
++ * access) gets a node of its own at the top, kind 'missing'; a place whose
++ * parent is not known is shown at the top too.
++ */
++export function buildTree<G extends TreeGroupSource>(
++  groups: G[],
++  places: Map<string, GroupPlace>,
++  collator: Intl.Collator,
++): TreeNode<G>[] {
++  const roots: TreeNode<G>[] = [];
++  const nodes = new Map<string, TreeNode<G>>();
++  const fixed = (kind: 'repository' | 'other'): TreeNode<G> => {
++    let node = nodes.get(kind);
++    if (!node) {
++      node = { key: kind, kind, name: '', groups: [], children: [], total: 0 };
++      nodes.set(kind, node);
++      roots.push(node);
++    }
++    return node;
++  };
++  const placeNode = (uuid: string): TreeNode<G> => {
++    let node = nodes.get(uuid);
++    if (node) {
++      return node;
++    }
++    const place = places.get(uuid);
++    node = place
++      ? { key: uuid, kind: place.type, uuid, name: place.name, groups: [], children: [], total: 0 }
++      : { key: uuid, kind: 'missing', uuid, name: '', groups: [], children: [], total: 0 };
++    nodes.set(uuid, node);
++    if (place?.parent && place.parent !== uuid) {
++      placeNode(place.parent).children.push(node);
++    } else {
++      roots.push(node);
++    }
++    return node;
++  };
++  for (const group of groups) {
++    const role = parseGroupRole(group.name);
++    const entry: TreeGroup<G> = { group, role };
++    if (role.uuid) {
++      placeNode(role.uuid).groups.push(entry);
++    } else if (role.scope === 'repository') {
++      fixed('repository').groups.push(entry);
++    } else {
++      fixed('other').groups.push(entry);
++    }
++  }
++  sortNodes(roots, collator);
++  roots.forEach(countTotals);
++  return roots;
++}
++
++function words(text: string): string[] {
++  return fold(text).split(/\s+/).filter(Boolean);
++}
++
++/** Whether any filter is set. */
++export function isFiltering(filter: TreeFilter): boolean {
++  return words(filter.id).length > 0 || words(filter.name).length > 0 || !!filter.place || !!filter.role;
++}
++
++/**
++ * The tree with only the groups that pass the filter, and the places above
++ * them. The name filter also searches the names of a group's places, so
++ * "theses" keeps every group of the Theses collection.
++ */
++export function filterTree<G extends TreeGroupSource>(
++  nodes: TreeNode<G>[],
++  filter: TreeFilter,
++  roleText: RoleText,
++  nodeLabel: (node: TreeNode<G>) => string,
++): TreeNode<G>[] {
++  const idWords = words(filter.id);
++  const nameWords = words(filter.name);
++  const walk = (list: TreeNode<G>[], path: string, inPlace: boolean): TreeNode<G>[] => list
++    .map((node) => {
++      const here = `${path} ${fold(nodeLabel(node))}`;
++      const placed = inPlace || !filter.place || node.uuid === filter.place;
++      const groups = !placed ? [] : node.groups.filter((entry) => {
++        if (filter.role && entry.role.role !== filter.role) {
++          return false;
++        }
++        const id = fold(`${entry.group.id} ${entry.group.name}`);
++        const name = `${here} ${fold(roleText(entry))} ${fold(entry.group.name)}`;
++        return idWords.every((w) => id.includes(w)) && nameWords.every((w) => name.includes(w));
++      });
++      const children = walk(node.children, here, placed);
++      const kept: TreeNode<G> = { ...node, groups, children, total: 0 };
++      countTotals(kept);
++      return kept;
++    })
++    .filter((node) => node.total > 0);
++  return walk(nodes, '', false);
++}
++
++/**
++ * The rows of the table: a node, then (when it is expanded) its groups and
++ * its child nodes. At most `limit` group rows; `more` tells whether some
++ * were left out.
++ */
++export function flattenTree<G extends TreeGroupSource>(
++  nodes: TreeNode<G>[],
++  isExpanded: (node: TreeNode<G>) => boolean,
++  limit: number,
++): { rows: TreeRow<G>[]; more: boolean } {
++  const rows: TreeRow<G>[] = [];
++  let shown = 0;
++  let more = false;
++  const walk = (list: TreeNode<G>[], depth: number, above: TreeNode<G>[]) => {
++    for (const node of list) {
++      const expanded = isExpanded(node);
++      const path = [...above, node];
++      rows.push({ type: 'node', node, depth, expanded });
++      if (!expanded) {
++        continue;
++      }
++      for (const entry of node.groups) {
++        if (shown >= limit) {
++          more = true;
++          return;
++        }
++        rows.push({ type: 'group', entry, depth: depth + 1, path });
++        shown++;
++      }
++      walk(node.children, depth + 1, path);
++      if (more) {
++        return;
++      }
++    }
++  };
++  walk(nodes, 0, []);
++  return { rows, more };
++}
++
++/** The group rows only, in the order of the tree, for the list view. */
++export function listRows<G extends TreeGroupSource>(
++  nodes: TreeNode<G>[],
++  limit: number,
++): { rows: TreeRow<G>[]; more: boolean } {
++  const { rows, more } = flattenTree(nodes, () => true, limit);
++  return {
++    rows: rows.filter((r) => r.type === 'group').map((r) => ({ ...r, depth: 0 })),
++    more,
++  };
++}
++
++/**
++ * Suggestions for the name filter: the places whose name, or a role whose
++ * name, contains every word typed; places with the communities above them,
++ * so places of the same name can be told apart. At most `max`.
++ */
++export function suggest(
++  nodes: TreeNode<any>[],
++  text: string,
++  nodeLabel: (node: TreeNode<any>) => string,
++  roleLabel: (role: GroupRoleKey) => string,
++  max = 10,
++): TreeSuggestion[] {
++  const typed = words(text);
++  if (!typed.length) {
++    return [];
++  }
++  const hit = (label: string) => {
++    const hay = fold(label);
++    return typed.every((w) => hay.includes(w));
++  };
++  const roles = new Set<GroupRoleKey>();
++  const places: TreeSuggestion[] = [];
++  const walk = (list: TreeNode<any>[], above: TreeNode<any>[]) => {
++    for (const node of list) {
++      node.groups.forEach((e: TreeGroup) => roles.add(e.role.role));
++      if (node.uuid && node.kind !== 'missing' && hit(nodeLabel(node))) {
++        places.push({ kind: 'place', node, path: above });
++      }
++      walk(node.children, node.uuid ? [...above, node] : above);
++    }
++  };
++  walk(nodes, []);
++  const roleHits: TreeSuggestion[] = GROUP_ROLE_KEYS
++    .filter((r) => roles.has(r) && r !== 'group' && hit(roleLabel(r)))
++    .map((role) => ({ kind: 'role', role }));
++  return [...roleHits, ...places].slice(0, max);
++}
++
++/** The node of a place, anywhere in the tree. */
++export function findNode<G extends TreeGroupSource>(nodes: TreeNode<G>[], uuid: string): TreeNode<G> | undefined {
++  for (const node of nodes) {
++    if (node.uuid === uuid) {
++      return node;
++    }
++    const found = findNode(node.children, uuid);
++    if (found) {
++      return found;
++    }
++  }
++  return undefined;
++}
++
++/** Keys of every node, to expand them all. */
++export function allKeys(nodes: TreeNode<any>[]): string[] {
++  return nodes.flatMap((n) => [n.key, ...allKeys(n.children)]);
++}
++
++/** Number of places (communities and collections) in the tree. */
++export function countPlaces(nodes: TreeNode<any>[]): number {
++  return nodes.reduce((sum, n) => sum + (n.uuid ? 1 : 0) + countPlaces(n.children), 0);
++}
+diff --git a/src/assets/i18n/en.json5 b/src/assets/i18n/en.json5
+index a86b7bf70..1b5b9ad98 100644
+--- a/src/assets/i18n/en.json5
++++ b/src/assets/i18n/en.json5
+@@ -388,6 +388,12 @@
+ 
+   "admin.access-control.groups.search.head": "Search groups",
+ 
++  "admin.access-control.groups.view": "Show the groups",
++
++  "admin.access-control.groups.view.tree": "By community and collection",
++
++  "admin.access-control.groups.view.list": "List",
++
+   "admin.access-control.groups.button.see-all": "Browse all",
+ 
+   "admin.access-control.groups.search.button": "Search",
+@@ -4439,6 +4445,58 @@
+ 
+   "group-role.where.missing": "(not available or deleted)",
+ 
++  "groups-tree.loading": "Loading all groups…",
++
++  "groups-tree.failed": "The groups could not be loaded.",
++
++  "groups-tree.count": "{{ total }} groups in {{ places }} communities and collections",
++
++  "groups-tree.count.filtered": "{{ shown }} of {{ total }} groups match",
++
++  "groups-tree.expand-all": "Expand all",
++
++  "groups-tree.collapse-all": "Collapse all",
++
++  "groups-tree.caption": "Groups by community and collection",
++
++  "groups-tree.caption.list": "Groups",
++
++  "groups-tree.col.id": "ID",
++
++  "groups-tree.col.name": "Name",
++
++  "groups-tree.col.place": "Community or collection",
++
++  "groups-tree.col.members": "Members",
++
++  "groups-tree.col.edit": "Edit",
++
++  "groups-tree.filter.id": "UUID or part of the group name",
++
++  "groups-tree.filter.name": "Role, community, collection…",
++
++  "groups-tree.filter.reset": "Clear",
++
++  "groups-tree.filter.role": "Role",
++
++  "groups-tree.filter.remove": "Remove the filter: {{ name }}",
++
++  "groups-tree.filter.empty": "No group matches the filter.",
++
++  "groups-tree.expand": "Expand {{ name }}",
++
++  "groups-tree.collapse": "Collapse {{ name }}",
++
++  "groups-tree.node.repository": "Whole repository",
++
++  "groups-tree.node.other": "Other groups",
++
++  "groups-tree.node.count": "groups: {{ count }}",
++
++  "groups-tree.edit": "Edit group: {{ name }}",
++
++  "groups-tree.more": "Show more groups",
++
+   "group-role.scope.repository": "Whole repository",
+ 
+   "group-role.scope.community": "Community",

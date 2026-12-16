@@ -15,7 +15,9 @@ chromium``)::
     python3 scripts/appearance-contrast.py http://localhost:8088 /statistics /home
 
 With no paths it checks the home page, the site statistics page and the
-statistics of the first item found. Exit status 1 when any text is below
+statistics of the first item found. ``--login EMAIL`` logs in first (password
+in the ``CONTRAST_PASSWORD`` environment variable), for pages such as
+``/profile``. Exit status 1 when any text is below
 4.5:1 (3:1 for large text), 2 on usage errors.
 """
 
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -142,6 +145,23 @@ def first_item(site: str) -> str | None:
     return objects[0]["_embedded"]["indexableObject"]["uuid"]
 
 
+def login(page, site: str, email: str, password: str) -> bool:
+    """Log in through the UI's login page; True once the auth cookie is set."""
+    try:
+        page.goto(site + "/login", wait_until="networkidle", timeout=90000)
+        form = page.locator("form.form-login").first
+        form.locator('input[formcontrolname="email"]').fill(email)
+        form.locator('input[formcontrolname="password"]').fill(password)
+        form.locator('button[type="submit"]').click()
+        page.wait_for_function(
+            "() => document.cookie.includes('dsAuthInfo=')", timeout=60000
+        )
+    except PlaywrightError as exc:
+        print(f"login failed: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -159,6 +179,11 @@ def main() -> int:
         help="save a full-page screenshot of each page here",
     )
     parser.add_argument("--show", type=int, default=8, help="failures to list per page")
+    parser.add_argument(
+        "--login",
+        metavar="EMAIL",
+        help="log in first (password in CONTRAST_PASSWORD), e.g. to check /profile",
+    )
     args = parser.parse_args()
 
     site = args.site.rstrip("/")
@@ -169,6 +194,9 @@ def main() -> int:
         if item:
             paths.append(f"/statistics/items/{item}")
     modes = [m for m in args.modes.split(",") if m]
+    password = os.environ.get("CONTRAST_PASSWORD", "")
+    if args.login and not password:
+        parser.error("--login needs the password in CONTRAST_PASSWORD")
     if any(m not in MODES for m in modes):
         parser.error("--modes takes light and/or dark")
 
@@ -184,6 +212,11 @@ def main() -> int:
                 [{"name": COOKIE, "value": mode, "domain": host, "path": "/"}]
             )
             page = context.new_page()
+            if args.login and not login(page, site, args.login, password):
+                print(f"FAIL login as {args.login} [{mode}]")
+                failed += 1
+                context.close()
+                continue
             for path in paths:
                 try:
                     page.goto(site + path, wait_until="networkidle", timeout=90000)

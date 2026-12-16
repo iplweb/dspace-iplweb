@@ -6,6 +6,26 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Angular UI: the profile page (`/profile`) shows the user's groups as a
+  table of roles (where, role, what it allows) with a text search and
+  filters by place and role, instead of `COLLECTION_<uuid>_…` group names,
+  20 per page; as dspace-plain-frontend does since 0.1.16. Written for
+  upstream dspace-angular ([PR 6706](https://github.com/DSpace/dspace-angular/pull/6706)), applied as `images/frontend/patches/6706-profile-groups-table.patch`.
+- Angular UI: the group lists of Access Control (Groups, a person's groups,
+  subgroups, the group picker of resource policies) and the group edit page
+  show role groups by role and collection or community ("Final editor —
+  Theses"); the generated group name moves below the id, and both can be
+  copied with a button shown on hover. Written for upstream
+  ([PR 6707](https://github.com/DSpace/dspace-angular/pull/6707)), applied as `images/frontend/patches/6707-role-names-in-access-control.patch`.
+- Angular UI: the Groups page opens on a tree of the groups by community and
+  collection; the second view is a flat list with each group's place. Both
+  have filters by uuid or group name and by role or place, the latter with
+  suggestions as you type. They replace the paged list with one search field.
+  Written for upstream ([PR 6708](https://github.com/DSpace/dspace-angular/pull/6708)), applied as
+  `images/frontend/patches/6708-role-tree-on-groups-page.patch`.
+
 ## [0.4.10] - 2026-12-16
 
 ### Added
