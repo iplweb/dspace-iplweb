@@ -537,6 +537,10 @@
   "profile.groups.filter.count": "Pokazano {{ shown }} z {{ total }}",
   "profile.groups.filter.empty": "Żadna rola nie pasuje do filtra.",
   // Role names, also in the admin group lists (../patches/role-names-in-access-control.patch).
+  "copy-text.button": "Kopiuj {{ text }}",
+  "copy-text.button.title": "Kopiuj",
+  "copy-text.copied": "Skopiowano",
+  "copy-text.failed": "Nie udało się skopiować",
   "group-role.name-in": "{{ role }} — {{ where }}",
   "group-role.where.missing": "(niedostępna lub usunięta)",
   "group-role.scope.repository": "Całe repozytorium",

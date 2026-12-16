@@ -204,10 +204,10 @@ the unmodified upstream release tags, and everything below is added on top.
 - **Readable role groups in access control** (Angular UI, in development): the
   group lists of *Access Control* (Groups, a person's groups, subgroups, the
   group picker of resource policies) show a role group as its role and
-  collection or community, e.g. "Final editor — Theses", with the generated
-  name (`COLLECTION_<uuid>_WORKFLOW_ROLE_finaleditor`) in small print below it,
-  as that is what the group search finds; the group edit page shows the role
-  under its heading. Written for upstream and applied as a patch.
+  collection or community, e.g. "Final editor — Theses"; the generated name
+  (`COLLECTION_<uuid>_WORKFLOW_ROLE_finaleditor`, what the group search finds)
+  moves below the id, and both have a copy button on hover. The group edit
+  page shows the role under its heading. Written for upstream and applied as a patch.
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 - **Result lists without abstracts** (dspace-plain, since 0.4.1):

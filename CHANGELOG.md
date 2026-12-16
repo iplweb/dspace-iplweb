@@ -16,7 +16,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - Angular UI: the group lists of Access Control (Groups, a person's groups,
   subgroups, the group picker of resource policies) and the group edit page
   show role groups by role and collection or community ("Final editor —
-  Theses"), with the generated group name below it. Written for upstream,
+  Theses"); the generated group name moves below the id, and both can be
+  copied with a button shown on hover. Written for upstream,
   applied as `images/frontend/patches/role-names-in-access-control.patch`.
 
 ## [0.4.10] - 2026-12-16

@@ -1,9 +1,9 @@
-dspace-iplweb: DSpace/dspace-angular commit 6c6148ef9 (branch
+dspace-iplweb: DSpace/dspace-angular commit 2c3ef8d7e (branch
 access-control-role-names, on top of profile-roles; not sent upstream
 yet), applies after profile-groups-table.patch to the dspace-10.1 tag.
-Left out: the unit tests (group-role-name.component.spec.ts, the
-isRoleGroup test, the DSpaceObjectDataService stub in
-subgroups-list.component.spec.ts). The Polish texts are in
+Left out: the unit tests (copy-text, group-ids and group-role-name
+component specs, the isRoleGroup test, the DSpaceObjectDataService stub
+in subgroups-list.component.spec.ts). The Polish texts are in
 ../i18n/pl.overrides.json5.
 
 Access control: show role groups by their role and collection
@@ -12,22 +12,30 @@ The group lists of the admin pages (Groups, the groups a person is a
 member of, subgroups, the group picker of resource policies) showed role
 groups by their generated name, e.g.
 COLLECTION_282164f5-d325-4740-8dd1-fa4d6d3e7200_WORKFLOW_ROLE_finaleditor.
-They now show the role and the collection or community it belongs to
-("Final editor — Theses"), with the group's own name below it, since that
-is the name the group search finds. The group edit page shows the role
-below its heading. Other groups are shown as before.
+The name column now shows the role and the collection or community it
+belongs to ("Final editor — Theses"); the generated name moves below the
+group's id in the id column, since that is the name the group search
+finds. Both the id and the generated name get a copy button that shows
+on hover and keyboard focus (ds-copy-text; it falls back to execCommand
+where the Clipboard API is not available, e.g. on plain http). The group
+edit page shows the role below its heading. Other groups are shown as
+before.
 
-The new ds-group-role-name component uses parseGroupRole() from the
-profile page change; the collection or community comes from the UUID in
-the group name, not from the group's object link, which can point to the
-parent community.
+ds-group-role-name uses parseGroupRole() from the profile page change;
+the collection or community comes from the UUID in the group name, not
+from the group's object link, which can point to the parent community.
 
 
 diff --git a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html
-index b6d45a9cb..470259474 100644
+index b6d45a9cb..61a64febe 100644
 --- a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html
 +++ b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.html
-@@ -83,7 +83,7 @@
+@@ -79,11 +79,11 @@
+                   <tbody>
+                     @for (group of (groups$ | async)?.payload?.page; track group) {
+                       <tr>
+-                        <td class="align-middle">{{group.id}}</td>
++                        <td class="align-middle"><ds-group-ids [group]="group"></ds-group-ids></td>
                          <td class="align-middle">
                            <a (click)="groupRegistryService.startEditingNewGroup(group)"
                              [routerLink]="[getGroupEditPageRouterLink(group)]">
@@ -37,21 +45,23 @@ index b6d45a9cb..470259474 100644
                          </td>
                          <td class="align-middle">
 diff --git a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts
-index ad23a3554..946d32910 100644
+index ad23a3554..77da4ff47 100644
 --- a/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts
 +++ b/src/app/access-control/epeople-registry/eperson-form/eperson-form.component.ts
-@@ -78,6 +78,7 @@ import {
+@@ -78,6 +78,8 @@ import {
  import { GroupRegistryService } from '../../group-registry/group-registry.service';
  import { EpeopleRegistryService } from '../epeople-registry.service';
  import { ValidateEmailNotTaken } from './validators/email-taken.validator';
 +import { GroupRoleNameComponent } from '../../../shared/group-role/group-role-name.component';
++import { GroupIdsComponent } from '../../../shared/group-role/group-ids.component';
  
  @Component({
    selector: 'ds-eperson-form',
-@@ -86,6 +87,7 @@ import { ValidateEmailNotTaken } from './validators/email-taken.validator';
+@@ -86,6 +88,8 @@ import { ValidateEmailNotTaken } from './validators/email-taken.validator';
      AsyncPipe,
      BtnDisabledDirective,
      FormComponent,
++    GroupIdsComponent,
 +    GroupRoleNameComponent,
      HasNoValuePipe,
      PaginationComponent,
@@ -104,10 +114,15 @@ index f6ce8e9c4..6939e9120 100644
     * Subscription to email field value change
     */
 diff --git a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html
-index c39298865..c9acf0344 100644
+index c39298865..45ebd9d57 100644
 --- a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html
 +++ b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.html
-@@ -26,7 +26,7 @@
+@@ -22,11 +22,11 @@
+           <tbody>
+             @for (group of (subGroups$ | async)?.payload?.page; track group) {
+               <tr>
+-                <td class="align-middle">{{group.id}}</td>
++                <td class="align-middle"><ds-group-ids [group]="group"></ds-group-ids></td>
                  <td class="align-middle">
                    <a (click)="groupRegistryService.startEditingNewGroup(group)"
                      [routerLink]="[getGroupEditPageRouterLink(group)]">
@@ -116,7 +131,12 @@ index c39298865..c9acf0344 100644
                    </a>
                  </td>
                  <td class="align-middle">{{ dsoNameService.getName((group.object | async)?.payload)}}</td>
-@@ -109,7 +109,7 @@
+@@ -105,11 +105,11 @@
+           <tbody>
+             @for (group of (searchResults$ | async)?.payload?.page; track group) {
+               <tr>
+-                <td class="align-middle">{{group.id}}</td>
++                <td class="align-middle"><ds-group-ids [group]="group"></ds-group-ids></td>
                  <td class="align-middle">
                    <a (click)="groupRegistryService.startEditingNewGroup(group)"
                      [routerLink]="[getGroupEditPageRouterLink(group)]">
@@ -126,67 +146,195 @@ index c39298865..c9acf0344 100644
                  </td>
                  <td class="align-middle">{{ dsoNameService.getName((group.object | async)?.payload) }}</td>
 diff --git a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts
-index f13467432..22d4bf296 100644
+index f13467432..0b2960f96 100644
 --- a/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts
 +++ b/src/app/access-control/group-registry/group-form/subgroup-list/subgroups-list.component.ts
-@@ -47,6 +47,7 @@ import { ContextHelpDirective } from '../../../../shared/context-help.directive'
+@@ -47,6 +47,8 @@ import { ContextHelpDirective } from '../../../../shared/context-help.directive'
  import { PaginationComponent } from '../../../../shared/pagination/pagination.component';
  import { getGroupEditPageRouterLink } from '../../../access-control-routing-paths';
  import { GroupRegistryService } from '../../group-registry.service';
 +import { GroupRoleNameComponent } from '../../../../shared/group-role/group-role-name.component';
++import { GroupIdsComponent } from '../../../../shared/group-role/group-ids.component';
  
  /**
   * Keys to keep track of specific subscriptions
-@@ -63,6 +64,7 @@ enum SubKey {
+@@ -63,6 +65,8 @@ enum SubKey {
    imports: [
      AsyncPipe,
      ContextHelpDirective,
++    GroupIdsComponent,
 +    GroupRoleNameComponent,
      PaginationComponent,
      ReactiveFormsModule,
      RouterLink,
 diff --git a/src/app/access-control/group-registry/groups-registry.component.html b/src/app/access-control/group-registry/groups-registry.component.html
-index 1ce2bb972..89598907c 100644
+index 1ce2bb972..30666e5a2 100644
 --- a/src/app/access-control/group-registry/groups-registry.component.html
 +++ b/src/app/access-control/group-registry/groups-registry.component.html
-@@ -57,7 +57,7 @@
+@@ -56,8 +56,8 @@
+               <tbody>
                  @for (groupDto of (groupsDto$ | async)?.page; track groupDto) {
                    <tr>
-                     <td>{{groupDto.group.id}}</td>
+-                    <td>{{groupDto.group.id}}</td>
 -                    <td>{{ dsoNameService.getName(groupDto.group) }}</td>
++                    <td><ds-group-ids [group]="groupDto.group"></ds-group-ids></td>
 +                    <td><ds-group-role-name [group]="groupDto.group"></ds-group-role-name></td>
                      <td>{{ dsoNameService.getName((groupDto.group.object | async)?.payload) }}</td>
                      <td>{{groupDto.epersons?.totalElements + groupDto.subgroups?.totalElements}}</td>
                      <td>
 diff --git a/src/app/access-control/group-registry/groups-registry.component.ts b/src/app/access-control/group-registry/groups-registry.component.ts
-index d48ff3f49..54c2d24a7 100644
+index d48ff3f49..f2144acaa 100644
 --- a/src/app/access-control/group-registry/groups-registry.component.ts
 +++ b/src/app/access-control/group-registry/groups-registry.component.ts
-@@ -69,6 +69,7 @@ import { ConfirmationModalComponent } from '../../shared/confirmation-modal/conf
+@@ -69,6 +69,8 @@ import { ConfirmationModalComponent } from '../../shared/confirmation-modal/conf
  import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
  import { PaginationComponent } from '../../shared/pagination/pagination.component';
  import { getGroupEditPageRouterLink } from '../access-control-routing-paths';
 +import { GroupRoleNameComponent } from '../../shared/group-role/group-role-name.component';
++import { GroupIdsComponent } from '../../shared/group-role/group-ids.component';
  
  @Component({
    selector: 'ds-groups-registry',
-@@ -76,6 +77,7 @@ import { getGroupEditPageRouterLink } from '../access-control-routing-paths';
+@@ -76,6 +78,8 @@ import { getGroupEditPageRouterLink } from '../access-control-routing-paths';
    imports: [
      AsyncPipe,
      BtnDisabledDirective,
++    GroupIdsComponent,
 +    GroupRoleNameComponent,
      NgbTooltip,
      PaginationComponent,
      ReactiveFormsModule,
+diff --git a/src/app/shared/copy-text/copy-text.component.html b/src/app/shared/copy-text/copy-text.component.html
+new file mode 100644
+index 000000000..28a66cbf1
+--- /dev/null
++++ b/src/app/shared/copy-text/copy-text.component.html
+@@ -0,0 +1,12 @@
++<span class="text-break">{{ text }}</span>
++<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline ds-copy-text__button"
++  [attr.aria-label]="'copy-text.button' | translate: { text: text }"
++  [title]="'copy-text.button.title' | translate"
++  (click)="copy()">
++  <i class="fas" [class.fa-copy]="state() === 'idle'" [class.fa-check]="state() === 'copied'"
++    [class.fa-times]="state() === 'failed'" aria-hidden="true"></i>
++</button>
++<span class="visually-hidden" aria-live="polite">
++  @if (state() === 'copied') { {{ 'copy-text.copied' | translate }} }
++  @if (state() === 'failed') { {{ 'copy-text.failed' | translate }} }
++</span>
+diff --git a/src/app/shared/copy-text/copy-text.component.scss b/src/app/shared/copy-text/copy-text.component.scss
+new file mode 100644
+index 000000000..4eb33c474
+--- /dev/null
++++ b/src/app/shared/copy-text/copy-text.component.scss
+@@ -0,0 +1,15 @@
++.ds-copy-text__button {
++  line-height: 1;
++  opacity: 0;
++}
++
++:host:hover .ds-copy-text__button,
++.ds-copy-text__button:focus-visible {
++  opacity: 1;
++}
++
++@media (hover: none) {
++  .ds-copy-text__button {
++    opacity: 1;
++  }
++}
+diff --git a/src/app/shared/copy-text/copy-text.component.ts b/src/app/shared/copy-text/copy-text.component.ts
+new file mode 100644
+index 000000000..2de47fbd7
+--- /dev/null
++++ b/src/app/shared/copy-text/copy-text.component.ts
+@@ -0,0 +1,69 @@
++import { DOCUMENT } from '@angular/common';
++import {
++  ChangeDetectionStrategy,
++  Component,
++  inject,
++  Input,
++  signal,
++} from '@angular/core';
++import { TranslateModule } from '@ngx-translate/core';
++
++/** What the last click on the button did. */
++export type CopyState = 'idle' | 'copied' | 'failed';
++
++/**
++ * A text, such as an id, with a button that copies it to the clipboard. The
++ * button shows on hover and keyboard focus (always on touch screens).
++ */
++@Component({
++  selector: 'ds-copy-text',
++  templateUrl: './copy-text.component.html',
++  styleUrls: ['./copy-text.component.scss'],
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [TranslateModule],
++})
++export class CopyTextComponent {
++
++  @Input({ required: true }) text: string;
++
++  readonly state = signal<CopyState>('idle');
++
++  private readonly document = inject(DOCUMENT);
++  private timer: ReturnType<typeof setTimeout> | undefined;
++
++  async copy(): Promise<void> {
++    this.show(await this.write(this.text) ? 'copied' : 'failed');
++  }
++
++  /** navigator.clipboard needs a secure context; plain http sites fall back to execCommand */
++  private async write(text: string): Promise<boolean> {
++    const clipboard = this.document.defaultView?.navigator?.clipboard;
++    if (clipboard && this.document.defaultView.isSecureContext) {
++      try {
++        await clipboard.writeText(text);
++        return true;
++      } catch (e) {
++        // NotAllowedError: the browser refused (permission, page not focused); try the old way below
++        if (!(e instanceof DOMException)) {
++          throw e;
++        }
++      }
++    }
++    const area = this.document.createElement('textarea');
++    area.value = text;
++    area.setAttribute('readonly', '');
++    area.style.position = 'fixed';
++    area.style.opacity = '0';
++    this.document.body.appendChild(area);
++    area.select();
++    const ok = this.document.execCommand('copy');
++    area.remove();
++    return ok;
++  }
++
++  private show(state: CopyState): void {
++    this.state.set(state);
++    clearTimeout(this.timer);
++    this.timer = setTimeout(() => this.state.set('idle'), 2000);
++  }
++}
 diff --git a/src/app/shared/eperson-group-list/eperson-group-list.component.html b/src/app/shared/eperson-group-list/eperson-group-list.component.html
-index 743d893f6..57c8b5512 100644
+index 743d893f6..ddcddd643 100644
 --- a/src/app/shared/eperson-group-list/eperson-group-list.component.html
 +++ b/src/app/shared/eperson-group-list/eperson-group-list.component.html
-@@ -25,7 +25,13 @@
+@@ -24,8 +24,20 @@
+           <tbody>
              @for (entry of list.page; track entry) {
                <tr [class.table-primary]="(entrySelectedId$ | async) === entry.id">
-                 <td>{{ entry.id }}</td>
+-                <td>{{ entry.id }}</td>
 -                <td>{{ dsoNameService.getName(entry) }}</td>
++                <td>
++                  @if (isListOfEPerson) {
++                    <ds-copy-text [text]="entry.id"></ds-copy-text>
++                  } @else {
++                    <ds-group-ids [group]="entry"></ds-group-ids>
++                  }
++                </td>
 +                <td>
 +                  @if (isListOfEPerson) {
 +                    {{ dsoNameService.getName(entry) }}
@@ -198,31 +346,72 @@ index 743d893f6..57c8b5512 100644
                    <button class="btn btn-sm btn-outline-primary" (click)="emitSelect(entry)">
                      {{'resource-policies.form.eperson-group-list.select.btn' | translate}}
 diff --git a/src/app/shared/eperson-group-list/eperson-group-list.component.ts b/src/app/shared/eperson-group-list/eperson-group-list.component.ts
-index 7c33cf7e5..87126a085 100644
+index 7c33cf7e5..f44697e3a 100644
 --- a/src/app/shared/eperson-group-list/eperson-group-list.component.ts
 +++ b/src/app/shared/eperson-group-list/eperson-group-list.component.ts
-@@ -44,6 +44,7 @@ import { PaginationComponent } from '../pagination/pagination.component';
+@@ -44,6 +44,9 @@ import { PaginationComponent } from '../pagination/pagination.component';
  import { SearchEvent } from './eperson-group-list-event-type';
  import { EpersonSearchBoxComponent } from './eperson-search-box/eperson-search-box.component';
  import { GroupSearchBoxComponent } from './group-search-box/group-search-box.component';
 +import { GroupRoleNameComponent } from '../group-role/group-role-name.component';
++import { GroupIdsComponent } from '../group-role/group-ids.component';
++import { CopyTextComponent } from '../copy-text/copy-text.component';
  
  
  @Component({
-@@ -56,6 +57,7 @@ import { GroupSearchBoxComponent } from './group-search-box/group-search-box.com
+@@ -55,7 +58,10 @@ import { GroupSearchBoxComponent } from './group-search-box/group-search-box.com
+   ],
    imports: [
      AsyncPipe,
++    CopyTextComponent,
      EpersonSearchBoxComponent,
++    GroupIdsComponent,
 +    GroupRoleNameComponent,
      GroupSearchBoxComponent,
      PaginationComponent,
      TranslateModule,
+diff --git a/src/app/shared/group-role/group-ids.component.ts b/src/app/shared/group-role/group-ids.component.ts
+new file mode 100644
+index 000000000..33bfd18e7
+--- /dev/null
++++ b/src/app/shared/group-role/group-ids.component.ts
+@@ -0,0 +1,30 @@
++import {
++  ChangeDetectionStrategy,
++  Component,
++  Input,
++} from '@angular/core';
++import { Group } from '@dspace/core/eperson/models/group.model';
++
++import { CopyTextComponent } from '../copy-text/copy-text.component';
++import { isRoleGroup } from './group-role.utils';
++
++/**
++ * The id of a group and, for a role group shown by its role
++ * (ds-group-role-name), its generated name below it: both can be copied.
++ */
++@Component({
++  selector: 'ds-group-ids',
++  template: `
++    <ds-copy-text [text]="group.id"></ds-copy-text>
++    @if (isRoleGroup(group.name)) {
++      <ds-copy-text class="d-block small" data-test="group-name" [text]="group.name"></ds-copy-text>
++    }
++  `,
++  changeDetection: ChangeDetectionStrategy.OnPush,
++  imports: [CopyTextComponent],
++})
++export class GroupIdsComponent {
++  @Input({ required: true }) group: Group;
++
++  readonly isRoleGroup = isRoleGroup;
++}
 diff --git a/src/app/shared/group-role/group-role-name.component.html b/src/app/shared/group-role/group-role-name.component.html
 new file mode 100644
-index 000000000..ca9a45aea
+index 000000000..a6864372c
 --- /dev/null
 +++ b/src/app/shared/group-role/group-role-name.component.html
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,13 @@
 +@if (role) {
 +  @let where = where$ | async;
 +  @if (role.uuid && where !== undefined) {
@@ -233,16 +422,15 @@ index 000000000..ca9a45aea
 +  } @else {
 +    {{ 'group-role.role.' + role.role + '.name' | translate: { role: role.workflowRole ?? '' } }}
 +  }
-+  <small class="d-block text-break" data-test="group-name">{{ name }}</small>
 +} @else {
 +  {{ name }}
 +}
 diff --git a/src/app/shared/group-role/group-role-name.component.ts b/src/app/shared/group-role/group-role-name.component.ts
 new file mode 100644
-index 000000000..e5649d2ca
+index 000000000..dac7d6135
 --- /dev/null
 +++ b/src/app/shared/group-role/group-role-name.component.ts
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,73 @@
 +import { AsyncPipe } from '@angular/common';
 +import {
 +  ChangeDetectionStrategy,
@@ -273,9 +461,8 @@ index 000000000..e5649d2ca
 +/**
 + * The name of a group, readable: for a role group such as
 + * COLLECTION_<uuid>_WORKFLOW_ROLE_editor it shows the role and the name of the
-+ * collection or community ("Editor — Theses"), with the group's own name
-+ * below it, as that is the name the group search finds. Other groups show
-+ * their name only.
++ * collection or community ("Editor — Theses"); the generated name is shown
++ * next to the group's id (ds-group-ids). Other groups show their name.
 + */
 +@Component({
 +  selector: 'ds-group-role-name',
@@ -338,13 +525,21 @@ index 8bdc3b8d1..c4b17d600 100644
  export interface GroupRoleRow extends GroupRole {
    /** the group's own name, shown for plain groups and as a hint */
 diff --git a/src/assets/i18n/en.json5 b/src/assets/i18n/en.json5
-index 47662ea2d..15a78ce4b 100644
+index 47662ea2d..a86b7bf70 100644
 --- a/src/assets/i18n/en.json5
 +++ b/src/assets/i18n/en.json5
-@@ -4427,6 +4427,10 @@
+@@ -4427,6 +4427,18 @@
  
    "profile.groups.filter.empty": "No role matches the filter.",
  
++  "copy-text.button": "Copy {{ text }}",
++
++  "copy-text.button.title": "Copy",
++
++  "copy-text.copied": "Copied",
++
++  "copy-text.failed": "Could not copy",
++
 +  "group-role.name-in": "{{ role }} — {{ where }}",
 +
 +  "group-role.where.missing": "(not available or deleted)",
