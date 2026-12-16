@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.4.10 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.4.11 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -243,7 +243,9 @@ the unmodified upstream release tags, and everything below is added on top.
   picks 2 to 5 covers in a row. `SEARCH_VIEWS` chooses which views the switch
   offers and which is the default, `COVERS_COLUMNS` and
   `COVERS_COLUMNS_DEFAULT` the covers in a row, all in the configurator. The
-  grid shows the whole thumbnail too, and its whole card is the link. Only
+  grid shows the whole thumbnail too, and its whole card is the link. Since
+  0.4.11 a fourth view, cards: the whole cover on a small A4 sheet beside the
+  title, authors, year and the abstract, two columns where there is room. Only
   what the pages show changes: the REST API and OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#views-of-search-results)).
 - **Collections on the home page** (dspace-plain's portal home page, since
@@ -527,7 +529,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.4.10  # a release tag, see Releases
+    git checkout v0.4.11  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -544,7 +546,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.10-dspace10.1
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.4.11-dspace10.1
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it

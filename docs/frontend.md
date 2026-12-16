@@ -107,7 +107,7 @@ as well as `1`/`0` (also `yes`/`no`, `on`/`off`). Another variable needs a line 
 service of `docker-compose.yml`.
 
 The image is `PLAIN_IMAGE`, by default
-`ghcr.io/iplweb/dspace-plain-frontend:0.1.21`, the release this stack version
+`ghcr.io/iplweb/dspace-plain-frontend:0.1.23`, the release this stack version
 is tested with (`make check-version` keeps the default and the docs in step).
 `make pull` fetches it with the other images. It exists for `linux/amd64`
 only: on an arm64 host `make pull` fails for it (*no matching manifest*), so
@@ -164,13 +164,14 @@ views the visitor switches between with the buttons above the filters:
 | View | What it shows |
 |---|---|
 | `list` | the list, as standard DSpace |
+| `cards` | not in standard DSpace: horizontal cards, the whole cover on a small A4 sheet on the left (or the generated title page), the title, up to three authors, year · publisher and the abstract on the right, a long abstract faded out after five lines; two columns where there is room; the whole card is the link |
 | `grid` | cards as in standard DSpace: thumbnail, title, date and authors, abstract; plain shows the whole thumbnail and makes the whole card the link |
 | `covers` | not in standard DSpace: the whole covers on sheets of A4 proportions, the title and "year · first author" under them; an item without a thumbnail gets a title page of its authors, title and year |
 
 Three settings in `.env` (configurator *Search*):
 
 - `SEARCH_VIEWS` — the views of the switch, in its order; the first is the
-  default. Default `list,grid,covers`. `list,covers` drops the grid;
+  default. Default `list,cards,grid,covers`. `list,cards,covers` drops the grid;
   `covers,list` opens the results as covers; one view alone hides the switch.
 - `COVERS_COLUMNS` — how many covers a row may have; the covers view shows a
   *Covers in a row* choice of them. A range `2-5` (default) or a list `3,4,5`,
@@ -182,7 +183,8 @@ Three settings in `.env` (configurator *Search*):
 The choice of view (`?view=`) and of columns (`?cols=`) stays in the address
 while filtering, sorting and paging. Apply with `make up` (recreates `plain`).
 Only dspace-plain has them; the Angular frontend has its list and grid as
-before. Since dspace-iplweb 0.4.10 (dspace-plain-frontend 0.1.21).
+before. Since dspace-iplweb 0.4.10 (dspace-plain-frontend 0.1.21); the cards view since
+0.4.11 (dspace-plain-frontend 0.1.23).
 
 ### Text of the OIDC login button
 
