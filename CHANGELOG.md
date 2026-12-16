@@ -6,6 +6,22 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **MCP without login** (dspace-mcp 0.4.0, `MCP_VERSION` default): with
+  `MCP_PUBLIC=true` AI clients can connect to `/mcp/public` without a DSpace
+  account. Read only (`search`, `get_item`, `browse`, `get_full_text`), every
+  DSpace call anonymous, so only public content is visible; rate limited per
+  address and in total (`MCP_RATE_PUBLIC`, `MCP_RATE_PUBLIC_TOTAL`). Off by
+  default; in the configurator under *MCP*. `/mcp` with login is unchanged.
+  See [docs/mcp.md](docs/mcp.md#public-access-without-login).
+
+### Changed
+
+- MCP `get_full_text` gives extracted text only to who may download the file it
+  was extracted from (dspace-mcp 0.4.0). A file restricted after `filter-media`
+  had run no longer shows through its text.
+
 ## [0.5.0] - 2026-12-16
 
 ### Changed

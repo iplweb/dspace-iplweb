@@ -380,7 +380,7 @@ services:
 
   mcp:
     # Separate project with its own releases: https://github.com/iplweb/dspace-mcp
-    image: ghcr.io/iplweb/dspace-mcp:${MCP_VERSION:-0.3.0}
+    image: ghcr.io/iplweb/dspace-mcp:${MCP_VERSION:-0.4.0}
     restart: unless-stopped
     # Not the whole .env: this service needs no database or cron secrets.
     environment:
@@ -399,6 +399,10 @@ services:
       MCP_DEFAULT_LANGUAGE: ${MCP_DEFAULT_LANGUAGE:-pl}
       # Empty: the repository's name from DSpace (dspace.name, dspace__P__name in .env).
       MCP_SERVER_TITLE: ${MCP_SERVER_TITLE:-}
+      # Anonymous read-only endpoint at /mcp/public (docs/mcp.md#public-access-without-login).
+      MCP_PUBLIC: ${MCP_PUBLIC:-false}
+      MCP_RATE_PUBLIC: ${MCP_RATE_PUBLIC:-300/600}
+      MCP_RATE_PUBLIC_TOTAL: ${MCP_RATE_PUBLIC_TOTAL:-3000/600}
       # Client addresses (login rate limits) come from the proxy, on the stack's network.
       MCP_FORWARDED_ALLOW_IPS: ${DSPACE_NET_SUBNET:-172.31.250.0/24}
       TZ: ${TZ:-Europe/Warsaw}
