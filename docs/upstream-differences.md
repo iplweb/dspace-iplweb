@@ -380,7 +380,8 @@ The UI image has its own patch directory, `images/frontend/patches/`
 (currently `6365-retry-on-429.patch`, [dspace-angular#6365](https://github.com/DSpace/dspace-angular/issues/6365),
 `profile-groups-table.patch`, the roles table of the profile page, and
 `role-names-in-access-control.patch`, role groups by role and collection in
-the access control lists; both not sent upstream yet),
+the access control lists, and `role-tree-on-groups-page.patch`, the Groups page
+as a tree by community and collection; none sent upstream yet),
 and its additions in `images/frontend/overlay/`; they are described with each
 feature in this documentation and in the README. Polish translation fixes and
 additions are merged into upstream `pl.json5` at build time

@@ -208,6 +208,13 @@ the unmodified upstream release tags, and everything below is added on top.
   (`COLLECTION_<uuid>_WORKFLOW_ROLE_finaleditor`, what the group search finds)
   moves below the id, and both have a copy button on hover. The group edit
   page shows the role under its heading. Written for upstream and applied as a patch.
+- **Groups by community and collection** (Angular UI, in development): the
+  Groups page opens on a tree of all groups: the whole repository, communities
+  with their sub-communities and collections, other groups; each place opens
+  into its roles. Two filters above the columns (uuid or group name; role,
+  community or collection, diacritics ignored) narrow the tree. The paged list
+  with the REST search stays one click away. Written for upstream and applied
+  as a patch.
 - **Settings missing upstream:** results per search page, items on the home page
   and news count, all in the configurator. The RSS icon can be switched off.
 - **Result lists without abstracts** (dspace-plain, since 0.4.1):
@@ -384,6 +391,9 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
 - **Readable role groups in access control** (UI,
   `role-names-in-access-control.patch`, builds on the previous one, not sent
   upstream yet): see [above](#for-visitors-and-repository-staff-user-interface).
+- **Groups by community and collection** (UI, `role-tree-on-groups-page.patch`,
+  builds on the previous one, not sent upstream yet): see
+  [above](#for-visitors-and-repository-staff-user-interface).
 - **OAI-PMH file links to the REST API** (backend, [DSpace#12987](https://github.com/DSpace/DSpace/issues/12987),
   [PR 13468](https://github.com/DSpace/DSpace/pull/13468)): new setting
   `oai.bitstream.url.type` (`ui`, the default, or `rest`), in the configurator's

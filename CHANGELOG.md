@@ -19,6 +19,10 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   Theses"); the generated group name moves below the id, and both can be
   copied with a button shown on hover. Written for upstream,
   applied as `images/frontend/patches/role-names-in-access-control.patch`.
+- Angular UI: the Groups page opens on a tree of the groups by community and
+  collection, with filters by uuid or group name and by role or place; the
+  paged list with search is the second view. Written for upstream, applied as
+  `images/frontend/patches/role-tree-on-groups-page.patch`.
 
 ## [0.4.10] - 2026-12-16
 
