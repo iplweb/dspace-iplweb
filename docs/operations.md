@@ -103,6 +103,10 @@ Release notes that require a reindex:
   until the reindex, items indexed before the upgrade are not found by *lodz*
   for *Łódź* and may be sorted out of order in browse lists. The same applies
   after changing `discovery.fold-diacritics`.
+- the first release with `hierarchical-ancestors-keyword.patch`
+  ([Upstream differences](upstream-differences.md#hierarchical-browse-of-a-node-with-children)):
+  until the reindex, choosing a field (*Dziedzina nauk humanistycznych*) in
+  the hierarchical browse does not find items indexed before the upgrade.
 
 ## Switching the web interface
 

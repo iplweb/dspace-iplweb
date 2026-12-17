@@ -581,7 +581,9 @@ What changes with it:
   `Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa`
   (upstream's `vocabulary.plugin.<name>.hierarchy.store`, on by default).
 - **Browse:** *Browse → By field and discipline* (`/browse/dyscypliny`) shows
-  the tree; choosing entries searches with the *Subject* filter. In Angular the
+  the tree; choosing entries searches with the *Subject* filter, and choosing
+  a field finds the items of all its disciplines (backend patch
+  `hierarchical-ancestors-keyword.patch`, [Upstream differences](upstream-differences.md#hierarchical-browse-of-a-node-with-children)). In Angular the
   *Subject* filter of the search sidebar opens the same tree
   (`DSPACE_VOCABULARIES_0_VOCABULARY`, which follows `SUBJECT_VOCABULARY`
   unless set itself).

@@ -44,6 +44,7 @@ then fails anyway, because `git apply` refuses a patch that is already applied).
 | `13469-authn-login-auth-cookie.patch` | `POST /api/authn/login` can also return the auth token in the `Authorization-cookie` ([below](#login-token-in-the-authorization-cookie)) | issue [#13469](https://github.com/DSpace/DSpace/issues/13469), [PR 13470](https://github.com/DSpace/DSpace/pull/13470) | `rest.authn.login.allow-auth-cookie` (`false`) |
 | `11521-fold-diacritics-facet-prefix.patch` | facet search and browse "starts with" ignore diacritics, including letters such as `ł`, `ø`, `đ`, `ß`: *lodz* finds *Łódź* ([below](#diacritics-folded-in-facet-search-and-browse)) | issue [#11521](https://github.com/DSpace/DSpace/issues/11521); not yet proposed upstream (no PR) | `discovery.fold-diacritics` (`true`; **differs from upstream**, needs a reindex) |
 | `bitstream-inline-mime-case.patch` | the bitstream `Content-Disposition` deny-list (formats never served inline, such as HTML/XML/JavaScript) is matched case-insensitively, so a mixed-case MIME Type cannot bypass it ([below](#bitstream-inline-mime-type-matched-case-insensitively)) | security hardening; not yet proposed upstream (no PR) | none (behaviour only, more restrictive) |
+| `hierarchical-ancestors-keyword.patch` | a filter on a node with children of a hierarchical vocabulary (*Dziedzina nauk humanistycznych*, what the hierarchical browse sends) finds the items of every node below it ([below](#hierarchical-browse-of-a-node-with-children)) | bug fix; not yet proposed upstream (no PR) | none (needs a reindex) |
 | `browse-authority-ignore.patch` | `discovery.browse.authority.ignore[.<index>] = true` indexes a value browse (such as *author*) by the values only, as its name says, instead of `value###key` and `value###null` ([below](#author-browse-without-authority-keys)) | bug fix; not yet proposed upstream (no PR) | `discovery.browse.authority.ignore` (`false`, as upstream; `AUTHOR_AUTHORITY_KEYS=true` sets it for *author*) |
 | `oai-earliest-datestamp-accessioned.patch` | OAI-PMH Identify's `earliestDatestamp` is the earliest `dc.date.available` or `dc.date.accessioned`, not the current time in a repository whose items have no `dc.date.available` (DSpace 7+ sets only `dc.date.accessioned` on deposit) | bug fix; not yet proposed upstream (no PR; related: issue [#13530](https://github.com/DSpace/DSpace/issues/13530)) | none |
 | `openaire4-crosswalk.patch` | OAI-PMH `oai_openaire` records valid against the OpenAIRE v4 schema and guidelines: `contributorType` for plain-text contributors, editors as creators of an edited work, own DOI/ISBN as alternate identifiers, ISO 639-3 languages, `oaire:version` ([below](#openaire-v4-records-oai_openaire)) | bug fix; not yet proposed upstream (no PR) | none (**differs from upstream**: the `oai_openaire` records; needs `oai import -c`) |
@@ -333,6 +334,28 @@ reindex (`index-discovery -b`) only if it already had keys.
 
 **When to remove it:** when upstream fixes the setting (the build then fails,
 because the patch no longer applies).
+
+### Hierarchical browse of a node with children
+
+**What.** A hierarchical browse (*Browse → By field and discipline*, srsc's
+*By subject category*) searches with the *Subject* filter, `equals` the stored
+value of each ticked node. With `hierarchy.store` a discipline is stored as
+`Dziedzina nauk humanistycznych::historia`. Upstream's `searchFilterSubject`
+has `skipFirstNodeLevel` (on by default), which leaves the first level out of
+every index field: the value was indexed as keyword `historia` and the whole
+path, never as `Dziedzina nauk humanistycznych`. Ticking a field found nothing,
+only its disciplines did (in srsc: every node that is not a leaf).
+
+**How.** For a hierarchical filter with `skipFirstNodeLevel`, the ancestor
+paths of a value (`A` and `A::B` of `A::B::C`) also go to `<filter>_keyword`,
+the field `equals` filters search. The facet fields (`_filter`,
+`_tax_<n>_filter`) are unchanged, so the sidebar still lists the disciplines.
+
+**Why.** Choosing a field should find everything in it. Existing content needs
+a reindex (`index-discovery -b`).
+
+**When to remove it:** when upstream indexes the ancestors itself (the build
+then fails, because the patch no longer applies).
 
 ## 2. Edits made during the build
 

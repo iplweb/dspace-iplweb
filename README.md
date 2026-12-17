@@ -90,7 +90,9 @@ the unmodified upstream release tags, and everything below is added on top.
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
   *Ł* among the *L*s; the values themselves and filters on them are unchanged
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
-  reindex). Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
+  reindex). A filter on a node with children of a hierarchical
+  vocabulary (the *Subject* filter `equals` *Dziedzina nauk humanistycznych*)
+  finds the items below it, where standard DSpace finds none. Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
   editors accept an authority key (BPP's `bpp:<id>|orcid:<iD>`), which
   standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
   format then return the key with the name, the database schema is the same,

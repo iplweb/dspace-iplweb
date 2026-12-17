@@ -8,6 +8,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
 
+- **Choosing a field in the hierarchical browse finds its items**
+  (`/browse/dyscypliny`, srsc too): ticking *Dziedzina nauk humanistycznych*
+  found nothing, only its disciplines (*historia*) found items. DSpace's
+  *Subject* filter leaves the first level of a stored path out of the index
+  (`skipFirstNodeLevel`), so the filter on a node with children had nothing to
+  match. The new backend patch `hierarchical-ancestors-keyword.patch` also
+  indexes the ancestors of every path; the sidebar facet is unchanged.
+  **Needs a reindex** (`make dspace ARGS='index-discovery -b'`): items indexed
+  before stay unfound by their field until then.
+
 - *derivative-access* stopped after the first item it changed
   (`LazyInitializationException`: the item was uncached after its commit had
   ended the database session), so a run with several items to bring into step
