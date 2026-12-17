@@ -6,6 +6,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Angular UI, file downloads report: pages of 25, 50 or 100 files, fixed
+  columns with long texts cut ("…"), and an item's downloads over time
+  (`/statistics/downloads/items/<uuid>`: last month, 3, 6, 12 months or since
+  the start, a bar chart per day, week, month or year, its files, XLSX/CSV),
+  linked from the report and from the item's statistics page
+  ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
+
 ## [0.5.7] - 2026-12-18
 
 ### Added

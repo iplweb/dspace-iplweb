@@ -192,14 +192,16 @@ the unmodified upstream release tags, and everything below is added on top.
   administrators; the statistics pages link to it) lists the downloads of
   every file of the repository, a community or a collection between two
   dates, the most downloaded first, without robots, and saves them as XLSX or
-  CSV. Standard DSpace counts an item's downloads only since the start and
-  exports nothing. Counted as DSpace's own report counts them (ORIGINAL files,
+  CSV. The table has pages of 50 files and cuts long titles with "…", and a
+  title opens the item's downloads over time: last month, 3, 6, 12 months or
+  since the start, with a bar chart per day, week, month or year (dspace-plain
+  since 0.1.33, stack 0.5.6; Angular in development). Standard DSpace counts
+  an item's downloads only since the start and exports nothing. Counted as DSpace's own report counts them (ORIGINAL files,
   no bots), from the same statistics data, by a new backend endpoint
   (`GET /api/iplweb/statistics/downloads`, also JSON), an addition to the REST
   API ([docs/statistics.md](docs/statistics.md),
   [docs/statistics-downloads.md](docs/statistics-downloads.md)). dspace-plain
-  from 0.1.32; since 0.1.33 (stack 0.5.6) also in pages, and each item opens
-  its downloads over time (last month to since the start) as a bar chart.
+  from 0.1.32.
 - **Quick search** from any page: press `/` or click the magnifier. A dialog
   shows the best matches as you type, grouped into publications, authors,
   communities and collections, and subjects. It works from the keyboard and on

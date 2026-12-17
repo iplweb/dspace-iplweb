@@ -1,0 +1,51 @@
+// dspace-iplweb: an item's downloads over time. Colours from the theme: the
+// bars in the primary colour (a UI part, 3:1 against the page), the axis
+// labels in the text colour, the lines in the border colour.
+.downloads-chart {
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 60rem;
+    height: auto;
+    overflow: visible;
+  }
+
+  .bar {
+    fill: var(--bs-primary);
+  }
+
+  .bar:hover {
+    opacity: 0.8;
+  }
+
+  .axis {
+    stroke: var(--bs-border-color);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .axis-label {
+    fill: var(--bs-body-color);
+    font-size: 12px;
+  }
+
+  figcaption {
+    font-weight: 600;
+  }
+}
+
+.downloads-table {
+  td,
+  th {
+    vertical-align: top;
+  }
+
+  .file-name {
+    overflow-wrap: anywhere;
+  }
+
+  tfoot th,
+  tfoot td {
+    border-top-width: 2px;
+  }
+}

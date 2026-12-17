@@ -4,7 +4,7 @@
 //
 //   1. patch upstream files (each patch checks the text it expects and fails
 //      the build if upstream changed):
-//        src/app/statistics-page/statistics-page-routes.ts   /statistics/downloads
+//        src/app/statistics-page/statistics-page-routes.ts   /statistics/downloads, .../items/:id
 //        src/app/app.menus.ts                                 "File downloads" in the admin menu
 //        src/app/statistics-page/statistics-page/statistics-page.component.html
 //                                                             the link under the heading
@@ -52,10 +52,10 @@ function patch(rel, edits) {
 patch('src/app/statistics-page/statistics-page-routes.ts', [
   ["import { itemResolver } from '../item-page/item.resolver';\n",
     "import { itemResolver } from '../item-page/item.resolver';\n" +
-    `// ${MARK}\nimport { DOWNLOADS_ROUTE } from '../iplweb-statistics-downloads/downloads-routes';\n`],
+    `// ${MARK}\nimport { DOWNLOADS_ITEM_ROUTE, DOWNLOADS_ROUTE } from '../iplweb-statistics-downloads/downloads-routes';\n`],
   ["      {\n        path: '',\n        component: ThemedSiteStatisticsPageComponent,\n      },\n",
     "      {\n        path: '',\n        component: ThemedSiteStatisticsPageComponent,\n      },\n" +
-    `      // ${MARK} (src/app/iplweb-statistics-downloads)\n      DOWNLOADS_ROUTE,\n`],
+    `      // ${MARK} (src/app/iplweb-statistics-downloads)\n      DOWNLOADS_ROUTE,\n      DOWNLOADS_ITEM_ROUTE,\n`],
 ]);
 
 // ------------------------------------------------------------------- menu

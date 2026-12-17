@@ -11,7 +11,18 @@ import {
   exportName,
   filenameFromDisposition,
   isIsoDate,
-  linkQuery,
+  bucketLabel,
+  chartBars,
+  daysBetween,
+  intervalFor,
+  itemQueryFromParams,
+  linkTarget,
+  niceMax,
+  pageOf,
+  pagerPages,
+  pagingFromParams,
+  presetOf,
+  presetRange,
   paramsFromQuery,
   parseReport,
   queryError,
@@ -168,11 +179,119 @@ describe('errors, scopes, links', () => {
   });
 
   it('links the site, communities and collections, not items', () => {
-    assert.deepEqual(linkQuery('site', UUID), {});
-    assert.deepEqual(linkQuery('collection', UUID), { scope: UUID });
-    assert.deepEqual(linkQuery('community', UUID), { scope: UUID });
-    assert.equal(linkQuery('item', UUID), null);
-    assert.equal(linkQuery('collection', 'x'), null);
-    assert.equal(linkQuery(undefined, undefined), null);
+    assert.deepEqual(linkTarget('site', UUID), { path: '/statistics/downloads', query: {}, key: 'iplweb.statistics-downloads.link' });
+    assert.deepEqual(linkTarget('collection', UUID)?.query, { scope: UUID });
+    assert.deepEqual(linkTarget('community', UUID)?.query, { scope: UUID });
+    assert.deepEqual(linkTarget('item', UUID.toUpperCase()), {
+      path: `/statistics/downloads/items/${UUID}`, query: {}, key: 'iplweb.statistics-downloads.item.link',
+    });
+    assert.equal(linkTarget('collection', 'x'), null);
+    assert.equal(linkTarget(undefined, undefined), null);
+  });
+});
+
+describe('pages of the table', () => {
+  const rows = Array.from({ length: 155 }, (_, i) => i + 1);
+
+  it('reads page and size, with defaults', () => {
+    assert.deepEqual(pagingFromParams({}), { page: 1, size: 50 });
+    assert.deepEqual(pagingFromParams({ page: '3', size: '25' }), { page: 3, size: 25 });
+    assert.deepEqual(pagingFromParams({ page: '0', size: '7' }), { page: 1, size: 50 });
+    assert.deepEqual(pagingFromParams({ page: 'x', size: '100' }), { page: 1, size: 100 });
+  });
+
+  it('cuts a page, the last one past the end', () => {
+    const p1 = pageOf(rows, 1, 50);
+    assert.deepEqual([p1.first, p1.last, p1.count, p1.pages, p1.rows.length], [1, 50, 155, 4, 50]);
+    const p4 = pageOf(rows, 4, 50);
+    assert.deepEqual([p4.first, p4.last, p4.rows.length], [151, 155, 5]);
+    assert.equal(pageOf(rows, 9, 50).page, 4);
+    const empty = pageOf([], 1, 50);
+    assert.deepEqual([empty.first, empty.last, empty.pages], [0, 0, 1]);
+  });
+
+  it('numbers the pager with gaps', () => {
+    assert.deepEqual(pagerPages(1, 4), [1, 2, 3, 4]);
+    assert.deepEqual(pagerPages(6, 12), [1, null, 4, 5, 6, 7, 8, null, 12]);
+    assert.deepEqual(pagerPages(1, 1), [1]);
+  });
+});
+
+describe('an item over time', () => {
+  const today = new Date(2026, 11, 17, 22, 0); // 17 December 2026
+
+  it('gives the preset periods ending today', () => {
+    assert.deepEqual(presetRange('1m', today, null), { startDate: '2026-11-18', endDate: '2026-12-17' });
+    assert.deepEqual(presetRange('3m', today, null), { startDate: '2026-09-18', endDate: '2026-12-17' });
+    assert.deepEqual(presetRange('6m', today, null), { startDate: '2026-06-18', endDate: '2026-12-17' });
+    assert.deepEqual(presetRange('12m', today, null), { startDate: '2025-12-18', endDate: '2026-12-17' });
+    assert.deepEqual(presetRange('all', today, '2024-03-05'), { startDate: '2024-03-05', endDate: '2026-12-17' });
+    assert.deepEqual(presetRange('all', today, null), { startDate: '2026-12-17', endDate: '2026-12-17' });
+  });
+
+  it('keeps month ends inside the month', () => {
+    // 31 March - 1 month: from 1 March (28 February + 1 day)
+    assert.deepEqual(presetRange('1m', new Date(2027, 2, 31), null), { startDate: '2027-03-01', endDate: '2027-03-31' });
+  });
+
+  it('recognises a preset period', () => {
+    assert.equal(presetOf('2026-11-18', '2026-12-17', today, null), '1m');
+    assert.equal(presetOf('2024-03-05', '2026-12-17', today, '2024-03-05'), 'all');
+    assert.equal(presetOf('2026-01-01', '2026-12-17', today, null), null);
+  });
+
+  it('chooses the buckets from the length', () => {
+    assert.equal(daysBetween('2026-01-01', '2026-01-01'), 1);
+    assert.equal(daysBetween('2026-01-01', '2026-12-31'), 365);
+    assert.equal(intervalFor('2026-11-18', '2026-12-17'), 'day');
+    assert.equal(intervalFor('2026-09-18', '2026-12-17'), 'week');
+    assert.equal(intervalFor('2025-12-18', '2026-12-17'), 'month');
+    assert.equal(intervalFor('2020-01-01', '2026-12-17'), 'year');
+  });
+
+  it('reads the period of the URL, by default the last 12 months', () => {
+    assert.deepEqual(itemQueryFromParams(UUID.toUpperCase(), {}, today),
+      { startDate: '2025-12-18', endDate: '2026-12-17', scope: UUID, zero: true });
+    assert.equal(itemQueryFromParams(UUID, { from: '2026-02-01', to: '2026-02-28' }, today).startDate, '2026-02-01');
+  });
+
+  it('reads the series and the first download', () => {
+    const r = parseReport({
+      rows: [], total: 3, firstDownload: '2025-04-02T10:00:00Z',
+      series: [{ start: '2026-01-01', downloads: 2 }, { start: 'x', downloads: 9 }, { start: '2026-02-01', downloads: -1 }],
+    });
+    assert.deepEqual(r?.series, [{ start: '2026-01-01', downloads: 2 }, { start: '2026-02-01', downloads: 0 }]);
+    assert.equal(r?.firstDownload, '2025-04-02');
+    assert.deepEqual(parseReport({ rows: [] })?.series, []);
+    assert.equal(parseReport({ rows: [] })?.firstDownload, null);
+  });
+
+  it('adds interval only to the JSON report', () => {
+    const q = { startDate: '2026-01-01', endDate: '2026-12-31', scope: UUID, zero: true };
+    assert.match(downloadsUrl('/server/api', q, 'json', 'pl', 'month'), /interval=month/);
+    assert.doesNotMatch(downloadsUrl('/server/api', q, 'xlsx', 'pl', 'month'), /interval/);
+  });
+
+  it('draws bars against a round top', () => {
+    assert.equal(niceMax(0), 1);
+    assert.equal(niceMax(7), 8);
+    assert.equal(niceMax(13), 20);
+    assert.equal(niceMax(22), 30);
+    assert.equal(niceMax(41), 50);
+    assert.equal(niceMax(1234), 2000);
+    const series = Array.from({ length: 24 }, (_, i) => ({ start: `20${25 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`, downloads: i }));
+    const { bars, max } = chartBars(series, 'month', 'pl', 240, 100);
+    assert.equal(max, 30);
+    assert.equal(bars.length, 24);
+    assert.equal(bars[0].height, 0);
+    assert.ok(Math.abs(bars[23].height - 76.67) < 0.01);
+    assert.equal(bars.filter((b) => b.tick).length, 12);
+    assert.equal(bars[0].tick, 'sty 2025');
+  });
+
+  it('labels buckets in the page language', () => {
+    assert.equal(bucketLabel('2026-03-01', 'month', 'en'), 'Mar 2026');
+    assert.equal(bucketLabel('2026-03-09', 'day', 'pl'), '9.03.2026');
+    assert.equal(bucketLabel('2026-03-09', 'year', 'pl'), '2026');
   });
 });

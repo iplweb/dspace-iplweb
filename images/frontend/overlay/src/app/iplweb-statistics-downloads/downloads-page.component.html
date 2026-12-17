@@ -92,10 +92,28 @@
         <p class="alert alert-danger" role="alert">{{ 'iplweb.statistics-downloads.error.' + exportError | translate }}</p>
       }
 
-      @if (report.rows.length) {
+      @if (report.rows.length && table) {
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 downloads-paging">
+          <p class="mb-0" aria-live="polite">
+            {{ 'iplweb.statistics-downloads.range' | translate: {
+              first: table.first.toLocaleString(lang), last: table.last.toLocaleString(lang), count: table.count.toLocaleString(lang)
+            } }}
+          </p>
+          <div class="d-flex align-items-center gap-2">
+            <label class="form-label mb-0 text-nowrap" for="downloads-size">{{ 'iplweb.statistics-downloads.size' | translate }}</label>
+            <select id="downloads-size" class="form-select form-select-sm w-auto" [ngModel]="table.size" (ngModelChange)="setSize($event)">
+              @for (n of sizes; track n) {
+                <option [ngValue]="n">{{ n }}</option>
+              }
+            </select>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-striped downloads-table">
             <caption class="visually-hidden">{{ 'iplweb.statistics-downloads.title' | translate }}</caption>
+            <colgroup>
+              <col class="col-item"><col class="col-collection"><col class="col-file"><col class="col-format"><col class="col-downloads">
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">{{ 'iplweb.statistics-downloads.col.item' | translate }}</th>
@@ -106,35 +124,68 @@
               </tr>
             </thead>
             <tbody>
-              @for (row of report.rows; track row.bitstream.id + row.item.id) {
+              @for (row of table.rows; track row.bitstream.id + row.item.id) {
                 <tr>
-                  <td>
-                    @if (row.item.url) {
-                      <a [href]="row.item.url">{{ row.item.title || row.item.id }}</a>
-                    } @else {
-                      {{ row.item.title || row.item.id }}
-                    }
+                  <td class="cut">
+                    <span class="cell-item">
+                      @if (itemLink(row); as path) {
+                        <a class="cut-text" [routerLink]="path" [queryParams]="itemParams()" [title]="row.item.title || row.item.id">{{ row.item.title || row.item.id }}</a>
+                      } @else {
+                        <span class="cut-text" [title]="row.item.title || row.item.id">{{ row.item.title || row.item.id }}</span>
+                      }
+                      @if (row.item.url) {
+                        <a class="item-open" [href]="row.item.url" [title]="'iplweb.statistics-downloads.open-item' | translate"
+                           [attr.aria-label]="('iplweb.statistics-downloads.open-item' | translate) + ': ' + (row.item.title || row.item.id)">
+                          <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+                      }
+                    </span>
                   </td>
-                  <td>{{ row.collection }}</td>
-                  <td>
-                    {{ row.bitstream.name || row.bitstream.id }}
+                  <td class="cut"><span class="cut-text" [title]="row.collection">{{ row.collection }}</span></td>
+                  <td class="cut">
+                    <span class="cut-text" [title]="row.bitstream.name || row.bitstream.id">{{ row.bitstream.name || row.bitstream.id }}</span>
                     @if (row.bitstream.deleted) {
-                      <span class="text-muted">({{ 'iplweb.statistics-downloads.deleted' | translate }})</span>
+                      <span class="text-muted d-block">({{ 'iplweb.statistics-downloads.deleted' | translate }})</span>
                     }
                   </td>
-                  <td>{{ row.bitstream.format }}</td>
-                  <td class="text-end">{{ row.downloads.toLocaleString(lang) }}</td>
+                  <td class="cut"><span class="cut-text" [title]="row.bitstream.format">{{ row.bitstream.format }}</span></td>
+                  <td class="text-end text-nowrap">{{ row.downloads.toLocaleString(lang) }}</td>
                 </tr>
               }
             </tbody>
             <tfoot>
               <tr>
                 <th scope="row" colspan="4">{{ 'iplweb.statistics-downloads.total' | translate }}</th>
-                <td class="text-end fw-bold">{{ report.total.toLocaleString(lang) }}</td>
+                <td class="text-end fw-bold text-nowrap">{{ report.total.toLocaleString(lang) }}</td>
               </tr>
             </tfoot>
           </table>
         </div>
+        @if (table.pages > 1) {
+          <nav [attr.aria-label]="'iplweb.statistics-downloads.pages' | translate">
+            <ul class="pagination flex-wrap">
+              <li class="page-item" [class.disabled]="table.page === 1">
+                <a class="page-link" [routerLink]="[]" [queryParams]="pageParams(table.page - 1)"
+                   [attr.aria-disabled]="table.page === 1 ? 'true' : null" [attr.tabindex]="table.page === 1 ? -1 : null">
+                  {{ 'iplweb.statistics-downloads.previous' | translate }}</a>
+              </li>
+              @for (n of pagerPages(); track $index) {
+                @if (n === null) {
+                  <li class="page-item disabled"><span class="page-link">…</span></li>
+                } @else {
+                  <li class="page-item" [class.active]="n === table.page">
+                    <a class="page-link" [routerLink]="[]" [queryParams]="pageParams(n)"
+                       [attr.aria-current]="n === table.page ? 'page' : null">{{ n }}</a>
+                  </li>
+                }
+              }
+              <li class="page-item" [class.disabled]="table.page === table.pages">
+                <a class="page-link" [routerLink]="[]" [queryParams]="pageParams(table.page + 1)"
+                   [attr.aria-disabled]="table.page === table.pages ? 'true' : null" [attr.tabindex]="table.page === table.pages ? -1 : null">
+                  {{ 'iplweb.statistics-downloads.next' | translate }}</a>
+              </li>
+            </ul>
+          </nav>
+        }
       } @else {
         <p>{{ 'iplweb.statistics-downloads.empty' | translate }}</p>
       }
