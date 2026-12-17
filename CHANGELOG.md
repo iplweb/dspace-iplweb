@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-17
+
 ### Added
 
 - **File downloads for a period** (`GET /api/iplweb/statistics/downloads`,
@@ -13,6 +15,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   repository, a community or a collection, as JSON, CSV or XLSX for Excel
   ([docs/statistics.md](docs/statistics.md)). A new endpoint; the REST API of
   standard DSpace is unchanged.
+- **File downloads page in both web interfaces** (`/statistics/downloads`,
+  site administrators): period from–to, a community or collection, files
+  without downloads on request, a table with the total, XLSX and CSV
+  downloads; linked from the statistics pages and, in Angular, from the
+  administration menu ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
+- dspace-plain-frontend 0.1.32 (was 0.1.31): the file downloads page.
 
 ## [0.5.4] - 2026-12-17
 
