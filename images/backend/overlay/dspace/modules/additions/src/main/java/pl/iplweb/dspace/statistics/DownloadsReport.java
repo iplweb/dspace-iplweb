@@ -23,7 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  */
 public final class DownloadsReport {
 
-    /** The community or collection the report is limited to. */
+    /** The community, collection or item the report is limited to. */
     public record Scope(UUID id, String name, String type) {
     }
 
@@ -39,8 +39,19 @@ public final class DownloadsReport {
     public final LocalDate end;
     public final Scope scope;
     public final List<Row> rows;
+    /** Downloads over time (with an interval), else null. */
+    public final List<DownloadsSeries.Bucket> series;
+    /** The day of the earliest counted download in scope, whatever the period; null when there is none. */
+    public final LocalDate firstDownload;
 
     public DownloadsReport(LocalDate start, LocalDate end, Scope scope, List<Row> rows) {
+        this(start, end, scope, rows, null, null);
+    }
+
+    public DownloadsReport(LocalDate start, LocalDate end, Scope scope, List<Row> rows,
+                           List<DownloadsSeries.Bucket> series, LocalDate firstDownload) {
+        this.series = series == null ? null : List.copyOf(series);
+        this.firstDownload = firstDownload;
         this.start = start;
         this.end = end;
         this.scope = scope;
@@ -98,6 +109,17 @@ public final class DownloadsReport {
             list.add(row);
         }
         body.put("rows", list);
+        body.put("firstDownload", firstDownload == null ? null : firstDownload.toString());
+        if (series != null) {
+            List<Object> buckets = new ArrayList<>();
+            for (DownloadsSeries.Bucket b : series) {
+                Map<String, Object> bucket = new LinkedHashMap<>();
+                bucket.put("start", b.start().toString());
+                bucket.put("downloads", b.downloads());
+                buckets.add(bucket);
+            }
+            body.put("series", buckets);
+        }
         try {
             return new ObjectMapper().writeValueAsString(body);
         } catch (JsonProcessingException e) {

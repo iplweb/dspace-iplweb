@@ -32,14 +32,16 @@ import pl.iplweb.dspace.statistics.DownloadsExport;
 import pl.iplweb.dspace.statistics.DownloadsQuery;
 import pl.iplweb.dspace.statistics.DownloadsReport;
 import pl.iplweb.dspace.statistics.DownloadsReportService;
+import pl.iplweb.dspace.statistics.DownloadsSeries;
 
 /**
  * GET /api/iplweb/statistics/downloads: file downloads in a period, for site
  * administrators (docs/statistics.md#file-downloads). Parameters: startDate, endDate
  * (YYYY-MM-DD, whole days in the time zone TZ of the container; default 1 January of
- * this year to today), scope (a community or collection), zero=true (also
- * files without downloads), format=json|csv|xlsx, lang=pl|en (header and
- * file name of CSV and XLSX; default from Accept-Language).
+ * this year to today), scope (a community, collection or item), zero=true (also
+ * files without downloads), interval=day|week|month|year (also downloads over
+ * time: "series" in JSON, a second sheet in XLSX), format=json|csv|xlsx,
+ * lang=pl|en (header and file name of CSV and XLSX; default from Accept-Language).
  * <p>
  * Anonymous: 401, not an administrator: 403 (DSpace's own error answers);
  * bad parameters: 400, unknown scope: 404, both with a JSON message.
@@ -61,6 +63,7 @@ public class DownloadsReportController {
                                             @RequestParam(required = false) String endDate,
                                             @RequestParam(required = false) String scope,
                                             @RequestParam(required = false) String zero,
+                                            @RequestParam(required = false) String interval,
                                             @RequestParam(required = false) String format,
                                             @RequestParam(required = false) String lang)
         throws SQLException, SolrServerException, IOException {
@@ -72,6 +75,13 @@ public class DownloadsReportController {
         String language = language(lang, request);
         if (language == null) {
             return error(HttpStatus.BAD_REQUEST, "lang must be pl or en");
+        }
+        DownloadsSeries.Interval every = null;
+        if (interval != null && !interval.isBlank()) {
+            every = DownloadsSeries.Interval.of(interval);
+            if (every == null) {
+                return error(HttpStatus.BAD_REQUEST, "interval must be day, week, month or year");
+            }
         }
         LocalDate today = LocalDate.now(DownloadsReportService.zone());
         DownloadsQuery query;
@@ -89,16 +99,19 @@ public class DownloadsReportController {
                 }
                 scopeObject = service.scope(context, scopeId);
                 if (scopeObject == null) {
-                    return error(HttpStatus.NOT_FOUND, "no community or collection " + scopeId);
+                    return error(HttpStatus.NOT_FOUND, "no community, collection or item " + scopeId);
                 }
-                scopeType = scopeObject instanceof org.dspace.content.Community ? "community" : "collection";
+                scopeType = DownloadsReportService.typeName(scopeObject);
             }
             query = new DownloadsQuery(start, end, scopeType, scopeId);
+            if (every != null) {
+                DownloadsSeries.validate(start, end, every);
+            }
         } catch (IllegalArgumentException e) {
             return error(HttpStatus.BAD_REQUEST, e.getMessage());
         }
 
-        DownloadsReport report = service.report(context, query, scopeObject, "true".equalsIgnoreCase(zero));
+        DownloadsReport report = service.report(context, query, scopeObject, "true".equalsIgnoreCase(zero), every);
         HttpHeaders headers = new HttpHeaders();
         headers.setCacheControl("no-store");
         if (fmt.equals("json")) {

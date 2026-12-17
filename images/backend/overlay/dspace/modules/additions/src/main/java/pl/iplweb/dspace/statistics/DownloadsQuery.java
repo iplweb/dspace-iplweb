@@ -22,8 +22,8 @@ import org.apache.solr.client.solrj.response.QueryResponse;
  * as DSpace's own TotalDownloads report counts them (StatisticsDataVisits:
  * views only, i.e. events without a statistics_type or with "view"; no bots
  * unless solr-statistics.query.filter.isBot is false), optionally within a
- * community or collection (owningComm / owningColl, which DSpace stores with
- * every event, ancestors included).
+ * community, collection or item (owningComm / owningColl / owningItem, which
+ * DSpace stores with every event, ancestors included).
  * <p>
  * One pivot facet owningItem → id gives every downloaded file with its item,
  * also for files and items deleted since.
@@ -38,7 +38,7 @@ public final class DownloadsQuery {
 
     public final LocalDate start;
     public final LocalDate end;
-    /** "community" or "collection", or null for the whole repository. */
+    /** "community", "collection" or "item", or null for the whole repository. */
     public final String scopeType;
     public final UUID scopeId;
 
@@ -50,8 +50,9 @@ public final class DownloadsQuery {
             throw new IllegalArgumentException("startDate is after endDate");
         }
         if ((scopeType == null) != (scopeId == null)
-            || scopeType != null && !scopeType.equals("community") && !scopeType.equals("collection")) {
-            throw new IllegalArgumentException("scope must be a community or a collection");
+            || scopeType != null && !scopeType.equals("community") && !scopeType.equals("collection")
+            && !scopeType.equals("item")) {
+            throw new IllegalArgumentException("scope must be a community, a collection or an item");
         }
         this.start = start;
         this.end = end;
@@ -85,6 +86,13 @@ public final class DownloadsQuery {
 
     /** The filter queries, in order. */
     List<String> filters(ZoneId zone, boolean filterBots) {
+        List<String> fq = filtersWithoutTime(filterBots);
+        fq.add(timeFilter(zone));
+        return fq;
+    }
+
+    /** The filter queries without the period: every counted download in scope. */
+    List<String> filtersWithoutTime(boolean filterBots) {
         List<String> fq = new ArrayList<>();
         fq.add("type:" + BITSTREAM);
         fq.add("bundleName:ORIGINAL");
@@ -93,9 +101,12 @@ public final class DownloadsQuery {
         if (filterBots) {
             fq.add("-isBot:true");
         }
-        fq.add(timeFilter(zone));
         if (scopeType != null) {
-            fq.add((scopeType.equals("community") ? "owningComm:" : "owningColl:") + scopeId);
+            fq.add(switch (scopeType) {
+                case "community" -> "owningComm:";
+                case "collection" -> "owningColl:";
+                default -> "owningItem:";
+            } + scopeId);
         }
         return fq;
     }
@@ -113,6 +124,35 @@ public final class DownloadsQuery {
         q.addFacetPivotField(PIVOT);
         q.set("facet.pivot.mincount", 1);
         return q;
+    }
+
+    /** The query of the series as well: the same pivot plus a range facet on the time. */
+    public SolrQuery solrQuery(ZoneId zone, boolean filterBots, DownloadsSeries.Interval interval) {
+        SolrQuery q = solrQuery(zone, filterBots);
+        if (interval != null) {
+            DownloadsSeries.addTo(q, start, end, interval, zone);
+        }
+        return q;
+    }
+
+    /** The earliest counted download in scope, whatever the period: one document, its time only. */
+    public SolrQuery firstQuery(boolean filterBots) {
+        SolrQuery q = new SolrQuery("*:*");
+        for (String fq : filtersWithoutTime(filterBots)) {
+            q.addFilterQuery(fq);
+        }
+        q.setRows(1);
+        q.setFields("time");
+        q.setSort("time", SolrQuery.ORDER.asc);
+        return q;
+    }
+
+    /** The day of the earliest download of {@link #firstQuery}'s answer in the zone, or null. */
+    public static LocalDate first(QueryResponse response, ZoneId zone) {
+        if (response.getResults() == null || response.getResults().isEmpty()) {
+            return null;
+        }
+        return DownloadsSeries.day(response.getResults().get(0).getFieldValue("time"), zone);
     }
 
     /** A downloaded file of the answer: its item (null when the event has none) and its count. */

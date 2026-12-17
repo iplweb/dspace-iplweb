@@ -18,8 +18,9 @@ format, downloads), the most downloaded first, as JSON or as a file for Excel
 | Parameter | Values | Default |
 |---|---|---|
 | `startDate`, `endDate` | `YYYY-MM-DD`, both included: whole days in the time zone of `TZ` (`Europe/Warsaw`; DSpace itself counts in UTC) | 1 January of this year, today |
-| `scope` | uuid of a community (with its sub-communities) or a collection | the whole repository |
+| `scope` | uuid of a community (with its sub-communities), a collection or an item (that item's files) | the whole repository |
 | `zero` | `true`: also the files of the items in scope with no download in the period | only downloaded files |
+| `interval` | `day`, `week`, `month`, `year`: also the downloads over time ([below](#downloads-over-time)) | none |
 | `format` | `json`, `csv`, `xlsx` | `json` |
 | `lang` | `pl`, `en`: header, sheet and file name of CSV and XLSX | from `Accept-Language`, else `en` |
 
@@ -31,7 +32,8 @@ A file or item deleted since keeps its row (name empty, `deleted: true`, "(usuni
 
 Answers: anonymous `401`, a user who is not a site administrator `403`
 (DSpace's usual error bodies); an invalid date, a start after the end or an
-unknown `format` / `lang` `400`, a `scope` that is no community or collection
+unknown `format` / `lang` / `interval`, or more than 1100 buckets of the
+interval `400`, a `scope` that is no community, collection or item
 `404`, both with a JSON body `{"status", "error", "message"}`.
 
 JSON:
@@ -41,10 +43,13 @@ JSON:
  "rows": [{"item": {"id": "…", "handle": "123456789/7", "title": "…", "url": "https://…/items/…"},
            "collection": "Monografie",
            "bitstream": {"id": "…", "name": "monografia.pdf", "format": "Adobe PDF", "deleted": false},
-           "downloads": 17}]}
+           "downloads": 17}],
+ "firstDownload": "2025-03-04"}
 ```
 
-`scope` is `{"id", "name", "type"}` (type `community` or `collection`) when given.
+`scope` is `{"id", "name", "type"}` (type `community`, `collection` or `item`) when given.
+`firstDownload` is the day of the earliest counted download in scope, whatever
+the period (`null` when there is none), so a page can offer "since the start".
 
 CSV: UTF-8 with a byte order mark, `;` between fields, CRLF line ends, so
 Excel with Polish regional settings opens it by double-click; a text cell
@@ -62,6 +67,29 @@ then the names from the database. Code: `images/backend/overlay/dspace/modules/a
 (query, report, CSV/XLSX, tested in the image build by
 `images/backend/test/DownloadsReportTest.java`) and the controller in
 `images/backend/overlay/dspace/modules/server/.../pl/iplweb/dspace/rest/statistics/`.
+
+### Downloads over time
+
+With `interval` the JSON also has `series`: one bucket per day, week (ISO,
+from Monday), month or year from `startDate` to `endDate`, buckets without
+downloads included, in the same time zone as the days:
+
+```json
+"series": [{"start": "2026-01-01", "downloads": 0}, {"start": "2026-01-05", "downloads": 4}]
+```
+
+A bucket's `start` is its first calendar day, or `startDate` for a first
+bucket that begins before the period (a week from Thursday 1 January starts
+there, the next one on Monday 5 January). The rows and total are those of
+the whole period, as without `interval`. XLSX gets a second sheet *Pobrania w
+czasie* / *Downloads over time* (start, downloads); CSV is unchanged. At most
+1100 buckets (e.g. days of three years): a longer period needs a longer
+interval. With `scope` = an item this gives the item's downloads over time.
+
+Counted in the same query as the rows: a range facet on the event time, with
+Solr's `TZ` set to the report's time zone (months and summer time follow the
+repository's calendar); `firstDownload` is one more query (the earliest event,
+same filters, no period).
 
 Limitation: a statistics core sharded by year (`usage-statistics.shardedByYear
 = true`, `dspace stats-util -s`) is not supported: only the current core is
