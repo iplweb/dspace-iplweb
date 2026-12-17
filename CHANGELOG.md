@@ -6,8 +6,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-17
+
 ### Added
 
+- dspace-plain-frontend 0.1.27 (was 0.1.26): the DSpace version in the
+  footer's DSpace link (below); the header search opens as a panel over the
+  page, in the form-field colours, with a hint about the `/` key.
 - **Versions in the footer** of the Angular frontend too, and the DSpace
   version in both: "oprogramowanie DSpace 10.2 copyright © 2002-… LYRASIS
   wraz z poprawkami dspace-iplweb 0.5.3" ("DSpace software 10.2 … with
