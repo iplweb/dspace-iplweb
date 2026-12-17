@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Build the DSpace controlled vocabulary of the National Library of Poland's
-descriptors (Deskryptory Biblioteki Narodowej, DBN) from data.bn.org.pl.
+"""Build the list of the National Library of Poland's descriptors (Deskryptory
+Biblioteki Narodowej, DBN) for DSpace's DbnAuthority, from data.bn.org.pl.
 
     dbn-vocabulary.py harvest [--cache DIR] [--kinds unknown,geography]
     dbn-vocabulary.py build   [--cache DIR] [--kinds ...] [-o dbn.tsv]
@@ -8,24 +8,25 @@ descriptors (Deskryptory Biblioteki Narodowej, DBN) from data.bn.org.pl.
 harvest  pages through the authority records of data.bn.org.pl's API
          (/api/institutions/authorities.json, 100 records a request, one
          request at a time in each of a few id slices, --workers slices side
-         by side) and keeps what the vocabulary needs, one JSON line a record,
+         by side) and keeps what the list needs, one JSON line a record,
          in <cache>/<kind>-<slice>.jsonl. Resumable: the address of the next
          page is kept in <cache>/<kind>-<slice>.next; an empty .next means the
          slice is complete. Kinds: unknown = subject (150) and form/genre
          (155) descriptors (the default), geography = geographic names (151,
-         about 68 000 more; left out of the built-in vocabulary: they double
-         its size and the time of a search).
+         about 68 000 more; left out of the built-in list: they double the
+         memory and the time of a search).
 build    writes the descriptors for pl.iplweb.dspace.authority.DbnIndex: a
          UTF-8 text file, one descriptor a line, tab-separated: BN record
          number (e.g. a0000001000001), heading, DBN domain (072, as the API
          names it), then the other forms of the heading ("see" references,
-         448/450/451/455), which search finds too. Deleted records and records marked for deletion (682 "do
-         usunięcia") are left out; other 682 notes ("zmienione z: …", the
-         earlier form of the heading; "do zmiany") keep the record.
+         448/450/451/455), which search finds too. Deleted records and
+         records marked for deletion (682 "do usunięcia") are left out; other
+         682 notes ("zmienione z: …", the earlier form of the heading; "do
+         zmiany") keep the record.
 
 The API was chosen over the dump authorities-all.marc (2.2 GB, all kinds of
 authority records) because the descriptors are a small part of it.
-BN publishes the data as open data (data.bn.org.pl).
+BN publishes the data under CC0 1.0 (https://data.bn.org.pl/databases).
 """
 import argparse
 import glob
