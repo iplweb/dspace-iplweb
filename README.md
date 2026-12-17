@@ -174,6 +174,14 @@ the unmodified upstream release tags, and everything below is added on top.
   ([docs/site.md](docs/site.md#temporarily-unavailable-page)).
 - **Statistics pages readable in every theme.** Standard DSpace paints white
   table rows under dark themes; here they follow the theme.
+- **File downloads in a period, for Excel** (Angular UI): *Administration →
+  File downloads* (`/statistics/downloads`, site administrators) lists the
+  downloads of every file of the repository, a community or a collection
+  between two dates, without robots, and saves them as XLSX or CSV; the
+  statistics pages link to it. Standard DSpace counts an item's downloads only
+  since the start and exports nothing. Reads a new backend endpoint
+  (`/api/iplweb/statistics/downloads`), an addition to the REST API; the
+  statistics data are unchanged ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
 - **Statistics with a world map** (dspace-plain): countries coloured by their
   views on the statistics of items, collections, communities and the whole
   repository, drawn on the server (no external map service); months and

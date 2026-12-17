@@ -101,6 +101,14 @@ COPY citation/build.js /tmp/citation/build.js
 COPY citation/assets/ /tmp/citation/assets/
 COPY citation/i18n/ /tmp/citation/i18n/
 RUN node /tmp/citation/build.js /app
+# File downloads report (docs/statistics-downloads.md; code in overlay
+# src/app/iplweb-statistics-downloads): /statistics/downloads for site
+# administrators (downloads of every file in a period, XLSX and CSV from the
+# backend's /api/iplweb/statistics/downloads), its admin menu entry, the link
+# on the statistics pages, and its translations (statistics-downloads/build.js).
+COPY statistics-downloads/build.js /tmp/statistics-downloads/build.js
+COPY statistics-downloads/i18n/ /tmp/statistics-downloads/i18n/
+RUN node /tmp/statistics-downloads/build.js /app
 # Optional error reporting to Sentry/GlitchTip (docs/error-reporting.md; code in
 # overlay src/app/iplweb-error-reporting; @sentry/angular is installed above):
 # the error handler and SSR hooks in upstream files, and the SSR instrumentation
