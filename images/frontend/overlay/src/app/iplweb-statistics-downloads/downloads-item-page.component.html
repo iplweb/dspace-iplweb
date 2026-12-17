@@ -1,0 +1,158 @@
+<div class="container iplweb-statistics-downloads iplweb-downloads-item">
+  <p class="text-muted mb-1">{{ 'iplweb.statistics-downloads.item.title' | translate }}</p>
+  <h1 class="h2">{{ item?.name || uuid }}</h1>
+  @if (uuid) {
+    <p><a [routerLink]="'/items/' + uuid"><i class="fas fa-external-link-alt" aria-hidden="true"></i>
+      {{ 'iplweb.statistics-downloads.item.open' | translate }}</a></p>
+  }
+
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3" role="group"
+       [attr.aria-label]="'iplweb.statistics-downloads.item.presets' | translate">
+    @for (p of presets; track p) {
+      <a class="btn btn-sm" [class.btn-primary]="activePreset() === p" [class.btn-outline-primary]="activePreset() !== p"
+         [routerLink]="[]" [queryParams]="presetParams(p)" [attr.aria-current]="activePreset() === p ? 'true' : null">
+        {{ 'iplweb.statistics-downloads.preset.' + p | translate }}</a>
+    }
+  </div>
+
+  <form class="downloads-form" (ngSubmit)="submit()" novalidate>
+    <div class="row g-3 align-items-end">
+      <div class="col-sm-5 col-lg-3">
+        <label class="form-label" for="item-from">{{ 'iplweb.statistics-downloads.from' | translate }}</label>
+        <input id="item-from" class="form-control" type="date" name="from" required [(ngModel)]="form.startDate"
+               [attr.aria-invalid]="formError ? 'true' : null" [attr.aria-describedby]="formError ? 'item-form-error' : null">
+      </div>
+      <div class="col-sm-5 col-lg-3">
+        <label class="form-label" for="item-to">{{ 'iplweb.statistics-downloads.to' | translate }}</label>
+        <input id="item-to" class="form-control" type="date" name="to" required [(ngModel)]="form.endDate"
+               [attr.aria-invalid]="formError ? 'true' : null" [attr.aria-describedby]="formError ? 'item-form-error' : null">
+      </div>
+      <div class="col-sm-2 col-lg-2">
+        <button type="submit" class="btn btn-primary">{{ 'iplweb.statistics-downloads.show' | translate }}</button>
+      </div>
+    </div>
+    @if (formError) {
+      <p id="item-form-error" class="alert alert-danger mt-3" role="alert">
+        {{ 'iplweb.statistics-downloads.error.' + formError | translate }}
+      </p>
+    }
+  </form>
+
+  <div aria-live="polite">
+    @if (loading) {
+      <p class="mt-4">{{ 'iplweb.statistics-downloads.loading' | translate }}</p>
+    }
+    @if (error) {
+      <div class="alert alert-danger mt-4" role="alert">
+        {{ 'iplweb.statistics-downloads.error.' + error | translate }}
+        @if (errorDetail) {
+          <br><span>{{ errorDetail }}</span>
+        }
+      </div>
+    }
+  </div>
+
+  @if (report && shown) {
+    <section class="mt-4" aria-labelledby="item-summary">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 id="item-summary" class="h4 mb-0">
+          {{ 'iplweb.statistics-downloads.item.summary' | translate: { period: periodLabel(), total: report.total.toLocaleString(lang) } }}
+        </h2>
+        <div class="btn-group" role="group" [attr.aria-label]="'iplweb.statistics-downloads.export' | translate">
+          <button type="button" class="btn btn-outline-primary" (click)="download('xlsx')" [disabled]="exporting !== null">
+            <i class="fas fa-file-excel" aria-hidden="true"></i>
+            {{ (exporting === 'xlsx' ? 'iplweb.statistics-downloads.exporting' : 'iplweb.statistics-downloads.xlsx') | translate }}
+          </button>
+          <button type="button" class="btn btn-outline-primary" (click)="download('csv')" [disabled]="exporting !== null">
+            <i class="fas fa-file-csv" aria-hidden="true"></i>
+            {{ (exporting === 'csv' ? 'iplweb.statistics-downloads.exporting' : 'iplweb.statistics-downloads.csv') | translate }}
+          </button>
+        </div>
+      </div>
+      @if (exportError) {
+        <p class="alert alert-danger" role="alert">{{ 'iplweb.statistics-downloads.error.' + exportError | translate }}</p>
+      }
+
+      @if (bars.length) {
+        <figure class="downloads-chart mt-3">
+          <figcaption class="mb-2">
+            {{ 'iplweb.statistics-downloads.chart.' + interval | translate }}
+          </figcaption>
+          <svg [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height" role="img"
+               [attr.aria-label]="('iplweb.statistics-downloads.chart.' + interval | translate) + ', ' + periodLabel() + ': ' + report.total.toLocaleString(lang)">
+            @for (line of axis(); track line.y) {
+              <line class="axis" [attr.x1]="chart.left" [attr.x2]="chart.width" [attr.y1]="line.y" [attr.y2]="line.y"></line>
+              <text class="axis-label" [attr.x]="chart.left - 6" [attr.y]="line.y + 4" text-anchor="end">{{ line.value.toLocaleString(lang) }}</text>
+            }
+            <g [attr.transform]="'translate(' + chart.left + ',' + chart.top + ')'">
+              @for (bar of bars; track bar.start) {
+                <rect class="bar" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height">
+                  <title>{{ bar.label }}: {{ bar.downloads.toLocaleString(lang) }}</title>
+                </rect>
+                @if (bar.tick) {
+                  <text class="axis-label" [attr.x]="bar.x + bar.width / 2"
+                        [attr.y]="chart.height - chart.top - chart.bottom + 18" text-anchor="middle">{{ bar.tick }}</text>
+                }
+              }
+            </g>
+          </svg>
+          <details class="mt-2">
+            <summary>{{ 'iplweb.statistics-downloads.chart.data' | translate }}</summary>
+            <table class="table table-sm table-striped w-auto mt-2">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'iplweb.statistics-downloads.chart.bucket.' + interval | translate }}</th>
+                  <th scope="col" class="text-end">{{ 'iplweb.statistics-downloads.col.downloads' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (bar of bars; track bar.start) {
+                  <tr><td>{{ bar.label }}</td><td class="text-end">{{ bar.downloads.toLocaleString(lang) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </details>
+        </figure>
+      }
+
+      <h2 class="h5 mt-4">{{ 'iplweb.statistics-downloads.item.files' | translate }}</h2>
+      @if (report.rows.length) {
+        <div class="table-responsive">
+          <table class="table table-striped downloads-table w-auto">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'iplweb.statistics-downloads.col.file' | translate }}</th>
+                <th scope="col">{{ 'iplweb.statistics-downloads.col.format' | translate }}</th>
+                <th scope="col" class="text-end">{{ 'iplweb.statistics-downloads.col.downloads' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of report.rows; track row.bitstream.id) {
+                <tr>
+                  <td class="file-name">
+                    {{ row.bitstream.name || row.bitstream.id }}
+                    @if (row.bitstream.deleted) {
+                      <span class="text-muted">({{ 'iplweb.statistics-downloads.deleted' | translate }})</span>
+                    }
+                  </td>
+                  <td class="text-nowrap">{{ row.bitstream.format }}</td>
+                  <td class="text-end">{{ row.downloads.toLocaleString(lang) }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="2">{{ 'iplweb.statistics-downloads.total' | translate }}</th>
+                <td class="text-end fw-bold">{{ report.total.toLocaleString(lang) }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      } @else {
+        <p>{{ 'iplweb.statistics-downloads.item.no-files' | translate }}</p>
+      }
+    </section>
+  }
+
+  <p class="mt-4"><a routerLink="/statistics/downloads" [queryParams]="backParams()">{{ 'iplweb.statistics-downloads.item.back' | translate }}</a></p>
+</div>

@@ -1,18 +1,63 @@
 // dspace-iplweb file downloads report: layout only; colours come from the
-// theme (Bootstrap's form, button and table rules, which the appearance
-// designer's palettes set in light and dark mode).
+// theme (Bootstrap's form, button, table and pagination rules, which the
+// appearance designer's palettes set in light and dark mode).
 .downloads-table {
   td,
   th {
     vertical-align: top;
   }
 
-  td:nth-child(3) {
-    overflow-wrap: anywhere;
-  }
-
   tfoot th,
   tfoot td {
     border-top-width: 2px;
   }
+}
+
+// Wide screens: fixed columns, the title at most 40 % of the table and every
+// long text cut with "…" (the whole text in its title attribute and for
+// screen readers). Narrow screens: the table scrolls and texts wrap.
+@media (min-width: 768px) {
+  .downloads-table {
+    table-layout: fixed;
+    width: 100%;
+
+    .col-item { width: 40%; }
+    .col-collection { width: 18%; }
+    .col-file { width: 22%; }
+    .col-format { width: 10%; }
+    .col-downloads { width: 10%; }
+
+    .cut-text {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cell-item {
+      display: flex;
+      align-items: baseline;
+      gap: 0.4rem;
+      min-width: 0;
+
+      .cut-text {
+        min-width: 0;
+      }
+    }
+  }
+}
+
+@media (max-width: 767.98px) {
+  .downloads-table {
+    min-width: 40rem;
+
+    .cut-text {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.item-open {
+  flex: none;
+  font-size: 0.85em;
 }

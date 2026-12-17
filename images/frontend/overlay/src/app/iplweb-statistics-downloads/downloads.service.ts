@@ -29,6 +29,7 @@ import {
   DownloadsQuery,
   DownloadsReport,
   downloadsUrl,
+  Interval,
   errorKey,
   exportName,
   filenameFromDisposition,
@@ -42,6 +43,15 @@ export class DownloadsError extends Error {
   constructor(public readonly key: string, public readonly detail: string | null = null) {
     super(key);
   }
+}
+
+/** The item of an item's downloads page. */
+export interface DownloadsItem {
+  id: string;
+  name: string;
+  /** YYYY-MM-DD or null */
+  accessioned: string | null;
+  handle: string | null;
 }
 
 /** A file to save: the server's name and the bytes. */
@@ -64,8 +74,8 @@ export class DownloadsService {
   }
 
   /** The report as the page shows it. */
-  report$(query: DownloadsQuery, lang: string): Observable<DownloadsReport> {
-    return this.http.get<unknown>(downloadsUrl(this.api, query, 'json', lang)).pipe(
+  report$(query: DownloadsQuery, lang: string, interval: Interval | null = null): Observable<DownloadsReport> {
+    return this.http.get<unknown>(downloadsUrl(this.api, query, 'json', lang, interval)).pipe(
       catchError((e: unknown) => throwError(() => this.failure(e))),
       map((body) => {
         const report = parseReport(body);
@@ -85,6 +95,27 @@ export class DownloadsService {
         name: filenameFromDisposition(response.headers.get('Content-Disposition'), exportName(query, format)),
         blob: response.body ?? new Blob([]),
       })),
+    );
+  }
+
+  /**
+   * The item of an item's page: its name, the day it was added
+   * (dc.date.accessioned, the start of "since the start" without downloads)
+   * and its page's address.
+   */
+  item$(uuid: string): Observable<DownloadsItem> {
+    return this.http.get<any>(`${this.api}/core/items/${uuid}`).pipe(
+      catchError((e: unknown) => throwError(() => (e instanceof HttpErrorResponse && e.status === 404
+        ? new DownloadsError('item') : this.failure(e)))),
+      map((body) => {
+        const accessioned = body?.metadata?.['dc.date.accessioned']?.[0]?.value;
+        return {
+          id: uuid,
+          name: typeof body?.name === 'string' ? body.name : uuid,
+          accessioned: typeof accessioned === 'string' && /^\d{4}-\d{2}-\d{2}/.test(accessioned) ? accessioned.slice(0, 10) : null,
+          handle: typeof body?.handle === 'string' ? body.handle : null,
+        };
+      }),
     );
   }
 
@@ -108,6 +139,18 @@ export class DownloadsService {
     return forkJoin([read('community', 'communities'), read('collection', 'collections')]).pipe(
       map(([communities, collections]) => communities.concat(collections)),
     );
+  }
+
+  /** Saves a file in the browser under its name (a temporary link to the blob). */
+  save(file: DownloadsFile): void {
+    const url = URL.createObjectURL(file.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   private failure(e: unknown): DownloadsError {
