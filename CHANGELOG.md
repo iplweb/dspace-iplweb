@@ -4,16 +4,26 @@ One version for the whole stack; every image of a release is tagged
 `<version>-dspace<DSpace version>`. The section of a version becomes the notes of
 its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
-## [Unreleased]
+## [0.5.4] - 2026-12-17
 
 ### Added
 
-- dspace-plain-frontend 0.1.28 (was 0.1.27): in the covers and cards views of
-  search results a community or collection without a logo is a sheet of its
-  own (primary colour, the home page cards' icon from `site/portal.json`,
-  name, item count) instead of a book's generated title page.
+- dspace-plain-frontend 0.1.31 (was 0.1.27):
+  - in the covers and cards views of search results a community or collection
+    without a logo is a sheet of its own (primary colour, the home page cards'
+    icon from `site/portal.json`, name, item count) instead of a book's
+    generated title page (0.1.28);
+  - an accessibility panel: light/dark, high contrast, text size, reading aids
+    (0.1.29);
+  - an uncaught error shows the site's error page instead of the bare
+    "Internal error" (0.1.30);
+  - the news editor keeps hidden items in `dspace.cms.news-hidden` (0.1.31,
+    see *Fixed* below).
 
 ### Fixed
+
+- dspace-plain-frontend 0.1.29: the item page's `citation_pdf_url` (Google
+  Scholar) only names a PDF anyone can download.
 
 - **Hidden news items were public** (security). "Hidden (only administrators
   see it)" kept an item off the pages, but it stayed in the public Site field
