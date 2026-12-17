@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.apache.poi.ss.usermodel.CellType;
@@ -31,6 +32,8 @@ import org.apache.solr.client.solrj.response.PivotField;
 import pl.iplweb.dspace.statistics.DownloadsExport;
 import pl.iplweb.dspace.statistics.DownloadsQuery;
 import pl.iplweb.dspace.statistics.DownloadsReport;
+import pl.iplweb.dspace.statistics.DownloadsSeries;
+import pl.iplweb.dspace.statistics.DownloadsSeries.Interval;
 
 public class DownloadsReportTest {
 
@@ -51,6 +54,7 @@ public class DownloadsReportTest {
         json();
         csv();
         xlsx();
+        series();
         System.out.println("DownloadsReportTest: " + checks + " checks passed");
     }
 
@@ -96,8 +100,18 @@ public class DownloadsReportTest {
 
         throwsIllegal(() -> new DownloadsQuery(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1), null, null),
             "start after end");
-        throwsIllegal(() -> new DownloadsQuery(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1), "item", COLL),
+        throwsIllegal(() -> new DownloadsQuery(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1), "bitstream", COLL),
             "scope of another type");
+        var item = new DownloadsQuery(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2), "item", ITEM_A);
+        check(Arrays.asList(item.solrQuery(ZoneId.of("UTC"), true).getFilterQueries()).contains("owningItem:" + ITEM_A),
+            "item scope");
+        SolrQuery first = item.firstQuery(true);
+        List<String> ffq = Arrays.asList(first.getFilterQueries());
+        check(ffq.contains("owningItem:" + ITEM_A) && ffq.contains("-isBot:true") && ffq.contains("type:0")
+            && ffq.stream().noneMatch(f -> f.startsWith("time:")), "first download: same filters, any time: " + ffq);
+        check("1".equals(first.get("rows")) && "time asc".equals(first.get("sort")) && "time".equals(first.get("fl")),
+            "first download: the earliest event's time only");
+        check(item.solrQuery(ZoneId.of("UTC"), true, null).get("facet.range") == null, "no interval: no range facet");
         throwsIllegal(() -> new DownloadsQuery(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1), "community", null),
             "scope type without id");
         new DownloadsQuery(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1), null, null);
@@ -178,7 +192,13 @@ public class DownloadsReportTest {
         var scoped = new DownloadsReport(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 1),
             new DownloadsReport.Scope(COLL, "Monografie", "collection"), List.of());
         check(scoped.json().equals("{\"startDate\":\"2026-01-01\",\"endDate\":\"2026-01-01\",\"scope\":{\"id\":\""
-            + COLL + "\",\"name\":\"Monografie\",\"type\":\"collection\"},\"total\":0,\"rows\":[]}"), "scope, no rows");
+            + COLL + "\",\"name\":\"Monografie\",\"type\":\"collection\"},\"total\":0,\"rows\":[],"
+            + "\"firstDownload\":null}"), "scope, no rows, no series key: " + scoped.json());
+        var timed = new DownloadsReport(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2), null, List.of(),
+            List.of(new DownloadsSeries.Bucket(LocalDate.of(2026, 1, 1), 2), new DownloadsSeries.Bucket(LocalDate.of(2026, 1, 2), 0)),
+            LocalDate.of(2025, 5, 6));
+        check(timed.json().endsWith("\"rows\":[],\"firstDownload\":\"2025-05-06\",\"series\":[{\"start\":\"2026-01-01\","
+            + "\"downloads\":2},{\"start\":\"2026-01-02\",\"downloads\":0}]}"), "series and first download: " + timed.json());
     }
 
     static void csv() {
@@ -234,6 +254,56 @@ public class DownloadsReportTest {
             Sheet s = wb.getSheetAt(0);
             check(wb.getSheetName(0).equals("Downloads") && s.getRow(1).getCell(0).getStringCellValue().equals("Total")
                 && s.getRow(1).getCell(5).getNumericCellValue() == 0, "empty report: header and a zero total");
+        }
+    }
+
+    static void series() throws Exception {
+        check(Interval.of("Month") == Interval.MONTH && Interval.of(" week ") == Interval.WEEK
+            && Interval.of("quarter") == null && Interval.of(null) == null, "interval names");
+        // weeks: ISO, from Monday; the first bucket is partial
+        List<LocalDate> weeks = DownloadsSeries.bucketStarts(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 12),
+            Interval.WEEK);
+        check(weeks.equals(List.of(LocalDate.of(2025, 12, 29), LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 12))),
+            "week starts: " + weeks);
+        var filled = DownloadsSeries.buckets(Map.of(LocalDate.of(2026, 1, 5), 4L), LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 1, 12), Interval.WEEK);
+        check(filled.equals(List.of(new DownloadsSeries.Bucket(LocalDate.of(2026, 1, 1), 0),
+            new DownloadsSeries.Bucket(LocalDate.of(2026, 1, 5), 4), new DownloadsSeries.Bucket(LocalDate.of(2026, 1, 12), 0))),
+            "zeros kept, first start clipped to the period: " + filled);
+        check(DownloadsSeries.bucketStarts(LocalDate.of(2025, 11, 15), LocalDate.of(2026, 2, 1), Interval.MONTH)
+            .equals(List.of(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 2, 1))), "months");
+        check(DownloadsSeries.bucketStarts(LocalDate.of(2019, 6, 1), LocalDate.of(2026, 1, 1), Interval.YEAR).size() == 8,
+            "years");
+        check(DownloadsSeries.bucketStarts(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), Interval.DAY).size() == 31,
+            "days");
+        throwsIllegal(() -> DownloadsSeries.validate(LocalDate.of(2020, 1, 1), LocalDate.of(2026, 1, 1), Interval.DAY),
+            "too many days");
+        DownloadsSeries.validate(LocalDate.of(2000, 1, 1), LocalDate.of(2026, 1, 1), Interval.MONTH);
+        checks++; // 26 years of months fit
+        // Solr's bucket keys are instants: midnight in Warsaw is the previous day in UTC
+        ZoneId warsaw = ZoneId.of("Europe/Warsaw");
+        check(DownloadsSeries.day("2025-12-31T23:00:00Z", warsaw).equals(LocalDate.of(2026, 1, 1)), "key in the zone");
+        check(DownloadsSeries.day(java.util.Date.from(java.time.Instant.parse("2026-06-30T22:00:00Z")), warsaw)
+            .equals(LocalDate.of(2026, 7, 1)), "Date key, summer time");
+        check(DownloadsSeries.day("before", warsaw) == null, "not an instant");
+        var q = new DownloadsQuery(LocalDate.of(2026, 1, 15), LocalDate.of(2026, 3, 31), null, null)
+            .solrQuery(warsaw, true, Interval.MONTH);
+        check("time".equals(q.get("facet.range")) && "2025-12-31T23:00:00Z".equals(q.get("f.time.facet.range.start"))
+            && "2026-03-31T22:00:00Z".equals(q.get("f.time.facet.range.end"))
+            && "+1MONTH".equals(q.get("f.time.facet.range.gap")) && "Europe/Warsaw".equals(q.get("TZ"))
+            && "owningItem,id".equals(q.get("facet.pivot")), "range facet from the month's start, in the zone: " + q);
+        var withSeries = new DownloadsReport(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), null, List.of(),
+            List.of(new DownloadsSeries.Bucket(LocalDate.of(2026, 1, 1), 3)), null);
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(DownloadsExport.xlsx(withSeries, "pl")))) {
+            check(wb.getNumberOfSheets() == 2 && wb.getSheetName(1).equals("Pobrania w czasie"), "second sheet");
+            Sheet t = wb.getSheetAt(1);
+            check(t.getRow(0).getCell(0).getStringCellValue().equals("Od")
+                && t.getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate().equals(LocalDate.of(2026, 1, 1))
+                && t.getRow(1).getCell(1).getNumericCellValue() == 3, "bucket rows: date and downloads");
+        }
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(DownloadsExport.xlsx(withSeries, "en")))) {
+            check(wb.getSheetName(1).equals("Downloads over time"), "English second sheet");
         }
     }
 }

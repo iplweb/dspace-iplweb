@@ -6,6 +6,7 @@ package pl.iplweb.dspace.statistics;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrServerException;
+import org.apache.solr.client.solrj.response.QueryResponse;
 import org.dspace.content.Bitstream;
 import org.dspace.content.Bundle;
 import org.dspace.content.Collection;
@@ -59,16 +61,27 @@ public class DownloadsReportService {
     private final CommunityService communityService = ContentServiceFactory.getInstance().getCommunityService();
     private final ConfigurationService config = DSpaceServicesFactory.getInstance().getConfigurationService();
 
-    /** The community or collection of an id, or null when there is none. */
+    /** The community, collection or item of an id, or null when there is none. */
     public DSpaceObject scope(Context context, UUID id) throws SQLException {
         Community community = communityService.find(context, id);
         if (community != null) {
             return community;
         }
-        return collectionService.find(context, id);
+        Collection collection = collectionService.find(context, id);
+        if (collection != null) {
+            return collection;
+        }
+        return itemService.find(context, id);
     }
 
     public DownloadsReport report(Context context, DownloadsQuery query, DSpaceObject scope, boolean zeros)
+        throws SQLException, SolrServerException, IOException {
+        return report(context, query, scope, zeros, null);
+    }
+
+    /** The report; with an interval also its downloads over time. */
+    public DownloadsReport report(Context context, DownloadsQuery query, DSpaceObject scope, boolean zeros,
+                                  DownloadsSeries.Interval interval)
         throws SQLException, SolrServerException, IOException {
         if (config.getBooleanProperty("usage-statistics.shardedByYear", false)) {
             log.warn("downloads report: usage-statistics.shardedByYear is on; only the current statistics core "
@@ -80,8 +93,12 @@ public class DownloadsReportService {
             throw new IOException("statistics core not available (solr-statistics.server)");
         }
         boolean filterBots = config.getBooleanProperty("solr-statistics.query.filter.isBot", true);
-        List<DownloadsQuery.Count> counts =
-            DownloadsQuery.counts(solr.query(query.solrQuery(zone(), filterBots)));
+        ZoneId zone = zone();
+        QueryResponse answer = solr.query(query.solrQuery(zone, filterBots, interval));
+        List<DownloadsQuery.Count> counts = DownloadsQuery.counts(answer);
+        List<DownloadsSeries.Bucket> series = interval == null ? null
+            : DownloadsSeries.fromSolr(answer, query.start, query.end, interval, zone);
+        LocalDate first = DownloadsQuery.first(solr.query(query.firstQuery(filterBots)), zone);
 
         String ui = config.getProperty("dspace.ui.url", "").replaceAll("/+$", "");
         Map<UUID, Item> items = new HashMap<>();
@@ -111,8 +128,17 @@ public class DownloadsReportService {
             }
         }
         DownloadsReport.Scope s = scope == null ? null : new DownloadsReport.Scope(scope.getID(), scope.getName(),
-            scope.getType() == Constants.COMMUNITY ? "community" : "collection");
-        return new DownloadsReport(query.start, query.end, s, rows);
+            typeName(scope));
+        return new DownloadsReport(query.start, query.end, s, rows, series, first);
+    }
+
+    /** "community", "collection" or "item". */
+    public static String typeName(DSpaceObject scope) {
+        return switch (scope.getType()) {
+            case Constants.COMMUNITY -> "community";
+            case Constants.COLLECTION -> "collection";
+            default -> "item";
+        };
     }
 
     /**
@@ -155,13 +181,19 @@ public class DownloadsReportService {
             gone, downloads);
     }
 
-    /** The archived items of the scope: the whole repository, a collection, or the collections below a community. */
+    /**
+     * The archived items of the scope: the whole repository, a collection, the
+     * collections below a community, or the item itself.
+     */
     private Iterator<Item> itemsOf(Context context, DSpaceObject scope) throws SQLException {
         if (scope == null) {
             return itemService.findAll(context);
         }
         if (scope instanceof Collection collection) {
             return itemService.findByCollection(context, collection);
+        }
+        if (scope instanceof Item item) {
+            return List.of(item).iterator();
         }
         // a community: its collections and those of its subcommunities; an item mapped into several once
         Map<UUID, Item> items = new LinkedHashMap<>();

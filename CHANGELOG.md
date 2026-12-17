@@ -6,6 +6,16 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **Downloads over time** in `GET /api/iplweb/statistics/downloads`:
+  `interval=day|week|month|year` adds `series` (one bucket per interval of
+  the period, zeros included) to the JSON and a second sheet to the XLSX;
+  `scope` may also be an item; `firstDownload` gives the earliest counted
+  download in scope ([docs/statistics.md](docs/statistics.md#downloads-over-time)).
+  Answers without the new parameters are unchanged apart from the added
+  `firstDownload` field.
+
 ## [0.5.5] - 2026-12-17
 
 ### Added
