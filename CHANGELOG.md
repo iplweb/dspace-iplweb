@@ -6,7 +6,7 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
-## [0.5.7] - 2026-12-17
+## [0.5.7] - 2026-12-18
 
 ### Added
 
