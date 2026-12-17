@@ -54,6 +54,7 @@ nav:
       - Share button: share.md
       - Follow and RSS: follow.md
       - Usage statistics: statistics.md
+      - File downloads in a period: statistics-downloads.md
   - Installation and configuration:
       - Installation: installation.md
       - Configuration: configuration.md

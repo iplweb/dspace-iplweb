@@ -185,14 +185,18 @@ the unmodified upstream release tags, and everything below is added on top.
   upstream's reports do not give for the Site) and only the most viewed items
   visitors can find (no withdrawn or non-discoverable ones). No change to the
   REST API or the statistics data.
-- **File downloads for a chosen period, to Excel** (backend, in development;
-  pages in both web interfaces to follow): site administrators get every
-  file's downloads between two dates, for the whole repository, a community
-  or a collection, the most downloaded first, as XLSX or CSV for Excel or as
-  JSON (`GET /api/iplweb/statistics/downloads`). Standard DSpace only gives
-  one item's downloads since the repository started, with no export. Counted
-  as DSpace's own report counts them (ORIGINAL files, no bots), from the same
-  statistics data ([docs/statistics.md](docs/statistics.md)).
+- **File downloads in a period, for Excel** (both web interfaces):
+  *Administration → File downloads* (`/statistics/downloads`, site
+  administrators; the statistics pages link to it) lists the downloads of
+  every file of the repository, a community or a collection between two
+  dates, the most downloaded first, without robots, and saves them as XLSX or
+  CSV. Standard DSpace counts an item's downloads only since the start and
+  exports nothing. Counted as DSpace's own report counts them (ORIGINAL files,
+  no bots), from the same statistics data, by a new backend endpoint
+  (`GET /api/iplweb/statistics/downloads`, also JSON), an addition to the REST
+  API ([docs/statistics.md](docs/statistics.md),
+  [docs/statistics-downloads.md](docs/statistics-downloads.md)). dspace-plain
+  from 0.1.32.
 - **Quick search** from any page: press `/` or click the magnifier. A dialog
   shows the best matches as you type, grouped into publications, authors,
   communities and collections, and subjects. It works from the keyboard and on

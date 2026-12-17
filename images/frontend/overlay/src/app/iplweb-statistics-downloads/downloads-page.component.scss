@@ -1,0 +1,18 @@
+// dspace-iplweb file downloads report: layout only; colours come from the
+// theme (Bootstrap's form, button and table rules, which the appearance
+// designer's palettes set in light and dark mode).
+.downloads-table {
+  td,
+  th {
+    vertical-align: top;
+  }
+
+  td:nth-child(3) {
+    overflow-wrap: anywhere;
+  }
+
+  tfoot th,
+  tfoot td {
+    border-top-width: 2px;
+  }
+}
