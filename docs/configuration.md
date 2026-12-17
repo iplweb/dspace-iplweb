@@ -368,7 +368,7 @@ their content, with a "request a copy" button). With it on:
   ends) gets its text at the next filter-media run, which checks every file
   without text each night; until then the item is found by its metadata only.
   To have it at once, run *filter-media* in the panel (*Run Now*), or
-  `docker compose exec cron dspace filter-media -i <handle>`.
+  `docker compose exec -T cron /dspace/bin/dspace filter-media -i <handle>`.
 
 The `.env` line, then `make up` (recreates backend and cron):
 
@@ -377,7 +377,7 @@ TEXT_EXTRACTION_PUBLIC_ONLY=true
 ```
 
 To see what the task would do without changing anything:
-`docker compose exec cron dspace dsrun pl.iplweb.dspace.mediafilter.DerivativeAccessSync --dry-run`
+`docker compose exec -T cron /dspace/bin/dspace dsrun pl.iplweb.dspace.mediafilter.DerivativeAccessSync --dry-run`
 (`--all` checks every archived item instead of only those the database query
 picks, `--verbose` also lists derivatives already in step). Its log in the
 Cronicle panel names each item, file and change, then a summary
