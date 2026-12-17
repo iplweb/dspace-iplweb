@@ -6,6 +6,25 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-17
+
+### Added
+
+- **Descriptors of the National Library of Poland (DBN)** in the submission
+  form: `SUBJECT_DBN=true` (off by default) adds `dc.subject.dbn` right after
+  the subject keywords, suggesting the descriptors of the BN catalogue (about
+  103 000 subject, form/genre and chronological ones, from data.bn.org.pl,
+  CC0) best match first, also by the other forms of a heading and without
+  Polish letters, and taking only those. The authors' free keywords stay as
+  they are. The heading is stored without an authority key, so the *Subject*
+  filter, the subject browse and OAI-PMH see it as any `dc.subject.*`: one more
+  registry field, no schema change, no reindex. The list is refreshed with
+  `scripts/dbn-vocabulary.py`
+  ([docs/site.md](docs/site.md#descriptors-of-the-national-library-dbn)).
+- dspace-plain-frontend 0.1.34 (was 0.1.33): the item page shows the
+  descriptors in a row *Deskryptory BN* under the keywords, each a link to the
+  search by subject, and `citation_keywords` lists them after the keywords.
+
 ## [0.5.6] - 2026-12-17
 
 ### Added
