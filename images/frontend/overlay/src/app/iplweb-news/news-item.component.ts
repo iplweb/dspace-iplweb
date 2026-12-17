@@ -1,7 +1,9 @@
 // dspace-iplweb news: /news/<slug>, one item. Its language does not matter
 // here (a shared link works in every UI language); hidden items are shown to
 // administrators only (with a notice), to others as "not found" (HTTP 404
-// from the SSR server).
+// from the SSR server). Visitors' Site object has no hidden items at all
+// (dspace.cms.news-hidden is for administrators only); an administrator whose
+// cached Site was read before logging in gets a fresh copy.
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -21,6 +23,7 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 import {
+  catchError,
   combineLatest,
   filter,
   map,
@@ -81,14 +84,34 @@ export class NewsItemComponent implements OnInit, OnDestroy {
     const slug$ = this.route.paramMap.pipe(map((params) => params.get('slug') ?? ''));
     this.view$ = combineLatest([slug$, this.newsService.all$(), this.newsService.language$()]).pipe(
       switchMap(([slug, items, lang]) => {
-        const item = items.find((i) => i.slug === slug);
-        if (!item) {
-          return of(null);
+        const toView = (item: NewsItem): ItemView => ({
+          item, html: sanitizeNewsHtml(item.html), date: formatNewsDate(item.date, lang),
+        });
+        const found = items.find((i) => i.slug === slug);
+        if (found && !found.hidden) {
+          return of(toView(found));
         }
-        const view = { item, html: sanitizeNewsHtml(item.html), date: formatNewsDate(item.date, lang) };
-        return item.hidden
-          ? this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(map((admin) => (admin ? view : null)))
-          : of(view);
+        return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
+          switchMap((admin) => {
+            if (!admin) {
+              return of(null);
+            }
+            if (found) {
+              return of(toView(found));
+            }
+            // a hidden item is only in a Site object read as an administrator
+            return this.newsService.freshSite$().pipe(
+              map((site) => {
+                const item = this.newsService.parse(site).items.find((i) => i.slug === slug);
+                return item ? toView(item) : null;
+              }),
+              catchError((e: unknown) => {
+                console.error('Cannot load the news', e);
+                return of(null);
+              }),
+            );
+          }),
+        );
       }),
       tap((view) => {
         if (view === null) {

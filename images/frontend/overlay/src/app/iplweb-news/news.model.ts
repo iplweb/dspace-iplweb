@@ -3,12 +3,18 @@
 // ordering, excerpts, slugs), so it runs the same in the browser, in the SSR
 // server and in the unit tests (images/frontend/news/test).
 //
-// Storage: the repeatable Site metadata field "dspace.cms.news", one value per
+// Storage: the repeatable Site metadata fields "dspace.cms.news" (items
+// visitors may see) and "dspace.cms.news-hidden" (hidden items), one value per
 // news item, each value a JSON object (NewsItem), stored without a metadata
-// language (the item's own "lang" says which UI language shows it). The Site
-// object is sent with every page, hence the size limits below.
+// language (the item's own "lang" says which UI language shows it). The
+// backend hides the second field from everyone but site administrators
+// (metadata.hide.dspace.cms.news-hidden), so a hidden item is not in the
+// REST answers visitors get. The Site object is sent with every page, hence
+// the size limits below.
 
 export const NEWS_FIELD = 'dspace.cms.news';
+/** Hidden items: readable only by site administrators (docs/news.md#storage). */
+export const NEWS_HIDDEN_FIELD = 'dspace.cms.news-hidden';
 
 /** Limits checked by the editor (and on reading, so a hand-made value cannot blow up the pages). */
 export const NEWS_LIMITS = {
@@ -56,6 +62,8 @@ export interface ParsedNews {
   items: NewsItem[];
   /** values that are not valid news items (kept untouched when saving) */
   invalid: string[];
+  /** the same, of the hidden field: written back there, never to the public one */
+  invalidHidden?: string[];
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -211,6 +219,76 @@ export function parseNews(values: string[]): ParsedNews {
 }
 
 /**
+ * The items of both fields: values of the public field first (an item there
+ * marked "hidden" is hidden too: stored by a version before the hidden field),
+ * then those of the hidden field, all of which are hidden. Ids and slugs are
+ * unique over both; invalid values are kept apart per field.
+ */
+export function parseSiteNews(publicValues: string[], hiddenValues: string[] = []): ParsedNews {
+  const items: NewsItem[] = [];
+  const invalid: string[] = [];
+  const invalidHidden: string[] = [];
+  const ids = new Set<string>();
+  const slugs = new Set<string>();
+  const tagged = [
+    ...(publicValues ?? []).map((value) => ({ value, hidden: false })),
+    ...(hiddenValues ?? []).map((value) => ({ value, hidden: true })),
+  ];
+  for (const { value, hidden } of tagged) {
+    const item = parseNewsValue(value);
+    if (!item || ids.has(item.id) || slugs.has(item.slug)) {
+      (hidden ? invalidHidden : invalid).push(value);
+      continue;
+    }
+    ids.add(item.id);
+    slugs.add(item.slug);
+    items.push(hidden ? { ...item, hidden: true } : item);
+  }
+  return { items, invalid, invalidHidden };
+}
+
+/**
+ * What to store in each field: items visitors may see (and the invalid values
+ * of that field) in the public one, hidden items (and the hidden field's
+ * invalid values) in the hidden one.
+ */
+export function newsFieldValues(items: NewsItem[], news: ParsedNews): { visible: string[], hidden: string[] } {
+  return {
+    visible: [...items.filter((i) => !i.hidden).map(serializeNewsItem), ...news.invalid],
+    hidden: [...items.filter((i) => i.hidden).map(serializeNewsItem), ...(news.invalidHidden ?? [])],
+  };
+}
+
+/** A JSON Patch operation on the Site object (the subset the news editor sends). */
+export interface NewsPatchOperation {
+  op: 'add' | 'remove';
+  path: string;
+  value?: { value: string, language: null };
+}
+
+/**
+ * The JSON Patch that writes both fields (remove + add, like the Site texts
+ * editor), in one request, so moving an item between them is one change.
+ * has: which fields the Site has values in now.
+ */
+export function newsPatch(values: { visible: string[], hidden: string[] },
+  has: { visible: boolean, hidden: boolean }): NewsPatchOperation[] {
+  const operations: NewsPatchOperation[] = [];
+  for (const [field, list, present] of [
+    [NEWS_FIELD, values.visible, has.visible],
+    [NEWS_HIDDEN_FIELD, values.hidden, has.hidden],
+  ] as [string, string[], boolean][]) {
+    if (present) {
+      operations.push({ op: 'remove', path: `/metadata/${field}` });
+    }
+    for (const value of list) {
+      operations.push({ op: 'add', path: `/metadata/${field}/-`, value: { value, language: null } });
+    }
+  }
+  return operations;
+}
+
+/**
  * The stored form of an item (fixed key order, so unchanged items stay
  * byte-identical): "unlisted" only when true, then the unknown keys (extra).
  */
@@ -231,9 +309,9 @@ export function serializeNewsItem(item: NewsItem): string {
 }
 
 /** Characters all items take in the Site object (checked against NEWS_LIMITS.total). */
-export function storedSize(items: NewsItem[], invalid: string[] = []): number {
+export function storedSize(items: NewsItem[], invalid: string[] = [], invalidHidden: string[] = []): number {
   return items.reduce((n, item) => n + serializeNewsItem(item).length, 0)
-    + invalid.reduce((n, v) => n + v.length, 0);
+    + [...invalid, ...invalidHidden].reduce((n, v) => n + v.length, 0);
 }
 
 /** Pinned first, then newest first, then by title. Does not change the input. */

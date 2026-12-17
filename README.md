@@ -143,7 +143,9 @@ the unmodified upstream release tags, and everything below is added on top.
   `/news`, and pages with their own title and social media previews. Admins
   write them in a visual editor (see [docs/news.md](docs/news.md)). An item
   marked `"unlisted": true` (dspace-plain's "Not listed") keeps its page but
-  stays off the home page block and the archive.
+  stays off the home page block and the archive. Hidden items are kept in
+  their own Site field (`dspace.cms.news-hidden`), which the REST API returns
+  to site administrators only (`metadata.hide`).
 - **Site texts without Markdown.** Header text, banner text, footer (including
   the "DSpace software copyright" bar), privacy statement, end user agreement and
   deposit licence are edited in a WYSIWYG editor, under human-readable names.

@@ -68,6 +68,13 @@
     <dc-type>
         <schema>dspace</schema>
         <element>cms</element>
+        <qualifier>news-hidden</qualifier>
+        <scope_note>Hidden news items, in the format of dspace.cms.news; returned by the REST API to site administrators only (metadata.hide.dspace.cms.news-hidden in dspace.cfg); written by Administration > News (dspace-iplweb, docs/news.md)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dspace</schema>
+        <element>cms</element>
         <qualifier>theme-history</qualifier>
         <scope_note>Previously published looks (JSON, newest first), kept on the Administrator group so they are not sent to visitors (dspace-iplweb, docs/appearance.md)</scope_note>
     </dc-type>

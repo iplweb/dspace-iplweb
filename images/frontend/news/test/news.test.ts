@@ -10,9 +10,14 @@ import {
   isIsoDate,
   isSafeUrl,
   newId,
+  NEWS_FIELD,
+  NEWS_HIDDEN_FIELD,
   NEWS_LIMITS,
+  newsFieldValues,
   NewsItem,
+  newsPatch,
   paginate,
+  parseSiteNews,
   parseNews,
   parseNewsValue,
   sanitizeNewsHtml,
@@ -90,6 +95,65 @@ describe('parsing', () => {
     const items = [item(), item({ id: 'b', slug: 'b' })];
     assert.equal(storedSize(items, ['xyz']),
       serializeNewsItem(items[0]).length + serializeNewsItem(items[1]).length + 3);
+  });
+});
+
+describe('hidden items in their own field', () => {
+  const shown = serializeNewsItem(item());
+  const hidden = serializeNewsItem(item({ id: 'h1', slug: 'secret', hidden: true }));
+  const legacy = serializeNewsItem(item({ id: 'old', slug: 'old', hidden: true }));
+  const unlisted = serializeNewsItem(item({ id: 'u1', slug: 'about', unlisted: true }));
+
+  it('reads both fields; everything in the hidden one is hidden', () => {
+    const asHidden = serializeNewsItem(item({ id: 'h2', slug: 'h2' })); // "hidden": false, but in the hidden field
+    const news = parseSiteNews([shown], [hidden, asHidden]);
+    assert.deepEqual(news.items.map((i) => [i.id, i.hidden]), [['a1', false], ['h1', true], ['h2', true]]);
+    assert.deepEqual(parseSiteNews([shown]).items.map((i) => i.id), ['a1']);
+  });
+
+  it('keeps ids and slugs unique over both fields, invalid values with their field', () => {
+    const dupe = serializeNewsItem(item({ slug: 'other', hidden: true }));
+    const news = parseSiteNews([shown, 'garbage'], [dupe, 'secret garbage', hidden]);
+    assert.deepEqual(news.items.map((i) => i.id), ['a1', 'h1']);
+    assert.deepEqual(news.invalid, ['garbage']);
+    assert.deepEqual(news.invalidHidden, [dupe, 'secret garbage']);
+  });
+
+  it('writes hidden items only to the hidden field, unlisted ones stay public', () => {
+    const news = parseSiteNews([shown, legacy, unlisted, 'garbage'], [hidden, 'secret garbage']);
+    const values = newsFieldValues(news.items, news);
+    assert.deepEqual(values.visible, [shown, unlisted, 'garbage']);
+    assert.deepEqual(values.hidden, [legacy, hidden, 'secret garbage']);
+    for (const value of values.visible) {
+      assert.doesNotMatch(value, /"hidden":true/);
+    }
+  });
+
+  it('moves an item between the fields when it is hidden or shown', () => {
+    const news = parseSiteNews([shown], []);
+    const hide = newsFieldValues(news.items.map((i) => ({ ...i, hidden: true })), news);
+    assert.deepEqual(hide, { visible: [], hidden: [serializeNewsItem(item({ hidden: true }))] });
+    const back = parseSiteNews([], hide.hidden);
+    const show = newsFieldValues(back.items.map((i) => ({ ...i, hidden: false })), back);
+    assert.deepEqual(show, { visible: [shown], hidden: [] });
+  });
+
+  it('patches both fields in one request, touching the hidden one only when needed', () => {
+    assert.deepEqual(newsPatch({ visible: ['a'], hidden: [] }, { visible: true, hidden: false }), [
+      { op: 'remove', path: `/metadata/${NEWS_FIELD}` },
+      { op: 'add', path: `/metadata/${NEWS_FIELD}/-`, value: { value: 'a', language: null } },
+    ]);
+    assert.deepEqual(newsPatch({ visible: [], hidden: ['h'] }, { visible: true, hidden: true }), [
+      { op: 'remove', path: `/metadata/${NEWS_FIELD}` },
+      { op: 'remove', path: `/metadata/${NEWS_HIDDEN_FIELD}` },
+      { op: 'add', path: `/metadata/${NEWS_HIDDEN_FIELD}/-`, value: { value: 'h', language: null } },
+    ]);
+    assert.deepEqual(newsPatch({ visible: [], hidden: [] }, { visible: false, hidden: false }), []);
+    assert.equal(NEWS_HIDDEN_FIELD, 'dspace.cms.news-hidden');
+  });
+
+  it('counts the invalid values of both fields in the stored size', () => {
+    assert.equal(storedSize([item()], ['ab'], ['cde']), shown.length + 5);
   });
 });
 

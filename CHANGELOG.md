@@ -13,6 +13,25 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   own (primary colour, the home page cards' icon from `site/portal.json`,
   name, item count) instead of a book's generated title page.
 
+### Fixed
+
+- **Hidden news items were public** (security). "Hidden (only administrators
+  see it)" kept an item off the pages, but it stayed in the public Site field
+  `dspace.cms.news`, readable by anyone through
+  `/server/api/core/sites`. Hidden items now live in their own Site field
+  `dspace.cms.news-hidden`, which the REST API returns to site administrators
+  only (`metadata.hide.dspace.cms.news-hidden` in `dspace.cfg`); hiding or
+  showing an item moves it between the two fields in one request. Unlisted
+  items (info pages) stay public. See docs/news.md#who-can-read-hidden-items.
+
+### Upgrade notes
+
+- News: at its first start the new backend moves hidden items from
+  `dspace.cms.news` to `dspace.cms.news-hidden` (log: `news: … hidden item(s)
+  moved …`); nothing to do by hand. Items hidden before the upgrade were
+  readable by anyone until then. dspace-plain's news editor needs its matching
+  release to show and edit hidden items (docs/news.md#upgrading-from-053-or-earlier).
+
 ## [0.5.3] - 2026-12-17
 
 ### Added
