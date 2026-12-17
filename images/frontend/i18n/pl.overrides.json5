@@ -22,6 +22,10 @@
   "The licence the work is published under, e.g. CC BY 4.0.": "Licencja, na której udostępniono pracę, np. CC BY 4.0.",
   "Licence URL": "Adres licencji",
   "The address of the licence, e.g. https://creativecommons.org/licenses/by/4.0/": "Adres licencji, np. https://creativecommons.org/licenses/by/4.0/",
+  // The field of the National Library of Poland's descriptors, added by
+  // images/backend/apply-site.sh with SUBJECT_DBN=true (docs/site.md#descriptors-of-the-national-library-dbn).
+  "National Library of Poland descriptors": "Deskryptory Biblioteki Narodowej",
+  "Choose descriptors of the National Library of Poland (DBN): start typing and pick from the list.": "Wybierz deskryptory Biblioteki Narodowej (DBN): zacznij pisać i wybierz z listy.",
   // The same field as added by 0.2.0, still in forms copied out of that image.
   "Journal": "Czasopismo",
   "The journal or other publication this work appeared in.": "Czasopismo lub inna publikacja, w której ukazała się ta praca.",
