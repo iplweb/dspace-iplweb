@@ -157,6 +157,11 @@ def load(cache, kinds):
     return latest
 
 
+def clean(value):
+    """One line, no tabs: whitespace runs become one space."""
+    return ' '.join(value.split())
+
+
 def build(cache, kinds, output):
     records = load(cache, kinds)
     skipped = Counter()
@@ -171,7 +176,6 @@ def build(cache, kinds, output):
         else:
             entries.append(r)
     entries.sort(key=lambda r: (r['heading'].casefold(), r['id']))
-    clean = lambda v: ' '.join(v.replace('\t', ' ').split())  # no tabs or line breaks in a field
     with open(output, 'w', encoding='utf-8') as out:
         out.write(f'# Deskryptory Biblioteki Narodowej (DBN), from data.bn.org.pl, made by\n'
                   f'# scripts/dbn-vocabulary.py on {time.strftime("%Y-%m-%d")}: {len(entries)} descriptors '
