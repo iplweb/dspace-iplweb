@@ -120,7 +120,11 @@ PROBE = r"""
       image: b.image,
     });
   }
-  return { mode: document.documentElement.getAttribute('data-bs-theme'), rows };
+  // Angular: data-bs-theme; dspace-plain: data-scheme when chosen, else the system's
+  const root = document.documentElement;
+  const mode = root.getAttribute('data-bs-theme') || root.dataset.scheme
+    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  return { mode, rows };
 }
 """
 
@@ -146,9 +150,19 @@ def first_item(site: str) -> str | None:
 
 
 def login(page, site: str, email: str, password: str) -> bool:
-    """Log in through the UI's login page; True once the auth cookie is set."""
+    """Log in through the UI's login page (Angular or dspace-plain); True once logged in."""
     try:
         page.goto(site + "/login", wait_until="networkidle", timeout=90000)
+        if not page.locator("form.form-login").count():
+            # dspace-plain: a plain form, the session in an HttpOnly cookie
+            page.locator('input[name="email"]:visible').first.fill(email)
+            page.locator('input[name="password"]:visible').first.fill(password)
+            page.locator('input[name="password"]:visible').first.press("Enter")
+            page.wait_for_load_state("networkidle", timeout=60000)
+            if not any(c["name"] == "plain_session" for c in page.context.cookies()):
+                print("login failed: no plain_session cookie", file=sys.stderr)
+                return False
+            return True
         form = page.locator("form.form-login").first
         form.locator('input[formcontrolname="email"]').fill(email)
         form.locator('input[formcontrolname="password"]').fill(password)
@@ -206,7 +220,9 @@ def main() -> int:
         browser = playwright.chromium.launch()
         for mode in modes:
             context = browser.new_context(
-                viewport={"width": 1280, "height": 900}, user_agent=USER_AGENT
+                viewport={"width": 1280, "height": 900},
+                user_agent=USER_AGENT,
+                color_scheme=mode,  # dspace-plain follows the system's mode
             )
             context.add_cookies(
                 [{"name": COOKIE, "value": mode, "domain": host, "path": "/"}]

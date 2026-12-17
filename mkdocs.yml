@@ -53,6 +53,7 @@ nav:
       - Citation export: citation.md
       - Share button: share.md
       - Follow and RSS: follow.md
+      - Usage statistics: statistics.md
   - Installation and configuration:
       - Installation: installation.md
       - Configuration: configuration.md
