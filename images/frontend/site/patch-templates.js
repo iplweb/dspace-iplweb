@@ -106,9 +106,16 @@ patch(FOOTER, (src) => {
     "        @let creditBefore = 'iplweb.footer.credit.before' | translate;\n" +
     "        @let creditAfter = 'iplweb.footer.credit.after' | translate;\n" +
     "        <span class=\"iplweb-credit\"> {{ creditBefore === 'iplweb.footer.credit.before' ? '' : creditBefore }}\n" +
-    '          <a class="text-white" href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>\n' +
+    '          <a class="text-white" href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb{{ iplwebVersionSuffix }}</a>\n' +
     "          {{ creditAfter === 'iplweb.footer.credit.after' ? '' : creditAfter }}</span>\n" +
     '      </p>\n');
+  // "DSpace software 10.2": the DSpace version after the link text
+  // (dspaceVersionSuffix, '' with CREDIT_VERSIONS=0).
+  const dspace = "{{ 'footer.link.dspace' | translate}}</a>";
+  if (out.split(dspace).length !== 2) {
+    throw new Error(`${FOOTER}: expected one "footer.link.dspace" link`);
+  }
+  out = out.replace(dspace, "{{ 'footer.link.dspace' | translate}}{{ dspaceVersionSuffix }}</a>");
   // Bottom bar: Site "dspace.cms.footer-bottom" (footerBottomText$ from the
   // overlay component) replaces the copyright line and the links when set.
   const start = '    <div class="content-container align-self-center">\n';

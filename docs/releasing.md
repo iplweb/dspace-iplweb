@@ -30,7 +30,8 @@ version.
       (a new DSpace major also means a new stack major);
     - `docker-compose.yml` — the five image tags (`<version>-dspace<DSpace version>`)
       and the `STACK_VERSION` / `DSPACE_VERSION` build arguments, and
-      `DSPACE_IPLWEB_VERSION` of the `plain` service (the footer's version);
+      `DSPACE_IPLWEB_VERSION` and `DSPACE_VERSION` of the `plain` service (the
+      footer's versions);
       `make check-version` must say `OK`;
     - README.md and the docs — the tag to clone (`--branch v<version>`,
       `git checkout v<version>`) and the configurator image in the `docker run`

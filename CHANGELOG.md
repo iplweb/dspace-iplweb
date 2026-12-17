@@ -6,6 +6,19 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **Versions in the footer** of the Angular frontend too, and the DSpace
+  version in both: "oprogramowanie DSpace 10.2 copyright © 2002-… LYRASIS
+  wraz z poprawkami dspace-iplweb 0.5.3" ("DSpace software 10.2 … with
+  dspace-iplweb 0.5.3 improvements"). On by default, as in dspace-plain;
+  `CREDIT_VERSIONS=0` in `.env` leaves them out (`make up`). The Angular
+  image passes its versions to the UI configuration at start
+  (`footerVersions` in `config.prod.yml`); plain gets `DSPACE_VERSION`
+  (`make check-version` keeps it equal to the Makefile's). "Insert the
+  standard bar" in *Site texts* includes the versions. See
+  docs/frontend.md#versions-in-the-footer.
+
 ## [0.5.2] - 2026-12-17
 
 ### Added
