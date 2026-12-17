@@ -200,12 +200,16 @@ WORKDIR /dspace
 # dspace-iplweb: access of derivatives (overlay .../pl/iplweb/dspace/mediafilter,
 # test/DerivativeAccessTest.java), and its wiring in dspace.cfg.
 # dspace-iplweb: hidden news kept from visitors (test/HiddenNewsTest.java).
+# dspace-iplweb: file downloads report (overlay .../pl/iplweb/dspace/statistics,
+# REST controller in overlay dspace/modules/server, docs/statistics.md):
+# query, CSV and XLSX (test/DownloadsReportTest.java).
 COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java test/DerivativeAccessTest.java \
-     test/HiddenNewsTest.java /tmp/test/
+     test/HiddenNewsTest.java test/DownloadsReportTest.java /tmp/test/
 RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
     && java -cp '/dspace/lib/*' /tmp/test/AuthorSuggesterTest.java \
     && java -cp '/dspace/lib/*' /tmp/test/DerivativeAccessTest.java /dspace/config/dspace.cfg \
     && java -cp '/dspace/lib/*' /tmp/test/HiddenNewsTest.java /dspace/config \
+    && java -cp '/dspace/lib/*' /tmp/test/DownloadsReportTest.java \
     && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh

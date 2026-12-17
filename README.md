@@ -105,6 +105,9 @@ the unmodified upstream release tags, and everything below is added on top.
   the REST API then has one more vocabulary (`IplwebAuthor`) and the form
   definition names it for these fields; stored values and harvested records
   look the same as with keys sent by BPP.
+  The REST API has one endpoint more, and no upstream endpoint changes:
+  `/api/iplweb/statistics/downloads`, file downloads in a period for site
+  administrators (below), read from the standard statistics core.
   `HANDLE_INTERNAL_ONLY=1` (opt-in) only changes what the plain interface and
   the Polish e-mails show: handles stay in the REST API, OAI-PMH and the
   database. On by default: OAI-PMH's `oai_openaire` format (the `openaire4`
@@ -174,14 +177,6 @@ the unmodified upstream release tags, and everything below is added on top.
   ([docs/site.md](docs/site.md#temporarily-unavailable-page)).
 - **Statistics pages readable in every theme.** Standard DSpace paints white
   table rows under dark themes; here they follow the theme.
-- **File downloads in a period, for Excel** (Angular UI): *Administration →
-  File downloads* (`/statistics/downloads`, site administrators) lists the
-  downloads of every file of the repository, a community or a collection
-  between two dates, without robots, and saves them as XLSX or CSV; the
-  statistics pages link to it. Standard DSpace counts an item's downloads only
-  since the start and exports nothing. Reads a new backend endpoint
-  (`/api/iplweb/statistics/downloads`), an addition to the REST API; the
-  statistics data are unchanged ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
 - **Statistics with a world map** (dspace-plain): countries coloured by their
   views on the statistics of items, collections, communities and the whole
   repository, drawn on the server (no external map service); months and
@@ -190,6 +185,18 @@ the unmodified upstream release tags, and everything below is added on top.
   upstream's reports do not give for the Site) and only the most viewed items
   visitors can find (no withdrawn or non-discoverable ones). No change to the
   REST API or the statistics data.
+- **File downloads in a period, for Excel** (both web interfaces):
+  *Administration → File downloads* (`/statistics/downloads`, site
+  administrators; the statistics pages link to it) lists the downloads of
+  every file of the repository, a community or a collection between two
+  dates, the most downloaded first, without robots, and saves them as XLSX or
+  CSV. Standard DSpace counts an item's downloads only since the start and
+  exports nothing. Counted as DSpace's own report counts them (ORIGINAL files,
+  no bots), from the same statistics data, by a new backend endpoint
+  (`GET /api/iplweb/statistics/downloads`, also JSON), an addition to the REST
+  API ([docs/statistics.md](docs/statistics.md),
+  [docs/statistics-downloads.md](docs/statistics-downloads.md)). dspace-plain
+  from 0.1.32.
 - **Quick search** from any page: press `/` or click the magnifier. A dialog
   shows the best matches as you type, grouped into publications, authors,
   communities and collections, and subjects. It works from the keyboard and on
