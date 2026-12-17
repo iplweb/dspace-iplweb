@@ -139,7 +139,11 @@ COPY entrypoint.sh /usr/local/bin/dspace-ui-entrypoint
 WORKDIR /app
 USER node
 # DSPACE_IPLWEB_VERSION: the release of error reports (dspace-iplweb@<version>).
+# IPLWEB_STACK_VERSION / IPLWEB_DSPACE_VERSION: the versions in the footer
+# (apply-site.js, footerVersions; CREDIT_VERSIONS=0 leaves them out).
 ENV NODE_ENV=production \
-    DSPACE_IPLWEB_VERSION=${STACK_VERSION}-dspace${DSPACE_VERSION}
+    DSPACE_IPLWEB_VERSION=${STACK_VERSION}-dspace${DSPACE_VERSION} \
+    IPLWEB_STACK_VERSION=${STACK_VERSION} \
+    IPLWEB_DSPACE_VERSION=${DSPACE_VERSION}
 EXPOSE 4000
 ENTRYPOINT ["/usr/local/bin/dspace-ui-entrypoint"]

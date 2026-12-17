@@ -62,6 +62,7 @@ check-version:
 	        | grep -v ':dspace-plain-frontend:$(PLAIN_VERSION)$$'); \
 	 test -z "$$bad" || { echo "another dspace-plain-frontend release than $(PLAIN_VERSION) is named:"; echo "$$bad"; exit 1; }
 	@grep -q -- '- DSPACE_IPLWEB_VERSION=$(VERSION)$$' docker-compose.yml || { echo "docker-compose.yml: DSPACE_IPLWEB_VERSION of plain != $(VERSION)"; exit 1; }
+	@grep -q -- '- DSPACE_VERSION=$(DSPACE_VERSION)$$' docker-compose.yml || { echo "docker-compose.yml: DSPACE_VERSION of plain != $(DSPACE_VERSION)"; exit 1; }
 	@echo "OK: $(TAG), dspace-plain-frontend $(PLAIN_VERSION)"
 
 build: check-version

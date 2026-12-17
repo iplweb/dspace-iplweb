@@ -10,6 +10,7 @@
 //   site/texts/privacy.<lang>.html                  privacy statement
 //   site/texts/end-user-agreement.<lang>.html       end user agreement
 //   UI_LANGUAGES / UI_DEFAULT_LANGUAGE (env)        languages in the menu
+//   CREDIT_VERSIONS (env)                           versions in the footer (0: none)
 //
 // Files ending in .example are ignored. Documentation: docs/site.md.
 //
@@ -368,8 +369,23 @@ function applyConfig() {
     };
     log(`error reporting: on (environment ${reporting.environment}, release ${reporting.release})`);
   }
+  // Versions in the footer: "DSpace software 10.2", "dspace-iplweb 0.5.2"
+  // (footer component, footerVersions). The image knows them
+  // (IPLWEB_*_VERSION, Dockerfile); CREDIT_VERSIONS=0 or false leaves them out.
+  config.footerVersions = footerVersions(process.env);
   writeFile('config/config.prod.yml', '# Generated at container start by apply-site.js; do not edit.\n' +
     JSON.stringify(config, null, 2) + '\n');
+}
+
+/** The versions the footer names, {} with CREDIT_VERSIONS=0/false. */
+function footerVersions(env) {
+  if (/^(0|false|no|off)$/i.test((env.CREDIT_VERSIONS || '').trim())) {
+    return {};
+  }
+  const versions = {};
+  if ((env.IPLWEB_DSPACE_VERSION || '').trim()) versions.dspace = env.IPLWEB_DSPACE_VERSION.trim();
+  if ((env.IPLWEB_STACK_VERSION || '').trim()) versions.dspaceIplweb = env.IPLWEB_STACK_VERSION.trim();
+  return versions;
 }
 
 // ---------------------------------------------------------------------- main

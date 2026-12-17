@@ -22,7 +22,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOOTER = "src/app/footer/footer.component.html"
 PRIVACY = "src/app/info/privacy/privacy-content/privacy-content.component.html"
 EUA = "src/app/info/end-user-agreement/end-user-agreement-content/end-user-agreement-content.component.html"
-LINK = '<a class="text-white" href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>'
+LINK = '<a class="text-white" href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb{{ iplwebVersionSuffix }}</a>'
 
 
 def read(*parts):
@@ -53,6 +53,8 @@ class PlainTest(unittest.TestCase):
         version = read("VERSION").strip()
         self.assertRegex(plain, r"(?m)^      - CREDIT_VERSIONS=\$\{CREDIT_VERSIONS:-1\}$")
         self.assertIn(f"\n      - DSPACE_IPLWEB_VERSION={version}\n", plain)
+        dspace = re.search(r'(?m)^  DSPACE_VERSION: "([^"]+)"$', read("docker-compose.yml")).group(1)
+        self.assertIn(f"\n      - DSPACE_VERSION={dspace}\n", plain)
 
 
 class AngularTest(unittest.TestCase):
@@ -85,6 +87,15 @@ class AngularTest(unittest.TestCase):
         self.assertIn('href="https://www.lyrasis.org/"', out, "the LYRASIS credit stays")
         self.assertIn("'iplweb.footer.credit.before' | translate", out)
         self.assertIn("'iplweb.footer.credit.after' | translate", out)
+        self.assertEqual(out.count("{{ 'footer.link.dspace' | translate}}{{ dspaceVersionSuffix }}</a>"), 1,
+                         "the DSpace version after the link text")
+
+    def test_image_passes_the_versions(self):
+        dockerfile = read("images", "frontend", "Dockerfile")
+        self.assertIn("IPLWEB_STACK_VERSION=${STACK_VERSION}", dockerfile)
+        self.assertIn("IPLWEB_DSPACE_VERSION=${DSPACE_VERSION}", dockerfile)
+        self.assertIn("config.footerVersions = footerVersions(process.env);",
+                      read("images", "frontend", "site", "apply-site.js"))
 
 
 if __name__ == "__main__":

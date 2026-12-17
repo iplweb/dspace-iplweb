@@ -403,9 +403,10 @@ the unmodified upstream release tags, and everything below is added on top.
   UI, and "with dspace-iplweb improvements and the
   [dspace-plain](https://github.com/iplweb/dspace-plain-frontend) front end"
   in dspace-plain (`CREDIT_DSPACE_IPLWEB=1`, set in `docker-compose.yml`),
-  in Polish and English. In dspace-plain the names carry the versions,
-  "dspace-iplweb 0.4.3" and "dspace-plain 0.1.10" (`CREDIT_VERSIONS`, on by
-  default, since 0.4.4). "Insert the standard bar" in *Site texts* includes it;
+  in Polish and English. The names carry the versions: "DSpace software
+  10.2", "dspace-iplweb 0.5.2" and, in dspace-plain, "dspace-plain 0.1.27"
+  (`CREDIT_VERSIONS`, on by default; plain since 0.4.4, Angular and the
+  DSpace version since 0.5.3). "Insert the standard bar" in *Site texts* includes it;
   a custom bottom bar replaces the whole line, as before.
 - **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
   with hover, focus and the current page marked. Header menus (language,

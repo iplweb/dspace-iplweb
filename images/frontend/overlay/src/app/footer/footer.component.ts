@@ -8,6 +8,9 @@
 //   - a link to "#cookie-settings" opens the cookie settings (the upstream
 //     "Cookie settings" button);
 //   - links to UI paths ("/info/privacy") navigate inside the app.
+// The versions after "DSpace software" and "dspace-iplweb" in the stock bar
+// come from the configuration's footerVersions (apply-site.js, image versions;
+// none with CREDIT_VERSIONS=0).
 // The template is patched in images/frontend/site/patch-templates.js.
 import {
   AsyncPipe,
@@ -45,6 +48,7 @@ import {
 } from 'rxjs';
 
 import { MarkdownViewerComponent } from '../shared/markdown-viewer/markdown-viewer.component';
+import { footerVersions } from './footer-versions';
 
 @Component({
   selector: 'ds-base-footer',
@@ -60,6 +64,10 @@ import { MarkdownViewerComponent } from '../shared/markdown-viewer/markdown-view
 })
 export class FooterComponent implements OnInit {
   dateObj: number = Date.now();
+  /** dspace-iplweb: " 10.2" after "DSpace software", '' without a version */
+  dspaceVersionSuffix = '';
+  /** dspace-iplweb: " 0.5.2" after "dspace-iplweb", '' without a version */
+  iplwebVersionSuffix = '';
 
   /**
    * A boolean representing if to show or not the top footer container
@@ -92,6 +100,9 @@ export class FooterComponent implements OnInit {
     this.coarLdnEnabled$ = this.appConfig.info.enableCOARNotifySupport ? this.notifyInfoService.isCoarConfigEnabled() : of(false);
     this.showSendFeedback$ = this.authorizationService.isAuthorized(FeatureID.CanSendFeedback);
     this.showTopFooter = this.appConfig.homePage.showTopFooter;
+    const versions = footerVersions(this.appConfig);
+    this.dspaceVersionSuffix = versions.dspace ? ` ${versions.dspace}` : '';
+    this.iplwebVersionSuffix = versions.dspaceIplweb ? ` ${versions.dspaceIplweb}` : '';
 
     this.footerMetadataValue$ = combineLatest({
       site$: this.siteService.find().pipe(

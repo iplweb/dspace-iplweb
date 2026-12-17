@@ -36,6 +36,7 @@ import { environment } from '../../../environments/environment';
 import { SiteDataService } from '../../core/data/site-data.service';
 import { getFirstCompletedRemoteData } from '../../core/shared/operators';
 import { Site } from '../../core/shared/site.model';
+import { footerVersions } from '../../footer/footer-versions';
 import { HtmlEditorComponent } from '../../shared/iplweb-html-editor/html-editor.component';
 
 /** A Site text: how it is edited and where it is shown. */
@@ -162,9 +163,14 @@ export class AdminEditCmsMetadataComponent implements OnInit {
       ];
       // the credit after LYRASIS, as in the footer template (patch-templates.js)
       const word = (key: string) => (t?.[key] ? escapeHtml(String(t[key])) : '');
-      const credit = [word('iplweb.footer.credit.before'), '<a href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>',
+      // with the versions of the footer (footerVersions, CREDIT_VERSIONS)
+      const versions = footerVersions(environment);
+      const named = (name: string, version?: string) => escapeHtml(version ? `${name} ${version}` : name);
+      const credit = [word('iplweb.footer.credit.before'),
+        `<a href="https://dspace.iplweb.pl" rel="noopener">${named('dspace-iplweb', versions.dspaceIplweb)}</a>`,
         word('iplweb.footer.credit.after')].filter(Boolean).join(' ');
-      const html = `<p><a href="https://www.dspace.org/">${text('footer.link.dspace')}</a> ` +
+      const dspace = named(String(t?.['footer.link.dspace'] ?? 'footer.link.dspace'), versions.dspace);
+      const html = `<p><a href="https://www.dspace.org/">${dspace}</a> ` +
         `${text('footer.copyright').replace(/\{\{\s*year\s*\}\}/g, '{year}')} ` +
         `<a href="https://www.lyrasis.org/">${text('footer.link.lyrasis')}</a> ${credit}</p>` +
         `<ul>${links.map(([href, key]) => `<li><a href="${href}">${text(key)}</a></li>`).join('')}</ul>`;

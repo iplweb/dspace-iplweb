@@ -225,15 +225,20 @@ and `email-unverified` (DSpace 10.2's check; Microsoft 365 needs
 
 ### Versions in the footer
 
-The footer's line "DSpace software copyright © 2002-… LYRASIS" goes on in
-plain with the stack's credit, and the names carry the versions the site
-runs: "with dspace-iplweb 0.4.3 improvements and the dspace-plain 0.1.10 front
-end" (in Polish "wraz z poprawkami dspace-iplweb 0.4.3 i front-endem
-dspace-plain 0.1.10"). `docker-compose.yml` gives plain the stack's version
-as `DSPACE_IPLWEB_VERSION`; plain knows its own. `CREDIT_VERSIONS=0` in
-`.env` leaves the versions out (apply with `make up`, recreates `plain`). The
-Angular frontend's credit has no versions. Since dspace-iplweb 0.4.4
-(dspace-plain-frontend 0.1.11).
+The footer's line "DSpace software copyright © 2002-… LYRASIS" goes on with
+the stack's credit, and the names carry the versions the site runs: "DSpace
+software 10.2 copyright © 2002-… LYRASIS with dspace-iplweb 0.5.2
+improvements", in plain "… and the dspace-plain 0.1.27 front end" (in Polish
+"oprogramowanie DSpace 10.2 … wraz z poprawkami dspace-iplweb 0.5.2 i
+front-endem dspace-plain 0.1.27"). The Angular image knows both versions;
+`docker-compose.yml` gives plain the stack's as `DSPACE_IPLWEB_VERSION` and
+DSpace's as `DSPACE_VERSION`, plain knows its own. `CREDIT_VERSIONS=0` in
+`.env` leaves the versions out (apply with `make up`, recreates the
+frontend). "Insert the standard bar" in *Site texts* puts the versions in
+too; a custom bottom bar has only what it says. Versions in plain since
+dspace-iplweb 0.4.4 (dspace-plain-frontend 0.1.11); the DSpace version and
+the versions in the Angular footer since 0.5.3 (the DSpace one in plain with
+dspace-plain-frontend 0.1.27).
 
 ### Home page editor
 
