@@ -105,6 +105,9 @@ the unmodified upstream release tags, and everything below is added on top.
   the REST API then has one more vocabulary (`IplwebAuthor`) and the form
   definition names it for these fields; stored values and harvested records
   look the same as with keys sent by BPP.
+  The REST API has one endpoint more, and no upstream endpoint changes:
+  `/api/iplweb/statistics/downloads`, file downloads in a period for site
+  administrators (below), read from the standard statistics core.
   `HANDLE_INTERNAL_ONLY=1` (opt-in) only changes what the plain interface and
   the Polish e-mails show: handles stay in the REST API, OAI-PMH and the
   database. On by default: OAI-PMH's `oai_openaire` format (the `openaire4`
@@ -182,6 +185,14 @@ the unmodified upstream release tags, and everything below is added on top.
   upstream's reports do not give for the Site) and only the most viewed items
   visitors can find (no withdrawn or non-discoverable ones). No change to the
   REST API or the statistics data.
+- **File downloads for a chosen period, to Excel** (backend, in development;
+  pages in both web interfaces to follow): site administrators get every
+  file's downloads between two dates, for the whole repository, a community
+  or a collection, the most downloaded first, as XLSX or CSV for Excel or as
+  JSON (`GET /api/iplweb/statistics/downloads`). Standard DSpace only gives
+  one item's downloads since the repository started, with no export. Counted
+  as DSpace's own report counts them (ORIGINAL files, no bots), from the same
+  statistics data ([docs/statistics.md](docs/statistics.md)).
 - **Quick search** from any page: press `/` or click the magnifier. A dialog
   shows the best matches as you type, grouped into publications, authors,
   communities and collections, and subjects. It works from the keyboard and on

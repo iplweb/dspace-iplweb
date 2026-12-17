@@ -4,6 +4,16 @@ One version for the whole stack; every image of a release is tagged
 `<version>-dspace<DSpace version>`. The section of a version becomes the notes of
 its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
+## [Unreleased]
+
+### Added
+
+- **File downloads for a period** (`GET /api/iplweb/statistics/downloads`,
+  site administrators): downloads of every file between two dates, for the
+  repository, a community or a collection, as JSON, CSV or XLSX for Excel
+  ([docs/statistics.md](docs/statistics.md)). A new endpoint; the REST API of
+  standard DSpace is unchanged.
+
 ## [0.5.4] - 2026-12-17
 
 ### Added

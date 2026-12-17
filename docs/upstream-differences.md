@@ -392,6 +392,8 @@ it replaces no upstream file.
 | `modules/additions/.../pl/iplweb/dspace/mediafilter/PublicOnlyTextExtractionFilter.java` | upstream's Tika text extractor, skipping files anonymous visitors may not read when `iplweb.text-extraction.public-only` is true |
 | `modules/additions/.../pl/iplweb/dspace/mediafilter/DerivativeAccessSync.java`, `AnonymousAccess.java` | the Cronicle task *derivative-access*: derivatives made by filter-media get the policies of their file again, text of files that are not public is removed (with the setting), the item is reindexed ([Configuration](configuration.md#text-of-files-that-are-not-public)) |
 | `modules/additions/.../org/dspace/app/configuration/IplwebSentryConfiguration.java` | registers the request filter in the REST API (a package the REST webapp scans for module configuration) |
+| `modules/additions/.../pl/iplweb/dspace/statistics/*.java` | the file downloads report: statistics core query, rows with names from the database, CSV and XLSX ([Usage statistics](statistics.md#file-downloads)) |
+| `modules/server/.../pl/iplweb/dspace/rest/statistics/DownloadsReportController.java`, `modules/server/.../org/dspace/app/configuration/IplwebStatisticsConfiguration.java` | `GET /api/iplweb/statistics/downloads` for site administrators, registered in the REST webapp the same way (the only new REST endpoint; no upstream one changed) |
 
 ## 4. At container start
 
