@@ -21,7 +21,7 @@ On a Linux server with Docker (Compose plugin), `make`, 8 GB RAM and a domain
 pointing to it:
 
     # 1. download
-    git clone --branch v0.5.5 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
+    git clone --branch v0.5.6 https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
     # 2. configure in the browser: address, administrator e-mail, mail server
     make web-configure
     # 3. start, then create the administrator
@@ -75,6 +75,8 @@ the unmodified upstream release tags, and everything below is added on top.
   (`dspace.cms.*` fields from an extra registry file). One extra item field,
   `dc.identifier.bpp` (link to the work in the BPP bibliography), comes from
   another registry file; harvesters see it like any other `dc.identifier`.
+  So does `dc.subject.dbn` (National Library of Poland descriptors, filled
+  only with `SUBJECT_DBN=true`), which harvesters see as a `dc:subject`.
   The assetstore is untouched.
 - **Same interfaces.** The REST API, OAI-PMH, handles, statistics and Discovery
   behave as in standard DSpace, so harvesters, OpenAIRE and other clients see a
@@ -190,11 +192,11 @@ the unmodified upstream release tags, and everything below is added on top.
   administrators; the statistics pages link to it) lists the downloads of
   every file of the repository, a community or a collection between two
   dates, the most downloaded first, without robots, and saves them as XLSX or
-  CSV. In the Angular UI (in development) the table has pages of 50 files and
-  cuts long titles, and a title opens the item's downloads over time: last
-  month, 3, 6, 12 months or since the start, with a bar chart per day, week,
-  month or year. Standard DSpace counts an item's downloads only since the
-  start and exports nothing. Counted as DSpace's own report counts them (ORIGINAL files,
+  CSV. The table has pages of 50 files and cuts long titles with "…", and a
+  title opens the item's downloads over time: last month, 3, 6, 12 months or
+  since the start, with a bar chart per day, week, month or year (dspace-plain
+  since 0.1.33, stack 0.5.6; Angular in development). Standard DSpace counts
+  an item's downloads only since the start and exports nothing. Counted as DSpace's own report counts them (ORIGINAL files,
   no bots), from the same statistics data, by a new backend endpoint
   (`GET /api/iplweb/statistics/downloads`, also JSON), an addition to the REST
   API ([docs/statistics.md](docs/statistics.md),
@@ -229,6 +231,16 @@ the unmodified upstream release tags, and everything below is added on top.
   English srsc stays one setting away (`SUBJECT_VOCABULARY=srsc`, also what an
   installation from before the setting keeps); see
   [docs/site.md](docs/site.md#subject-vocabulary).
+- **Descriptors of the National Library of Poland (DBN).** With
+  `SUBJECT_DBN=true` the stock form has a field for the descriptors the BN
+  catalogue uses (`dc.subject.dbn`), next to the authors' free keywords: typing
+  part of a heading suggests descriptors from the whole DBN (about 103 000),
+  best match first and in a few hundredths of a second, also by the other
+  forms of a heading and without Polish letters; only those are accepted. They
+  are found by the *Subject* filter like keywords, and dspace-plain shows them
+  on the item page. The list is built into the image from BN's open data (CC0)
+  and refreshed with `scripts/dbn-vocabulary.py`
+  ([docs/site.md](docs/site.md#descriptors-of-the-national-library-dbn)).
 - **Authors linked to BPP** (dspace-plain): on a repository fed from the BPP
   bibliography, an author whose value carries BPP's key gets a small *w BPP* /
   *in BPP* link to their page in BPP after the name (which still searches the
@@ -612,7 +624,7 @@ published for `linux/amd64` only as well. On an arm64 host set
 have no arm64 images). On amd64 nothing has to be built:
 
     git clone https://github.com/iplweb/dspace-iplweb.git && cd dspace-iplweb
-    git checkout v0.5.5  # a release tag, see Releases
+    git checkout v0.5.6  # a release tag, see Releases
     make init            # .env with generated secrets, site/ from site.example/
     make pull            # the published images of this release
     make web-configure   # in the browser: DSPACE_PUBLIC_URL, ADMIN_EMAIL, mail, logo,
@@ -629,7 +641,7 @@ The first backend start creates the database schema. It takes a few minutes.
 The configurator also runs without make (Linux, macOS, Windows with Docker
 Desktop): in the cloned directory,
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.5-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.6-dspace10.2
 
 (PowerShell: `-v "${PWD}:/project"`, cmd.exe: `-v "%cd%:/project"`), then open
 the printed `http://127.0.0.1:8765/?token=…` address. Without a `.env` it

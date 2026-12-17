@@ -15,6 +15,23 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   linked from the report and from the item's statistics page
   ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
 
+## [0.5.6] - 2026-12-17
+
+### Added
+
+- **Downloads over time** in `GET /api/iplweb/statistics/downloads`:
+  `interval=day|week|month|year` adds `series` (one bucket per interval of
+  the period, zeros included) to the JSON and a second sheet to the XLSX;
+  `scope` may also be an item; `firstDownload` gives the earliest counted
+  download in scope ([docs/statistics.md](docs/statistics.md#downloads-over-time)).
+  Answers without the new parameters are unchanged apart from the added
+  `firstDownload` field.
+- dspace-plain-frontend 0.1.33 (was 0.1.32): the file downloads page has pages
+  (25/50/100 rows), titles and file names cut with an ellipsis, and links each
+  item to its downloads over time (last month, 3 and 6 months, a year, since
+  the start, own dates) with a bar chart, its files and XLSX/CSV; a
+  "Statistics" group in the administration sidebar.
+
 ## [0.5.5] - 2026-12-17
 
 ### Added

@@ -129,6 +129,93 @@ if [ "$vocabulary" != srsc ]; then
     fi
 fi
 
+# Descriptors of the National Library of Poland (docs/site.md#descriptors-of-the-national-library-dbn).
+# SUBJECT_DBN=true adds the field dc.subject.dbn (iplweb-types.xml) right after
+# the subject keywords of the two forms that have the vocabulary of the
+# subject keywords, with the vocabulary dbn (only its entries), and registers
+# dbn: pl.iplweb.dspace.authority.DbnAuthority (overlay), which searches
+# config/dbn/dbn.tsv best match first.
+dbn="$(printf '%s' "${SUBJECT_DBN:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+case "$dbn" in
+    true | 1 | yes | on) dbn=true ;;
+    '' | false | 0 | no | off) dbn=false ;;
+    *)
+        echo "site: SUBJECT_DBN='$SUBJECT_DBN' is not true or false, no descriptors field" >&2
+        dbn=false
+        ;;
+esac
+if [ "$dbn" = true ]; then
+    forms="$DSPACE/config/submission-forms.xml"
+    if [ ! -f "$DSPACE/config/dbn/dbn.tsv" ]; then
+        echo "site: SUBJECT_DBN=true, but config/dbn/dbn.tsv does not exist" >&2
+        exit 1
+    elif [ -f "$SITE/dspace-config/submission-forms.xml" ]; then
+        echo "site: SUBJECT_DBN=true not applied to the form: site/dspace-config/submission-forms.xml is" \
+            "the installation's own form, add the field dc.subject.dbn with <vocabulary closed=\"true\">dbn</vocabulary> there"
+    else
+        tmp=$(mktemp)
+        # After the </row> of the dc.subject field that has a vocabulary, in
+        # traditionalpagetwo and openairePublicationPagetwoForm.
+        awk '
+            /^        <form name="(traditionalpagetwo|openairePublicationPagetwoForm)">$/ { inform = 1 }
+            inform && /^        <\/form>$/ { inform = 0 }
+            # upstream has commented-out examples of subject fields (datacite.subject.fos)
+            incomment && /-->/ { incomment = 0; print; next }
+            incomment { print; next }
+            /<!--/ && !/-->/ { incomment = 1; print; next }
+            inform { if ($0 ~ /^                    <dc-schema>/) schema = $0 }
+            inform && schema == "                    <dc-schema>dc</dc-schema>" \
+                && $0 == "                    <dc-element>subject</dc-element>" { subject = 1 }
+            subject && /^                    <dc-qualifier>.+<\/dc-qualifier>$/ { subject = 0 }
+            subject && /^                    <vocabulary>/ { pending = 1 }
+            { print }
+            pending && $0 == "            </row>" {
+                print "            <!-- dspace-iplweb: SUBJECT_DBN (docs/site.md#descriptors-of-the-national-library-dbn) -->"
+                print "            <row>"
+                print "                <field>"
+                print "                    <dc-schema>dc</dc-schema>"
+                print "                    <dc-element>subject</dc-element>"
+                print "                    <dc-qualifier>dbn</dc-qualifier>"
+                print "                    <repeatable>true</repeatable>"
+                print "                    <label>National Library of Poland descriptors</label>"
+                print "                    <input-type>tag</input-type>"
+                print "                    <hint>Choose descriptors of the National Library of Poland (DBN): start typing and pick from the list.</hint>"
+                print "                    <required></required>"
+                print "                    <vocabulary closed=\"true\">dbn</vocabulary>"
+                print "                </field>"
+                print "            </row>"
+                pending = 0; subject = 0; added++
+            }
+            /^                <\/field>$/ && !pending { subject = 0 }
+            END { print added > "/dev/stderr" }
+        ' "$forms" > "$tmp" 2> "$tmp.n"
+        n=$(cat "$tmp.n")
+        if [ "$n" != 2 ]; then
+            echo "site: SUBJECT_DBN=true: expected 2 subject fields with a vocabulary in config/submission-forms.xml, found $n" >&2
+            rm -f "$tmp" "$tmp.n"
+            exit 1
+        fi
+        install_file "$tmp" config/submission-forms.xml "SUBJECT_DBN=true (descriptors field in $n form(s))"
+        rm -f "$tmp" "$tmp.n"
+    fi
+    # The authority source named in the form. A second value of the list of
+    # named plugins, so upstream's and AUTHOR_SUGGEST's stay.
+    dbn_cfg=config/modules/authority.cfg
+    if [ -f "$DSPACE/$dbn_cfg" ]; then
+        tmp=$(mktemp)
+        {
+            cat "$DSPACE/$dbn_cfg"
+            printf '\n# dspace-iplweb: SUBJECT_DBN=true (apply-site.sh)\n'
+            printf '%s\n' 'plugin.named.org.dspace.content.authority.ChoiceAuthority = pl.iplweb.dspace.authority.DbnAuthority = dbn'
+        } > "$tmp"
+        install_file "$tmp" "$dbn_cfg" "SUBJECT_DBN=true (descriptors searched best match first)"
+        rm -f "$tmp"
+    else
+        echo "site: no $dbn_cfg, SUBJECT_DBN=true cannot register the descriptors" >&2
+        exit 1
+    fi
+fi
+
 # E-mail language (docs/configuration.md#e-mails). DSpace picks
 # config/emails/<name>_<lang> only for the locale of the request or of the
 # recipient, and some e-mails (healthcheck, harvesting, DOI and internal-error

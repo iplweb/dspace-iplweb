@@ -142,6 +142,29 @@ public final class DownloadsExport {
             for (int i = 0; i < widths.length; i++) {
                 sheet.setColumnWidth(i, widths[i] * 256);
             }
+            if (report.series != null) {
+                Sheet time = wb.createSheet("pl".equals(lang) ? "Pobrania w czasie" : "Downloads over time");
+                Row th = time.createRow(0);
+                String[] names = "pl".equals(lang) ? new String[] {"Od", "Pobrania"} : new String[] {"From", "Downloads"};
+                for (int i = 0; i < names.length; i++) {
+                    var cell = th.createCell(i);
+                    cell.setCellValue(names[i]);
+                    cell.setCellStyle(headerStyle);
+                }
+                CellStyle dateStyle = wb.createCellStyle();
+                dateStyle.setDataFormat(helper.createDataFormat().getFormat("yyyy-mm-dd"));
+                int t = 1;
+                for (DownloadsSeries.Bucket b : report.series) {
+                    Row row = time.createRow(t++);
+                    var day = row.createCell(0);
+                    day.setCellValue(b.start());
+                    day.setCellStyle(dateStyle);
+                    row.createCell(1).setCellValue(b.downloads());
+                }
+                time.createFreezePane(0, 1);
+                time.setColumnWidth(0, 14 * 256);
+                time.setColumnWidth(1, 12 * 256);
+            }
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {

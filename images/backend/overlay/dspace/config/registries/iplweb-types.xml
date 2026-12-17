@@ -3,8 +3,9 @@
   dspace-iplweb: extra fields of items, in the Dublin Core schema (dc), next to
   the upstream dublin-core-types.xml. Loaded at every start
   (registry.metadata.load, added to dspace.cfg at build time, and the
-  entrypoint). The stock submission form offers them in its "Identifiers"
-  list (patch-submission-forms.sh).
+  entrypoint). The stock submission form offers dc.identifier.bpp in its
+  "Identifiers" list (patch-submission-forms.sh), dc.subject.dbn with
+  SUBJECT_DBN=true (apply-site.sh).
 -->
 <dspace-dc-types>
 
@@ -17,6 +18,13 @@
         <element>identifier</element>
         <qualifier>bpp</qualifier>
         <scope_note>URL of this work's record in the BPP bibliography system (Bibliografia Publikacji Pracowników), e.g. https://bpp.example.edu.pl/bpp/rekord/... (dspace-iplweb)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dc</schema>
+        <element>subject</element>
+        <qualifier>dbn</qualifier>
+        <scope_note>Descriptor of the National Library of Poland (Deskryptory Biblioteki Narodowej, DBN), from the vocabulary dbn; the form offers it with SUBJECT_DBN=true (dspace-iplweb)</scope_note>
     </dc-type>
 
 </dspace-dc-types>

@@ -633,6 +633,69 @@ harvesters and other DSpace software see what they expect.
 `webui__P__browse__P__vocabularies__P__disabled=dyscypliny` in `.env`
 (`webui.browse.vocabularies.disabled`, comma-separated names).
 
+## Descriptors of the National Library (DBN)
+
+`SUBJECT_DBN=true` in `.env` (off by default) adds the field *National Library
+of Poland descriptors* (*Deskryptory Biblioteki Narodowej*, `dc.subject.dbn`)
+to the stock form, right after the subject keywords, in `traditionalpagetwo`
+and `openairePublicationPagetwoForm`. It suggests the descriptors of the
+National Library of Poland (DBN, the subject headings of the BN catalogue and
+of most Polish library catalogues) while you type, and takes only those
+(`<vocabulary closed="true">dbn</vocabulary>`). The subject keywords stay as
+they are: free keywords of the authors, with the suggestions of
+`SUBJECT_VOCABULARY`.
+
+- **Suggestions, best match first:** the heading equal to what you typed, then
+  headings starting with it, headings with a word starting with each typed
+  word (in any order: *kryzysowe zarządzanie* finds *Zarządzanie kryzysowe*),
+  headings containing it; then the same for the other forms of a heading (BN's
+  "see" references: *Absorbcja* finds *Absorpcja*, *Bezpieczeństwo pożarowe*
+  finds *Ochrona przeciwpożarowa*). Shorter headings first, then alphabetical.
+  Case and Polish letters do not matter (*pozar* finds *Pożar*). The authority
+  source `pl.iplweb.dspace.authority.DbnAuthority` (ours, in the image) keeps
+  the list in memory: about 100 MB, read on the first search after a start
+  (about a second), then a few hundredths of a second a search. Upstream's XML
+  vocabularies list matches in file order and read the file again on every
+  search (about 0.4 s for this list), hence our own.
+- **The list:** `config/dbn/dbn.tsv`, built into the image, about 103 000
+  subject (150), form/genre (155) and chronological (148) descriptors of the
+  BN authority file, from [data.bn.org.pl](https://data.bn.org.pl/) (licence
+  CC0 1.0). One descriptor a line, tab-separated: BN record number, heading,
+  DBN domain, other forms. The geographic descriptors (151, about 68 000 more)
+  are left out: they would double the memory and the time of a search.
+- **What is stored:** the heading, without an authority key, as with the
+  subject keywords' vocabulary. Search, browse and OAI-PMH need no
+  configuration and no reindex: the *Subject* filter and the subject browse
+  index cover `dc.subject.*`, so a descriptor is found like a keyword, and
+  OAI-PMH's `oai_dc` gives it as `dc:subject`.
+- **Item page** (dspace-plain): a row *Deskryptory BN* under the keywords, each
+  descriptor a link to the search by subject; Google Scholar's
+  `citation_keywords` lists both.
+- **Existing items** keep their keywords; descriptors are added by editing the
+  item.
+- **Own form** (`site/dspace-config/submission-forms.xml`): left as it is (the
+  log says so); add the field there yourself, as above. The authority source
+  `dbn` is registered either way.
+- **Own list:** `site/dspace-config/dbn/dbn.tsv` replaces the built-in one at
+  start, e.g. one with the geographic descriptors
+  (`scripts/dbn-vocabulary.py harvest --kinds unknown,geography`, then
+  `build --kinds unknown,geography`).
+
+**Apply** with `make up` after editing `.env` (backend and cron); the log says
+`site: config/submission-forms.xml from SUBJECT_DBN=true (descriptors field in 2 form(s))`
+and `site: config/modules/authority.cfg from SUBJECT_DBN=true (descriptors searched best match first)`.
+The field itself, `dc.subject.dbn`, is in the registry of every installation
+(`iplweb-types.xml`), used or not.
+
+**Refresh the list** (BN changes its file daily; a refresh a few times a year
+is plenty): `scripts/dbn-vocabulary.py harvest` pages through the API of
+data.bn.org.pl (about half an hour, resumable, kept in `~/.cache/dbn`; delete
+that directory to start from scratch), then
+`scripts/dbn-vocabulary.py build -o images/backend/overlay/dspace/config/dbn/dbn.tsv`.
+A running backend reads a changed file on the next search. A descriptor BN has
+renamed keeps its old form in items described before; the new one appears in
+the list.
+
 ## Temporarily unavailable page
 
 While the web interface does not answer (it is starting, restarting or down)
