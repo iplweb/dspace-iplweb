@@ -6,6 +6,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- dspace-plain-frontend 0.1.28 (was 0.1.27): in the covers and cards views of
+  search results a community or collection without a logo is a sheet of its
+  own (primary colour, the home page cards' icon from `site/portal.json`,
+  name, item count) instead of a book's generated title page.
+
 ## [0.5.3] - 2026-12-17
 
 ### Added

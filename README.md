@@ -267,6 +267,11 @@ the unmodified upstream release tags, and everything below is added on top.
   title, authors, year and the abstract, two columns where there is room. Only
   what the pages show changes: the REST API and OAI-PMH are the same
   ([docs/frontend.md](docs/frontend.md#views-of-search-results)).
+  Since 0.1.28 of dspace-plain a community or collection without a logo is
+  not drawn as a book's title page but as its own sheet in the theme's
+  primary colour, with the home page cards' icon (`icons` in
+  `site/portal.json`), its name and item count (one count search per
+  community or collection on the page, in those two views only).
 - **Collections on the home page** (dspace-plain's portal home page, since
   0.4.2): a repository whose collections all sit in one community (e.g. a
   university press) shows the collections as the home page's cards, with
@@ -404,7 +409,7 @@ the unmodified upstream release tags, and everything below is added on top.
   [dspace-plain](https://github.com/iplweb/dspace-plain-frontend) front end"
   in dspace-plain (`CREDIT_DSPACE_IPLWEB=1`, set in `docker-compose.yml`),
   in Polish and English. The names carry the versions: "DSpace software
-  10.2", "dspace-iplweb 0.5.2" and, in dspace-plain, "dspace-plain 0.1.27"
+  10.2", "dspace-iplweb 0.5.2" and, in dspace-plain, "dspace-plain 0.1.28"
   (`CREDIT_VERSIONS`, on by default; plain since 0.4.4, Angular and the
   DSpace version since 0.5.3). "Insert the standard bar" in *Site texts* includes it;
   a custom bottom bar replaces the whole line, as before.
