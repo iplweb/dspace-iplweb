@@ -349,9 +349,10 @@ the source file and its *source* (`dc.source`) is "Written by FormatFilter …",
 which filter-media writes. Anything uploaded by hand, such as a cover in the
 THUMBNAIL bundle ("Okładka …"), is never touched and keeps its own access.
 
-**Text of public files only: `TEXT_EXTRACTION_PUBLIC_ONLY=true`.** Off by
-default (as standard DSpace: some repositories want restricted files found by
-their content, with a "request a copy" button). With it on:
+**Text of public files only: `TEXT_EXTRACTION_PUBLIC_ONLY=true`.** On by
+default (since 0.5.4; also when the variable is unset). `false` is standard
+DSpace's behaviour, for repositories that want restricted files found by their
+content, with a "request a copy" button. With it on:
 
 - filter-media extracts text only from files an anonymous visitor may
   download: READ for Anonymous (directly or through a group), valid today
@@ -370,11 +371,24 @@ their content, with a "request a copy" button). With it on:
   To have it at once, run *filter-media* in the panel (*Run Now*), or
   `docker compose exec -T cron /dspace/bin/dspace filter-media -i <handle>`.
 
-The `.env` line, then `make up` (recreates backend and cron):
+To turn it off, the `.env` line, then `make up` (recreates backend and cron):
 
 ```
-TEXT_EXTRACTION_PUBLIC_ONLY=true
+TEXT_EXTRACTION_PUBLIC_ONLY=false
 ```
+
+With `false`, text already removed is not brought back by itself: run
+`docker compose exec -T cron /dspace/bin/dspace filter-media` (it extracts
+text of every file without it), or wait for the nightly run.
+
+**Turning it on (the upgrade to 0.5.4 does) on a repository with text of
+files that are not public:** the first *derivative-access* run after the
+start removes that text and reindexes each item it changes. It works item by
+item, committing each one, so an interrupted run loses nothing and the next
+one (5 minutes later) carries on; Cronicle never starts a second run while one
+is going (`max_children` 1), and a run is stopped after 6 hours at the
+latest. Each item it changes is reindexed once; see beforehand how many
+there are with `--dry-run` (below).
 
 To see what the task would do without changing anything:
 `docker compose exec -T cron /dspace/bin/dspace dsrun pl.iplweb.dspace.mediafilter.DerivativeAccessSync --dry-run`

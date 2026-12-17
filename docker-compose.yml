@@ -30,8 +30,9 @@ x-dspace-env: &dspace-env
   SUBJECT_VOCABULARY: ${SUBJECT_VOCABULARY:-srsc}
   # Text for search only from public files, text of hidden files removed by
   # the derivative-access task (docs/configuration.md#text-of-files-that-are-not-public).
+  # On unless TEXT_EXTRACTION_PUBLIC_ONLY=false (standard DSpace behaviour).
   # Here, not in the entrypoint, so "docker compose exec" CLI runs see it too.
-  iplweb__P__text__D__extraction__P__public__D__only: ${TEXT_EXTRACTION_PUBLIC_ONLY:-false}
+  iplweb__P__text__D__extraction__P__public__D__only: ${TEXT_EXTRACTION_PUBLIC_ONLY:-true}
 
 services:
   db:
@@ -348,11 +349,11 @@ services:
       # Under /cronicle/ users log in with DSpace (cron-auth service); the
       # direct port keeps Cronicle's own login (admin / CRON_ADMIN_PASSWORD).
       CRONICLE_User__external_user_api: http://cron-auth:8090/cronicle/_auth/user
-    volumes:
       # Where the direct port below is published: without CRON_ADMIN_PASSWORD
       # the container starts only when it is a loopback address
       # (images/cron/admin-password.sh, docs/cronicle.md#emergency-access).
       CRON_BIND: ${CRON_BIND:-127.0.0.1}
+    volumes:
       - assetstore:/dspace/assetstore
       - geoip:/dspace/geoip
       - cronicle_data:/opt/cronicle/data

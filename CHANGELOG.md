@@ -32,7 +32,28 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   port is bound to a loopback address (`CRON_BIND`, default `127.0.0.1`, now
   also passed to the container). See docs/cronicle.md#emergency-access.
 
+### Changed
+
+- **Text of files that are not public is kept out of search by default**
+  (`TEXT_EXTRACTION_PUBLIC_ONLY` now defaults to `true`, also when unset):
+  filter-media extracts text only from files anonymous visitors may download,
+  and *derivative-access* removes the text of files that are not public and
+  reindexes their items, so nobody finds an item by words of a file they may
+  not open nor sees them quoted in search results. `false` keeps standard
+  DSpace's behaviour. See docs/configuration.md#text-of-files-that-are-not-public.
+
 ### Upgrade notes
+
+- Text of files that are not public: on an existing installation whose `.env`
+  does not set `TEXT_EXTRACTION_PUBLIC_ONLY`, the first *derivative-access*
+  run (every 5 minutes) after the upgrade removes the extracted text of every
+  file that is not public and reindexes those items (item by item; an
+  interrupted run is continued by the next one). Those items are then found by
+  their metadata only. To keep the old behaviour, set
+  `TEXT_EXTRACTION_PUBLIC_ONLY=false` in `.env` before `make up`. To see the
+  effect first, on the running 0.5.1+ stack, before upgrading:
+  `docker compose exec -T -e iplweb__P__text__D__extraction__P__public__D__only=true
+  cron /dspace/bin/dspace dsrun pl.iplweb.dspace.mediafilter.DerivativeAccessSync --dry-run`.
 
 - News: at its first start the new backend moves hidden items from
   `dspace.cms.news` to `dspace.cms.news-hidden` (log: `news: … hidden item(s)

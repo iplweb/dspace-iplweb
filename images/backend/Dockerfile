@@ -122,8 +122,8 @@ RUN for line in 'filter.plugins = JPEG Thumbnail' 'filter.plugins = PDFBox JPEG 
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/local/lib/dspace-imagemagick' dspace.cfg \
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144' dspace.cfg
 # dspace-iplweb: the text extractor of filter-media (Text Extractor, Apache
-# Tika) is our subclass, which with TEXT_EXTRACTION_PUBLIC_ONLY=true (set in
-# docker-compose.yml) skips
+# Tika) is our subclass, which with TEXT_EXTRACTION_PUBLIC_ONLY=true (the
+# default, set in docker-compose.yml) skips
 # files anonymous visitors may not read (docs/configuration.md#text-of-files-that-are-not-public,
 # overlay .../pl/iplweb/dspace/mediafilter). Its input formats are configured
 # under its class name, so every key of the upstream class is renamed.
