@@ -6,6 +6,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-17
+
+### Added
+
+- dspace-plain-frontend 0.1.26 (was 0.1.25): with `nav.search: false` a
+  magnifier in the header (and the `/` key) opens the search box.
+
 ### Fixed
 
 - **Choosing a field in the hierarchical browse finds its items**
