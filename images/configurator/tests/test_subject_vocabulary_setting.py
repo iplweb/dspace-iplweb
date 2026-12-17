@@ -30,3 +30,12 @@ def test_unset_means_srsc_and_recreates_what_reads_it():
     compose = Compose.load([REPO / "docker-compose.yml"])
     assert compose.defaults["SUBJECT_VOCABULARY"] == "srsc"
     assert {"backend", "cron", "frontend"} <= set(affected_services(["SUBJECT_VOCABULARY"], compose))
+
+
+def test_dbn_descriptors_setting():
+    s = next(s for s in parse_env_example((REPO / ".env.example").read_text()) if s.key == "SUBJECT_DBN")
+    assert s.example and "docs/site.md#descriptors-of-the-national-library-dbn" in s.description
+    assert classify(s) == "search"
+    compose = Compose.load([REPO / "docker-compose.yml"])
+    assert compose.defaults["SUBJECT_DBN"] == "false"
+    assert {"backend", "cron"} <= set(affected_services(["SUBJECT_DBN"], compose))

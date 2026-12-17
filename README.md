@@ -75,6 +75,8 @@ the unmodified upstream release tags, and everything below is added on top.
   (`dspace.cms.*` fields from an extra registry file). One extra item field,
   `dc.identifier.bpp` (link to the work in the BPP bibliography), comes from
   another registry file; harvesters see it like any other `dc.identifier`.
+  So does `dc.subject.dbn` (National Library of Poland descriptors, filled
+  only with `SUBJECT_DBN=true`), which harvesters see as a `dc:subject`.
   The assetstore is untouched.
 - **Same interfaces.** The REST API, OAI-PMH, handles, statistics and Discovery
   behave as in standard DSpace, so harvesters, OpenAIRE and other clients see a
@@ -227,6 +229,16 @@ the unmodified upstream release tags, and everything below is added on top.
   English srsc stays one setting away (`SUBJECT_VOCABULARY=srsc`, also what an
   installation from before the setting keeps); see
   [docs/site.md](docs/site.md#subject-vocabulary).
+- **Descriptors of the National Library of Poland (DBN).** With
+  `SUBJECT_DBN=true` the stock form has a field for the descriptors the BN
+  catalogue uses (`dc.subject.dbn`), next to the authors' free keywords: typing
+  part of a heading suggests descriptors from the whole DBN (about 103 000),
+  best match first and in a few hundredths of a second, also by the other
+  forms of a heading and without Polish letters; only those are accepted. They
+  are found by the *Subject* filter like keywords, and dspace-plain shows them
+  on the item page. The list is built into the image from BN's open data (CC0)
+  and refreshed with `scripts/dbn-vocabulary.py`
+  ([docs/site.md](docs/site.md#descriptors-of-the-national-library-dbn)).
 - **Authors linked to BPP** (dspace-plain): on a repository fed from the BPP
   bibliography, an author whose value carries BPP's key gets a small *w BPP* /
   *in BPP* link to their page in BPP after the name (which still searches the

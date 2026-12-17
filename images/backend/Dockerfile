@@ -203,13 +203,17 @@ WORKDIR /dspace
 # dspace-iplweb: file downloads report (overlay .../pl/iplweb/dspace/statistics,
 # REST controller in overlay dspace/modules/server, docs/statistics.md):
 # query, CSV and XLSX (test/DownloadsReportTest.java).
+# dspace-iplweb: DBN descriptors best match first (overlay .../pl/iplweb/dspace/authority/DbnIndex.java,
+# docs/site.md#descriptors-of-the-national-library-dbn), on a small list and the built-in file
+# (test/DbnIndexTest.java).
 COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java test/DerivativeAccessTest.java \
-     test/HiddenNewsTest.java test/DownloadsReportTest.java /tmp/test/
+     test/HiddenNewsTest.java test/DownloadsReportTest.java test/DbnIndexTest.java /tmp/test/
 RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
     && java -cp '/dspace/lib/*' /tmp/test/AuthorSuggesterTest.java \
     && java -cp '/dspace/lib/*' /tmp/test/DerivativeAccessTest.java /dspace/config/dspace.cfg \
     && java -cp '/dspace/lib/*' /tmp/test/HiddenNewsTest.java /dspace/config \
     && java -cp '/dspace/lib/*' /tmp/test/DownloadsReportTest.java \
+    && java -cp '/dspace/lib/*' /tmp/test/DbnIndexTest.java /dspace/config/dbn/dbn.tsv \
     && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh
