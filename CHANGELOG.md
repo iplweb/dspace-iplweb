@@ -24,6 +24,14 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   showing an item moves it between the two fields in one request. Unlisted
   items (info pages) stay public. See docs/news.md#who-can-read-hidden-items.
 
+- **Cronicle could run with the password `admin`** on a published port.
+  Without `CRON_ADMIN_PASSWORD` at the first start, Cronicle's own `admin`
+  kept the default password, and setting the variable later changed nothing.
+  Now `CRON_ADMIN_PASSWORD` is applied at every start of the `cron`
+  container, and without it the container refuses to start unless the direct
+  port is bound to a loopback address (`CRON_BIND`, default `127.0.0.1`, now
+  also passed to the container). See docs/cronicle.md#emergency-access.
+
 ### Upgrade notes
 
 - News: at its first start the new backend moves hidden items from
@@ -31,6 +39,12 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   moved …`); nothing to do by hand. Items hidden before the upgrade were
   readable by anyone until then. dspace-plain's news editor needs its matching
   release to show and edit hidden items (docs/news.md#upgrading-from-053-or-earlier).
+
+- Cronicle: an installation whose `.env` has an empty `CRON_ADMIN_PASSWORD`
+  and `CRON_BIND` other than `127.x.x.x`/`::1` no longer starts the `cron`
+  container: set the password (`openssl rand -hex 12`) and `make up`. A
+  password changed in the Cronicle panel for `admin` is replaced by the one in
+  `.env` at every start.
 
 ## [0.5.3] - 2026-12-17
 

@@ -79,11 +79,32 @@ takes effect at their next panel login, at the latest after
 This works with both web interfaces ([Web interface](frontend.md)): the
 Angular UI and dspace-plain (`FRONTEND=plain`).
 
-**Emergency access: `127.0.0.1:3012`** (`CRON_BIND`, `CRON_PORT`), with Cronicle's
+### Emergency access
+
+**`127.0.0.1:3012`** (`CRON_BIND`, `CRON_PORT`), with Cronicle's
 own login: user `admin`, password `CRON_ADMIN_PASSWORD` from `.env`. It does not
 depend on DSpace or Caddy, and is reachable from the host only (SSH tunnel:
 `ssh -L 3012:localhost:3012 host`, then http://localhost:3012/). Set
 `CRON_BIND=0.0.0.0` only on a trusted network.
+
+The password of `admin` is set from `CRON_ADMIN_PASSWORD` at **every start**
+of the `cron` container (`Cronicle: admin password set from
+CRON_ADMIN_PASSWORD` in its log), so `.env` is where it is changed: a password
+changed in the panel lasts until the next start. An installation set up
+without the variable (where `admin` kept Cronicle's default password `admin`)
+is fixed by setting it in `.env` and running `make up`.
+
+Cronicle never runs with an unknown or default password on a port other
+machines can reach: when `CRON_ADMIN_PASSWORD` is empty and `CRON_BIND` is not
+a loopback address (`127.x.x.x`, `::1`), the `cron` container refuses to start
+and its log says why (`ERROR: CRON_ADMIN_PASSWORD is not set …`). With the
+default `CRON_BIND=127.0.0.1` an empty password is allowed (with a warning),
+as only the host can reach the port. `make init` and the configurator
+generate the password, so a new installation has one.
+
+The scheduled tasks keep running in either case; the check only concerns the
+panel's own login. The `/cronicle/` path does not use it (DSpace login,
+above).
 
 ## How it works
 

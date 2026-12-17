@@ -349,6 +349,10 @@ services:
       # direct port keeps Cronicle's own login (admin / CRON_ADMIN_PASSWORD).
       CRONICLE_User__external_user_api: http://cron-auth:8090/cronicle/_auth/user
     volumes:
+      # Where the direct port below is published: without CRON_ADMIN_PASSWORD
+      # the container starts only when it is a loopback address
+      # (images/cron/admin-password.sh, docs/cronicle.md#emergency-access).
+      CRON_BIND: ${CRON_BIND:-127.0.0.1}
       - assetstore:/dspace/assetstore
       - geoip:/dspace/geoip
       - cronicle_data:/opt/cronicle/data
