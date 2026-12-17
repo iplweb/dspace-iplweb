@@ -13,6 +13,60 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   own (primary colour, the home page cards' icon from `site/portal.json`,
   name, item count) instead of a book's generated title page.
 
+### Fixed
+
+- **Hidden news items were public** (security). "Hidden (only administrators
+  see it)" kept an item off the pages, but it stayed in the public Site field
+  `dspace.cms.news`, readable by anyone through
+  `/server/api/core/sites`. Hidden items now live in their own Site field
+  `dspace.cms.news-hidden`, which the REST API returns to site administrators
+  only (`metadata.hide.dspace.cms.news-hidden` in `dspace.cfg`); hiding or
+  showing an item moves it between the two fields in one request. Unlisted
+  items (info pages) stay public. See docs/news.md#who-can-read-hidden-items.
+
+- **Cronicle could run with the password `admin`** on a published port.
+  Without `CRON_ADMIN_PASSWORD` at the first start, Cronicle's own `admin`
+  kept the default password, and setting the variable later changed nothing.
+  Now `CRON_ADMIN_PASSWORD` is applied at every start of the `cron`
+  container, and without it the container refuses to start unless the direct
+  port is bound to a loopback address (`CRON_BIND`, default `127.0.0.1`, now
+  also passed to the container). See docs/cronicle.md#emergency-access.
+
+### Changed
+
+- **Text of files that are not public is kept out of search by default**
+  (`TEXT_EXTRACTION_PUBLIC_ONLY` now defaults to `true`, also when unset):
+  filter-media extracts text only from files anonymous visitors may download,
+  and *derivative-access* removes the text of files that are not public and
+  reindexes their items, so nobody finds an item by words of a file they may
+  not open nor sees them quoted in search results. `false` keeps standard
+  DSpace's behaviour. See docs/configuration.md#text-of-files-that-are-not-public.
+
+### Upgrade notes
+
+- Text of files that are not public: on an existing installation whose `.env`
+  does not set `TEXT_EXTRACTION_PUBLIC_ONLY`, the first *derivative-access*
+  run (every 5 minutes) after the upgrade removes the extracted text of every
+  file that is not public and reindexes those items (item by item; an
+  interrupted run is continued by the next one). Those items are then found by
+  their metadata only. To keep the old behaviour, set
+  `TEXT_EXTRACTION_PUBLIC_ONLY=false` in `.env` before `make up`. To see the
+  effect first, on the running 0.5.1+ stack, before upgrading:
+  `docker compose exec -T -e iplweb__P__text__D__extraction__P__public__D__only=true
+  cron /dspace/bin/dspace dsrun pl.iplweb.dspace.mediafilter.DerivativeAccessSync --dry-run`.
+
+- News: at its first start the new backend moves hidden items from
+  `dspace.cms.news` to `dspace.cms.news-hidden` (log: `news: … hidden item(s)
+  moved …`); nothing to do by hand. Items hidden before the upgrade were
+  readable by anyone until then. dspace-plain's news editor needs its matching
+  release to show and edit hidden items (docs/news.md#upgrading-from-053-or-earlier).
+
+- Cronicle: an installation whose `.env` has an empty `CRON_ADMIN_PASSWORD`
+  and `CRON_BIND` other than `127.x.x.x`/`::1` no longer starts the `cron`
+  container: set the password (`openssl rand -hex 12`) and `make up`. A
+  password changed in the Cronicle panel for `admin` is replaced by the one in
+  `.env` at every start.
+
 ## [0.5.3] - 2026-12-17
 
 ### Added

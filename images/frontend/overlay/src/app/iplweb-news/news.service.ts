@@ -2,9 +2,16 @@
 // every page for the footer and the home texts, so no extra request) and
 // saves them for the administrator page.
 //
+// Items visitors may see are in dspace.cms.news, hidden ones in
+// dspace.cms.news-hidden, which the REST API returns to site administrators
+// only (metadata.hide); hiding or showing an item moves it between the two
+// in one PATCH. An item still marked hidden in the public field (stored
+// before 0.5.4 and not yet moved by the backend's start) moves at the next
+// save.
+//
 // Saving reloads the Site first and changes only the item being saved, so two
 // administrators editing different items do not overwrite each other; values
-// that are not valid items are written back untouched.
+// that are not valid items are written back untouched, each to its own field.
 import { Injectable } from '@angular/core';
 import { SiteDataService } from '@dspace/core/data/site-data.service';
 import { LocaleService } from '@dspace/core/locale/locale.service';
@@ -27,11 +34,13 @@ import {
 
 import {
   NEWS_FIELD,
+  NEWS_HIDDEN_FIELD,
   NEWS_LIMITS,
+  newsFieldValues,
   NewsItem,
-  parseNews,
+  newsPatch,
   ParsedNews,
-  serializeNewsItem,
+  parseSiteNews,
   storedSize,
   validateNewsItem,
   visibleNews,
@@ -61,9 +70,9 @@ export class NewsService {
     ).pipe(distinctUntilChanged());
   }
 
-  /** All items of the Site object as visitors get it (cached). */
+  /** All items of the Site object as the user gets it (cached): hidden ones only for administrators. */
   all$(): Observable<NewsItem[]> {
-    return this.siteService.find().pipe(map((site) => parseNews(site?.allMetadataValues(NEWS_FIELD) ?? []).items));
+    return this.siteService.find().pipe(map((site) => this.parse(site).items));
   }
 
   /** Items visitors see in the current language: not hidden, pinned first, newest first. */
@@ -85,7 +94,7 @@ export class NewsService {
   }
 
   parse(site: Site): ParsedNews {
-    return parseNews(site?.allMetadataValues(NEWS_FIELD) ?? []);
+    return parseSiteNews(site?.allMetadataValues(NEWS_FIELD) ?? [], site?.allMetadataValues(NEWS_HIDDEN_FIELD) ?? []);
   }
 
   /** Adds or replaces one item (by id). */
@@ -114,33 +123,31 @@ export class NewsService {
   }
 
   /**
-   * Reloads the Site, applies a change to its items and writes the field
-   * (remove + add, like the Site texts editor). Emits the saved state.
+   * Reloads the Site, applies a change to its items and writes both fields
+   * (remove + add, like the Site texts editor; hidden items to the hidden
+   * field). Emits the saved state.
    */
   private update(change: (news: ParsedNews) => NewsItem[]): Observable<ParsedNews> {
     return this.freshSite$().pipe(
       switchMap((site) => {
         const news = this.parse(site);
         const items = change(news);
-        if (storedSize(items, news.invalid) > NEWS_LIMITS.total) {
+        if (storedSize(items, news.invalid, news.invalidHidden) > NEWS_LIMITS.total) {
           return throwError(() => new NewsSaveError('total-too-big'));
         }
-        const values = [...items.map(serializeNewsItem), ...news.invalid];
-        const operations: Operation[] = [];
-        if (site.hasMetadata(NEWS_FIELD)) {
-          operations.push({ op: 'remove', path: `/metadata/${NEWS_FIELD}` });
-        }
-        for (const value of values) {
-          operations.push({ op: 'add', path: `/metadata/${NEWS_FIELD}/-`, value: { value, language: null } });
-        }
+        const saved: ParsedNews = { items, invalid: news.invalid, invalidHidden: news.invalidHidden };
+        const operations = newsPatch(newsFieldValues(items, news), {
+          visible: site.hasMetadata(NEWS_FIELD),
+          hidden: site.hasMetadata(NEWS_HIDDEN_FIELD),
+        }) as Operation[];
         if (operations.length === 0) {
-          return of({ items, invalid: news.invalid });
+          return of(saved);
         }
         return this.siteService.patch(site, operations).pipe(
           getFirstCompletedRemoteData(),
           switchMap((rd) => {
             this.siteService.setStale();
-            return rd.hasSucceeded ? of({ items, invalid: news.invalid }) : throwError(() => new NewsSaveError('save'));
+            return rd.hasSucceeded ? of(saved) : throwError(() => new NewsSaveError('save'));
           }),
         );
       }),

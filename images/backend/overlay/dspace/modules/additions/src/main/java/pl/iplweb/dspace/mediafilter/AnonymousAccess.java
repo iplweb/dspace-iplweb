@@ -39,13 +39,14 @@ public final class AnonymousAccess {
 
     /**
      * Whether text is extracted (and kept) only for files anonymous visitors
-     * may read: {@value #PUBLIC_ONLY_KEY}, off unless set to true (off is
+     * may read: {@value #PUBLIC_ONLY_KEY}, on unless set to false (false is
      * upstream's behaviour: text of every file, searchable by all who see the
-     * item).
+     * item). docker-compose.yml always sets it, from TEXT_EXTRACTION_PUBLIC_ONLY
+     * (default true).
      */
     public static boolean publicOnly() {
         ConfigurationService config = DSpaceServicesFactory.getInstance().getConfigurationService();
-        return config.getBooleanProperty(PUBLIC_ONLY_KEY, false);
+        return config.getBooleanProperty(PUBLIC_ONLY_KEY, true);
     }
 
     /** Whether an anonymous visitor may read both the item and the file. */

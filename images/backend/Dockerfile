@@ -82,6 +82,12 @@ RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' spring/api/core
         dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace.cfg
+# dspace-iplweb: hidden news items (Site field dspace.cms.news-hidden,
+# docs/news.md#storage) are returned by the REST API to site administrators
+# only; everyone else gets the Site object without them.
+RUN grep -qx 'metadata.hide.person.email = true' dspace.cfg \
+    && sed -i 's|^metadata.hide.person.email = true$|&\nmetadata.hide.dspace.cms.news-hidden = true|' dspace.cfg \
+    && [ "$(grep -cx 'metadata.hide.dspace.cms.news-hidden = true' dspace.cfg)" = 1 ]
 # dspace-iplweb: handles internal only (docs/handle-server.md#handles-internal-only):
 # the e-mail templates may read iplweb.handle.internal-only (set by
 # site-env.sh from HANDLE_INTERNAL_ONLY), added to the keys upstream passes them.
@@ -116,8 +122,8 @@ RUN for line in 'filter.plugins = JPEG Thumbnail' 'filter.plugins = PDFBox JPEG 
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.ProcessStarter = /usr/local/lib/dspace-imagemagick' dspace.cfg \
     && grep -qx 'org.dspace.app.mediafilter.ImageMagickThumbnailFilter.density = 144' dspace.cfg
 # dspace-iplweb: the text extractor of filter-media (Text Extractor, Apache
-# Tika) is our subclass, which with TEXT_EXTRACTION_PUBLIC_ONLY=true (set in
-# docker-compose.yml) skips
+# Tika) is our subclass, which with TEXT_EXTRACTION_PUBLIC_ONLY=true (the
+# default, set in docker-compose.yml) skips
 # files anonymous visitors may not read (docs/configuration.md#text-of-files-that-are-not-public,
 # overlay .../pl/iplweb/dspace/mediafilter). Its input formats are configured
 # under its class name, so every key of the upstream class is renamed.
@@ -193,10 +199,13 @@ WORKDIR /dspace
 # BPP and ORCID (test/AuthorSuggesterTest.java).
 # dspace-iplweb: access of derivatives (overlay .../pl/iplweb/dspace/mediafilter,
 # test/DerivativeAccessTest.java), and its wiring in dspace.cfg.
-COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java test/DerivativeAccessTest.java /tmp/test/
+# dspace-iplweb: hidden news kept from visitors (test/HiddenNewsTest.java).
+COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java test/DerivativeAccessTest.java \
+     test/HiddenNewsTest.java /tmp/test/
 RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
     && java -cp '/dspace/lib/*' /tmp/test/AuthorSuggesterTest.java \
     && java -cp '/dspace/lib/*' /tmp/test/DerivativeAccessTest.java /dspace/config/dspace.cfg \
+    && java -cp '/dspace/lib/*' /tmp/test/HiddenNewsTest.java /dspace/config \
     && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh

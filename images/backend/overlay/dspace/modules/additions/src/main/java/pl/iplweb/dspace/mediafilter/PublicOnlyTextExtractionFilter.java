@@ -11,7 +11,7 @@ import org.dspace.core.Context;
 /**
  * The upstream text extractor (Apache Tika, "Text Extractor" of
  * filter-media), which with {@code iplweb.text-extraction.public-only}
- * (TEXT_EXTRACTION_PUBLIC_ONLY in .env, off by default) extracts text only from
+ * (TEXT_EXTRACTION_PUBLIC_ONLY in .env, on by default) extracts text only from
  * files an anonymous visitor may read ({@link AnonymousAccess}).
  * <p>
  * Why: the extracted text goes into the search index of the item, so anybody

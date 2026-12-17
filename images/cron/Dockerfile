@@ -36,6 +36,7 @@ LABEL org.opencontainers.image.title="dspace-iplweb cron" \
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=cronicle /opt/cronicle /opt/cronicle
 COPY entrypoint.sh /usr/local/bin/cron-entrypoint
+COPY admin-password.sh /usr/local/lib/cron-admin-password.sh
 # Login bridge DSpace -> Cronicle (run as the separate cron-auth service).
 COPY sso/cronicle-sso.js /opt/cronicle-sso/cronicle-sso.js
 WORKDIR /opt/cronicle

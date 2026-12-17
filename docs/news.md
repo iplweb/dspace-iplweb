@@ -31,7 +31,7 @@ items, including hidden ones. For each item:
 | Language | *All languages* or one UI language: an item in Polish is shown only to visitors using the Polish UI |
 | Address | `/news/<address>`: lower-case letters, digits, hyphens; made from the title for a new item (button to make it again). Changing it breaks links shared earlier |
 | Pinned | shown before the others, with a *Pinned* badge |
-| Hidden | kept, but shown only to administrators (with a notice); visitors get "not found" |
+| Hidden | kept, but shown only to administrators (with a notice); visitors get "not found", and the REST API does not give it to them either (see [Storage](#storage)) |
 | Text | visual editor (the same as *Site texts*), or HTML source; up to 20,000 characters |
 
 The list also pins/unpins, hides/shows and deletes items (deleting asks
@@ -62,10 +62,12 @@ Restart the frontend after changing it.
 
 ## Storage
 
-Each item is one value of the repeatable Site metadata field
-**`dspace.cms.news`** (registered by the backend image, registry file
-`iplweb-cms-types.xml`, loaded at every start), stored without a metadata
-language, as a JSON object:
+Each item is one value of a repeatable Site metadata field, stored without a
+metadata language, as a JSON object: items visitors may see in
+**`dspace.cms.news`**, hidden items in **`dspace.cms.news-hidden`** (both
+registered by the backend image, registry file `iplweb-cms-types.xml`, loaded
+at every start). Hiding or showing an item moves it from one field to the
+other, in one request.
 
 ```json
 {"id": "k3v9x0a1b2c3", "title": "New version of the repository", "date": "2026-12-05",
@@ -78,21 +80,48 @@ language, as a JSON object:
 item off the home page block and the archive while its page still works — an
 info page linked from the menu or the footer. This UI honours it in the lists
 and keeps it, and any other key it does not know, when it saves; its editor
-has no switch for it. Like the other *Site
-texts*, the news are in database backups and public through the REST API
-(`/server/api/core/sites`) — hidden items too: "hidden" keeps an item off the
-pages, it does not make it secret.
+has no switch for it. Unlisted items are meant to be read, so they stay in
+the public field.
 
 The Site object is sent with every page, so the editor keeps the field small:
-at most 100 items and about 200,000 characters for all of them together.
-Delete old items rather than hiding them forever.
+at most 100 items and about 200,000 characters for all of them together
+(both fields). Delete old items rather than hiding them forever.
 
 Saving reloads the Site object and changes only the item being saved; stored
 values that are not valid items (e.g. edited by hand through the REST API) are
-left as they are and counted on the admin page. *Site texts* seeding
-(`make reseed-texts`, the backend start) never touches this field.
+left as they are, each in its own field, and counted on the admin page. Ids and
+addresses are unique across both fields. *Site texts* seeding
+(`make reseed-texts`, the backend start) never touches these fields.
 
 No news is created by default.
+
+### Who can read hidden items
+
+Like the other *Site texts*, `dspace.cms.news` is public through the REST API
+(`/server/api/core/sites`): the Site object is sent with every page.
+`dspace.cms.news-hidden` is not: the backend image sets
+`metadata.hide.dspace.cms.news-hidden = true` in `dspace.cfg`, and DSpace then
+leaves the field out of every REST answer (also the answers to a `PATCH`) for
+anyone who is not a site administrator, logged in or not. Administrators get
+it, so the admin page, the editor and the address of a hidden item work for
+them. Both fields are in database backups.
+
+To check it on a running site: as a visitor,
+`curl -s https://<site>/server/api/core/sites | grep -c news-hidden` prints
+`0`; a hidden item's title is nowhere in that answer.
+
+### Upgrading from 0.5.3 or earlier
+
+Earlier versions kept hidden items in `dspace.cms.news` with
+`"hidden": true`, readable by anyone through the REST API. The backend moves
+them to `dspace.cms.news-hidden` at its first start after the upgrade
+(`MoveHiddenNews`, run at every start; the log of the `backend` container
+says `news: … hidden item(s) moved …`), and at every later start any that
+was saved there since, e.g. from a browser tab with the old UI still open.
+The UIs (this one, and dspace-plain once its news editor knows the hidden
+field) also move any such item at the next save in *Administration → News*. Until one of the two has happened, the UI still keeps
+the item off the pages, as before. Hidden items that were public before the
+upgrade may have been read or copied then; the move does not undo that.
 
 ## Safety
 
@@ -122,7 +151,7 @@ Themes saved before it existed show it before the community list.
 
 - Code: `images/frontend/overlay/src/app/iplweb-news/` — `news.model.ts`
   (parsing, checks, sanitiser, ordering, excerpts; no Angular, unit-tested),
-  `news.service.ts` (reading from and saving to the Site object), the home
+  `news.service.ts` (reading from and saving to the Site object, both fields), the home
   block, the two pages, the admin page and its menu entry.
 - `images/frontend/news/build.js` registers them in upstream files at image
   build time (grep-guarded text patches that fail the build when upstream

@@ -52,7 +52,7 @@ import org.dspace.services.factory.DSpaceServicesFactory;
  *     itself, and the item is reindexed, so the search index no longer holds
  *     it (nor quotes it in hit highlighting). Only with
  *     {@code iplweb.text-extraction.public-only} (TEXT_EXTRACTION_PUBLIC_ONLY,
- *     off by default); when the
+ *     on by default); when the
  *     file becomes public again, the next filter-media extracts it again
  *     ({@link PublicOnlyTextExtractionFilter});</li>
  * <li>a derivative filter-media made (thumbnail, preview; also text when it is

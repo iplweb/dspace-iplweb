@@ -31,6 +31,16 @@ fi
 /dspace/bin/dspace registry-loader -metadata /dspace/config/registries/iplweb-cms-types.xml
 /dspace/bin/dspace registry-loader -metadata /dspace/config/registries/iplweb-types.xml
 
+# Hidden news items stored in the public field dspace.cms.news (before 0.5.4,
+# or by an older UI still open in a browser) move to dspace.cms.news-hidden,
+# which only site administrators can read (docs/news.md#storage). Changes
+# nothing when there is none. A failure must not keep the repository down:
+# the items then stay as they were, and the next save in Administration >
+# News moves them.
+if ! /dspace/bin/dspace dsrun pl.iplweb.dspace.cms.MoveHiddenNews; then
+    echo "news: WARNING: moving hidden news items to dspace.cms.news-hidden failed (see above), continuing" >&2
+fi
+
 # Copy the privacy statement, end user agreement and deposit licence from
 # site/ into the Site metadata, once per field and UI language, so that
 # "Edit CMS metadata" shows the text in use (docs/site.md). A failure must not

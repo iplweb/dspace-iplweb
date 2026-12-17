@@ -92,7 +92,11 @@ the unmodified upstream release tags, and everything below is added on top.
   (`discovery.fold-diacritics = false` restores the standard behaviour, after a
   reindex). A filter on a node with children of a hierarchical
   vocabulary (the *Subject* filter `equals` *Dziedzina nauk humanistycznych*)
-  finds the items below it, where standard DSpace finds none. Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
+  finds the items below it, where standard DSpace finds none. Also on by
+  default: search (Discovery, also through the REST API) no longer finds an
+  item by the text of a file anonymous visitors may not download, nor quotes
+  it, and the REST API no longer lists that extracted text
+  (`TEXT_EXTRACTION_PUBLIC_ONLY=false` restores the standard behaviour). Opt-in as well: with `AUTHOR_AUTHORITY_KEYS=true` authors and
   editors accept an authority key (BPP's `bpp:<id>|orcid:<iD>`), which
   standard DSpace refuses on these fields; the REST API and OAI-PMH's `xoai`
   format then return the key with the name, the database schema is the same,
@@ -143,7 +147,9 @@ the unmodified upstream release tags, and everything below is added on top.
   `/news`, and pages with their own title and social media previews. Admins
   write them in a visual editor (see [docs/news.md](docs/news.md)). An item
   marked `"unlisted": true` (dspace-plain's "Not listed") keeps its page but
-  stays off the home page block and the archive.
+  stays off the home page block and the archive. Hidden items are kept in
+  their own Site field (`dspace.cms.news-hidden`), which the REST API returns
+  to site administrators only (`metadata.hide`).
 - **Site texts without Markdown.** Header text, banner text, footer (including
   the "DSpace software copyright" bar), privacy statement, end user agreement and
   deposit licence are edited in a WYSIWYG editor, under human-readable names.
@@ -390,9 +396,10 @@ the unmodified upstream release tags, and everything below is added on top.
 - **Hidden files stay hidden in search** (backend and cron, since 0.5.1):
   when an editor takes away public access to a file, the thumbnail
   filter-media made of it follows within 5 minutes (the Cronicle task
-  *derivative-access*), and back again when the file is public. With
-  `TEXT_EXTRACTION_PUBLIC_ONLY=true` text is extracted for search only from
-  files anonymous visitors may download; the text of a file hidden later is
+  *derivative-access*), and back again when the file is public. Text is
+  extracted for search only from files anonymous visitors may download
+  (`TEXT_EXTRACTION_PUBLIC_ONLY`, on by default since 0.5.4; `false` gives
+  upstream's behaviour); the text of a file hidden later is
   removed and the item reindexed, so nobody finds it by words of a file they
   may not open nor sees them quoted in search results. Upstream leaves
   derivatives as they were made and extracts text from every file (DSpace

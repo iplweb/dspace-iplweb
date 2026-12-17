@@ -163,8 +163,8 @@
       <p class="small iplweb-news-admin-muted">
         {{ 'iplweb.news.admin.usage' | translate: { count: news.items.length, max: limits.items, percent: usedPercent } }}
       </p>
-      @if (news.invalid.length) {
-        <div class="alert alert-warning small" role="status">{{ 'iplweb.news.admin.invalid' | translate: { count: news.invalid.length } }}</div>
+      @if (news.invalid.length + (news.invalidHidden?.length ?? 0)) {
+        <div class="alert alert-warning small" role="status">{{ 'iplweb.news.admin.invalid' | translate: { count: news.invalid.length + (news.invalidHidden?.length ?? 0) } }}</div>
       }
     }
   }

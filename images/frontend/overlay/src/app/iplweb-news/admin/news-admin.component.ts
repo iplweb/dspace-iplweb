@@ -81,7 +81,7 @@ export class NewsAdminComponent implements OnInit {
   }
 
   get usedPercent(): number {
-    return this.news ? Math.min(100, Math.round(storedSize(this.news.items, this.news.invalid) * 100 / NEWS_LIMITS.total)) : 0;
+    return this.news ? Math.min(100, Math.round(storedSize(this.news.items, this.news.invalid, this.news.invalidHidden) * 100 / NEWS_LIMITS.total)) : 0;
   }
 
   languageLabel(code: string): string {
