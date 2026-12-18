@@ -31,6 +31,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   it), so one broken PDF no longer holds up `filter-media` for good; the file
   gets an error in the log and the next one is processed.
 
+### Changed
+
+- The Angular UI image is built with Angular's esbuild-based application
+  builder instead of upstream's webpack configuration
+  (`images/frontend/esbuild/`): the build step takes about 30 s instead of
+  4 minutes and needs no larger Node heap (`NODE_OPTIONS` removed; 1.5 GB is
+  enough, webpack needed over 3 GB). The pages, server-side rendering included,
+  are the same; the browser files have other names, and the server is
+  `dist/server/server.mjs`
+  ([docs/upstream-differences.md](docs/upstream-differences.md#built-with-esbuild)).
+
 ## [0.5.7] - 2026-12-18
 
 ### Added

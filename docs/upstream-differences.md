@@ -472,3 +472,70 @@ additions are merged into upstream `pl.json5` at build time
 (`images/frontend/i18n/pl.overrides.json5`), among them the Polish labels and hints of
 the submission form fields above (e.g. `"Journal or book": "Czasopismo lub
 książka"`: the UI translates form labels with the label text as the key).
+
+### Built with esbuild
+
+Upstream builds the UI with webpack (`@angular-builders/custom-webpack` and
+its `webpack/*.ts` configuration). The image builds it with Angular's
+esbuild-based application builder (`@angular/build:application`) instead:
+`images/frontend/esbuild/convert.js` converts the upstream tree after every
+other build step, and the build runs as before (`npm run build:prod`). Each
+edit checks the text it expects and stops the build if upstream changed it.
+
+Measured on bequiet (32 threads, 60 GB), `npm run build:prod` of this image
+with an empty build cache:
+
+| | webpack (before) | esbuild |
+|---|---|---|
+| build step of the image | 234 s | 33 s |
+| smallest Node heap that works | over 3 GB: 3072 MB runs out of memory in the server build (the Dockerfile set 4096 MB) | 1.5 GB (1536 MB works, 1024 MB does not): Node's default heap is enough, no `NODE_OPTIONS` |
+| memory at the peak, all processes of the step | 7.6 GB | 8.3 GB |
+
+The total is not lower: the builder compiles in parallel (worker threads with
+their own heaps, the esbuild process), so it uses about as much memory as
+webpack did (a little more), for a much shorter time; with fewer CPUs it uses
+less.
+
+What the conversion does, replacing what the webpack configuration did:
+
+- **angular.json**: one build for the browser and the server-side rendering
+  (`dist/browser`, `dist/server/server.mjs`); the files webpack copied
+  (Font Awesome's fonts, the `assets/` of every theme in `src/themes/`,
+  `robots.txt.ejs`) are the builder's `assets`. The Google Fonts import of the
+  dspace theme is not inlined at build time (`fonts: false`), so the bundled
+  Nunito replaces it as before ([Appearance](appearance.md)).
+- **Translations**: `scripts/iplweb-esbuild-assets.js` (from
+  `esbuild/assets.js`) converts `src/assets/**/*.json5` to JSON with the md5 of
+  the file in the name and gives the bundles the language hashes, before every
+  build. The server-side rendering reads them from `dist/browser/assets/i18n`
+  (webpack copied them to `dist/server` as well).
+- **Styles**: the global Sass variables and mixins, which webpack injected into
+  every component stylesheet, are imported at the top of each one; Font
+  Awesome's fonts are bundled (`media/`, hashed names).
+- **Themed components**: their lazy imports get the `.ts` extension (esbuild
+  matches the theme folders by file name), and `ThemedComponent` falls back to
+  the parent theme also when such an import fails at once.
+- **Cookie consent**: the consent dialog (Orejime, a CommonJS bundle) is found
+  through esbuild's module interop; without that edit it never opened.
+- **Server-side rendering waits for lazy code**: the server is split into ES
+  module chunks loaded with `import()`, which Zone.js cannot see, so Angular
+  finished pages before e.g. thumbnails, badges and file links were loaded
+  and left them empty. `esbuild/zone-imports.js` wraps each of these imports
+  in a Zone.js task after the build, so the rendered pages have the same
+  components as with webpack.
+- **Fewer files**: `NG_BUILD_OPTIMIZE_CHUNKS=1` (an Angular option) merges the
+  builder's small chunks. A first visit loads 3 initial files as with webpack,
+  not some 300; without it one page view made over 350 requests, and the
+  server's rate limit (500 requests per minute and address) answered the
+  second one with 429.
+- **Server**: an ES module, started by PM2 as before; the error-reporting
+  instrumentation is still preloaded with `--require`.
+- **Pre-compressed files**: `esbuild/compress.js` writes the `.br` and `.gz`
+  copies webpack's compression plugin made (same file types and limits), which
+  the server sends instead of compressing on every request.
+
+Visitors see the same interface. The browser files have other names, and the
+HTML page the server renders into is `dist/browser/index.csr.html`. The REST
+API, OAI-PMH and the database are not touched. Upstream's development server,
+unit tests (Karma) and Mirador build are not used by the image and not
+converted.
