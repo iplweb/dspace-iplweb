@@ -36,8 +36,10 @@ fi
 # Upstream uses "instances": "max" (one process per CPU); make it configurable.
 # The error reporting instrumentation (docs/error-reporting.md) is preloaded in
 # every server process; it does nothing without SENTRY_DSN_FRONTEND/SENTRY_DSN.
+# The server is an ES module (dist/server/server.mjs, esbuild/convert.js); the
+# CommonJS instrumentation preloaded with --require still runs before it.
 cat > /tmp/dspace-ui.json <<EOF
-{"apps": [{"name": "dspace-ui", "cwd": "/app", "script": "dist/server/main.js",
+{"apps": [{"name": "dspace-ui", "cwd": "/app", "script": "dist/server/server.mjs",
            "node_args": ["--require", "/app/error-reporting/instrument.cjs"],
            "instances": ${UI_INSTANCES:-2}, "exec_mode": "cluster"}]}
 EOF
