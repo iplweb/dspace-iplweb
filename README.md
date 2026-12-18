@@ -513,6 +513,13 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   mixed-case MIME Type such as `Text/Html` no longer bypasses the deny-list that
   keeps HTML, SVG and XML from being served inline (and running scripts on the
   repository's origin). Behaviour only, more restrictive, no setting.
+- **Read-only context for search and browse** (backend,
+  [PR 10076](https://github.com/DSpace/DSpace/pull/10076), approved, not yet
+  merged): GET requests for search, facets, browse and the lists of
+  collections, sub-communities, bundles, files and relationships no longer make
+  Hibernate check every loaded object for changes before each query, and
+  permission answers are cached for the request. Pages of 100 results are
+  several times faster, most of all for logged-in users. No setting.
 - **Unpredictable tokens** (backend, security hardening,
   [PR 12677](https://github.com/DSpace/DSpace/pull/12677), approved, not yet
   merged): the tokens in registration and password reset e-mails and in

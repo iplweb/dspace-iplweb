@@ -1,0 +1,412 @@
+dspace-iplweb: upstream PR https://github.com/DSpace/DSpace/pull/10076
+(approved, not merged yet; head commit ad10b68c06), without its integration
+test. Applies unchanged to the dspace-10.2 tag.
+
+Search, facet and browse requests, and the lists of sub-communities,
+collections, mapped items, bundles, bitstreams and relationships, switch the
+request's Context to READ_ONLY when the HTTP method is GET. Hibernate then
+stops checking every loaded object for changes before each query, and
+authorization answers are cached for the rest of the request. The cache is
+cleared when a special group is added and keeps answers with and without
+inheritance apart.
+
+The context stays read-only until the end of the request: code that updates
+an object later in such a GET fails ("Attempt to mutate object in read-only
+context") instead of being rolled back.
+
+diff --git a/dspace-api/src/main/java/org/dspace/authorize/AuthorizeServiceImpl.java b/dspace-api/src/main/java/org/dspace/authorize/AuthorizeServiceImpl.java
+index 518c8f1c71..1b2effc5fa 100644
+--- a/dspace-api/src/main/java/org/dspace/authorize/AuthorizeServiceImpl.java
++++ b/dspace-api/src/main/java/org/dspace/authorize/AuthorizeServiceImpl.java
+@@ -252,9 +252,16 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+         }
+ 
+         // If authorization was given before and cached
+-        Boolean cachedResult = c.getCachedAuthorizationResult(o, action, e);
+-        if (cachedResult != null) {
+-            return cachedResult;
++        if (useInheritance) {
++            Boolean cachedResult = c.getCachedAuthorizationResultWithInheritance(o, action, e);
++            if (cachedResult != null) {
++                return cachedResult;
++            }
++        } else {
++            Boolean cachedResult = c.getCachedAuthorizationResult(o, action, e);
++            if (cachedResult != null) {
++                return cachedResult;
++            }
+         }
+ 
+         // is eperson set? if not, userToCheck = null (anonymous)
+@@ -311,7 +318,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+             // check policies for date validity
+             if (resourcePolicyService.isDateValid(rp)) {
+                 if (rp.getEPerson() != null && rp.getEPerson().equals(userToCheck)) {
+-                    c.cacheAuthorizedAction(o, action, e, true, rp);
++                    c.cacheAuthorizedAction(o, action, e, true, false, rp);
+                     return true; // match
+                 }
+ 
+@@ -319,7 +326,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+                     && groupService.isMember(c, e, rp.getGroup())) {
+                     // group was set, and eperson is a member
+                     // of that group
+-                    c.cacheAuthorizedAction(o, action, e, true, rp);
++                    c.cacheAuthorizedAction(o, action, e, true, false, rp);
+                     return true;
+                 }
+             }
+@@ -337,12 +344,12 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+                                                                       .getAdminObject(c, o, action) : null;
+ 
+             if (isAdmin(c, e, adminObject)) {
+-                c.cacheAuthorizedAction(o, action, e, true, null);
++                c.cacheAuthorizedAction(o, action, e, true, useInheritance, null);
+                 return true;
+             }
+         }
+         // default authorization is denial
+-        c.cacheAuthorizedAction(o, action, e, false, null);
++        c.cacheAuthorizedAction(o, action, e, false, useInheritance, null);
+         return false;
+     }
+ 
+@@ -382,7 +389,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+             return false;
+         }
+ 
+-        Boolean cachedResult = c.getCachedAuthorizationResult(o, Constants.ADMIN, e);
++        Boolean cachedResult = c.getCachedAuthorizationResultWithInheritance(o, Constants.ADMIN, e);
+         if (cachedResult != null) {
+             return cachedResult;
+         }
+@@ -396,7 +403,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+             // check policies for date validity
+             if (resourcePolicyService.isDateValid(rp)) {
+                 if (rp.getEPerson() != null && rp.getEPerson().equals(e)) {
+-                    c.cacheAuthorizedAction(o, Constants.ADMIN, e, true, rp);
++                    c.cacheAuthorizedAction(o, Constants.ADMIN, e, true, false, rp);
+                     return true; // match
+                 }
+ 
+@@ -404,7 +411,7 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+                     && groupService.isMember(c, e, rp.getGroup())) {
+                     // group was set, and eperson is a member
+                     // of that group
+-                    c.cacheAuthorizedAction(o, Constants.ADMIN, e, true, rp);
++                    c.cacheAuthorizedAction(o, Constants.ADMIN, e, true, false, rp);
+                     return true;
+                 }
+             }
+@@ -416,6 +423,9 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+             }
+         }
+ 
++        // Without inheritance, there are no admin permissions on this object
++        c.cacheAuthorizedAction(o, Constants.ADMIN, e, false, false, null);
++
+         // If user doesn't have specific Admin permissions on this object,
+         // check the *parent* objects of this object.  This allows Admin
+         // permissions to be inherited automatically (e.g. Admin on Community
+@@ -423,11 +433,11 @@ public class AuthorizeServiceImpl implements AuthorizeService {
+         DSpaceObject parent = serviceFactory.getDSpaceObjectService(o).getParentObject(c, o);
+         if (parent != null) {
+             boolean admin = isAdmin(c, e, parent);
+-            c.cacheAuthorizedAction(o, Constants.ADMIN, e, admin, null);
++            c.cacheAuthorizedAction(o, Constants.ADMIN, e, admin, true, null);
+             return admin;
+         }
+ 
+-        c.cacheAuthorizedAction(o, Constants.ADMIN, e, false, null);
++        c.cacheAuthorizedAction(o, Constants.ADMIN, e, false, true, null);
+         return false;
+     }
+ 
+diff --git a/dspace-api/src/main/java/org/dspace/core/Context.java b/dspace-api/src/main/java/org/dspace/core/Context.java
+index e17018f8e0..70117b0a38 100644
+--- a/dspace-api/src/main/java/org/dspace/core/Context.java
++++ b/dspace-api/src/main/java/org/dspace/core/Context.java
+@@ -726,6 +726,10 @@ public class Context implements AutoCloseable {
+      * @param groupID UUID of group
+      */
+     public void setSpecialGroup(UUID groupID) {
++        if (isReadOnly()) {
++            // Clear the cache to prevent any inconsistencies
++            readOnlyCache.clear();
++        }
+         specialGroups.add(groupID);
+     }
+ 
+@@ -994,10 +998,25 @@ public class Context implements AutoCloseable {
+         }
+     }
+ 
++    public Boolean getCachedAuthorizationResultWithInheritance(DSpaceObject dspaceObject, int action, EPerson eperson) {
++        if (isReadOnly()) {
++            return readOnlyCache.getCachedAuthorizationResultWithInheritance(dspaceObject, action, eperson);
++        } else {
++            return null;
++        }
++    }
++
+     public void cacheAuthorizedAction(DSpaceObject dspaceObject, int action, EPerson eperson, Boolean result,
+-                                      ResourcePolicy rp) {
++                                      boolean useInheritance, ResourcePolicy rp) {
+         if (isReadOnly()) {
+-            readOnlyCache.cacheAuthorizedAction(dspaceObject, action, eperson, result);
++            if (useInheritance) {
++                readOnlyCache.cacheAuthorizedActionWithInheritance(dspaceObject, action, eperson, result);
++            } else {
++                readOnlyCache.cacheAuthorizedAction(dspaceObject, action, eperson, result);
++                if (result) {
++                    readOnlyCache.cacheAuthorizedActionWithInheritance(dspaceObject, action, eperson, result);
++                }
++            }
+             try {
+                 uncacheEntity(rp);
+             } catch (SQLException e) {
+diff --git a/dspace-api/src/main/java/org/dspace/core/ContextReadOnlyCache.java b/dspace-api/src/main/java/org/dspace/core/ContextReadOnlyCache.java
+index fff84c7424..2fd041da7a 100644
+--- a/dspace-api/src/main/java/org/dspace/core/ContextReadOnlyCache.java
++++ b/dspace-api/src/main/java/org/dspace/core/ContextReadOnlyCache.java
+@@ -30,6 +30,14 @@ public class ContextReadOnlyCache {
+      */
+     private final HashMap<Triple<String, Integer, String>, Boolean> authorizedActionsCache = new HashMap<>();
+ 
++    /**
++     * Authorized actions cache that is used when the context is in READ_ONLY mode and the authorization could be
++     * inherited.
++     * The key of the cache is: DSpace Object ID, action ID, Eperson ID.
++     */
++    private final HashMap<Triple<String, Integer, String>, Boolean> authorizedActionsWithInheritanceCache =
++        new HashMap<>();
++
+     /**
+      * Group membership cache that is used when the context is in READ_ONLY mode.
+      * The key of the cache is: Group Name, Eperson ID.
+@@ -45,10 +53,19 @@ public class ContextReadOnlyCache {
+         return authorizedActionsCache.get(buildAuthorizedActionKey(dspaceObject, action, eperson));
+     }
+ 
++    public Boolean getCachedAuthorizationResultWithInheritance(DSpaceObject dspaceObject, int action, EPerson eperson) {
++        return authorizedActionsWithInheritanceCache.get(buildAuthorizedActionKey(dspaceObject, action, eperson));
++    }
++
+     public void cacheAuthorizedAction(DSpaceObject dspaceObject, int action, EPerson eperson, Boolean result) {
+         authorizedActionsCache.put(buildAuthorizedActionKey(dspaceObject, action, eperson), result);
+     }
+ 
++    public void cacheAuthorizedActionWithInheritance(DSpaceObject dspaceObject, int action, EPerson eperson,
++                                                     Boolean result) {
++        authorizedActionsWithInheritanceCache.put(buildAuthorizedActionKey(dspaceObject, action, eperson), result);
++    }
++
+     public Boolean getCachedGroupMembership(Group group, EPerson eperson) {
+         String allMembersGroupKey = buildAllMembersGroupKey(eperson);
+ 
+@@ -81,6 +98,7 @@ public class ContextReadOnlyCache {
+ 
+     public void clear() {
+         authorizedActionsCache.clear();
++        authorizedActionsWithInheritanceCache.clear();
+         groupMembershipCache.clear();
+         allMemberGroupsCache.clear();
+     }
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/AbstractDSpaceRestRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/AbstractDSpaceRestRepository.java
+index 0ccfa5249f..148296a5ea 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/AbstractDSpaceRestRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/AbstractDSpaceRestRepository.java
+@@ -37,6 +37,10 @@ public abstract class AbstractDSpaceRestRepository {
+         return ContextUtil.obtainCurrentRequestContext();
+     }
+ 
++    protected Context obtainReadOnlyContext() {
++        return ContextUtil.obtainCurrentRequestContextAsReadOnly();
++    }
++
+     public RequestService getRequestService() {
+         return requestService;
+     }
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseEntryLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseEntryLinkRepository.java
+index 52fcbeecfd..47be683e51 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseEntryLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseEntryLinkRepository.java
+@@ -65,7 +65,7 @@ public class BrowseEntryLinkRepository extends AbstractDSpaceRestRepository
+         }
+ 
+ 
+-        Context context = obtainContext();
++        Context context = obtainReadOnlyContext();
+         BrowseEngine be = new BrowseEngine(context);
+         BrowserScope bs = new BrowserScope(context);
+ 
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseItemLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseItemLinkRepository.java
+index 8def951f46..16a530873d 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseItemLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BrowseItemLinkRepository.java
+@@ -65,7 +65,7 @@ public class BrowseItemLinkRepository extends AbstractDSpaceRestRepository
+             filterAuthority = request.getParameter("filterAuthority");
+             startsWith = request.getParameter("startsWith");
+         }
+-        Context context = obtainContext();
++        Context context = obtainReadOnlyContext();
+         BrowseEngine be = new BrowseEngine(context);
+         BrowserScope bs = new BrowserScope(context);
+ 
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BundleBitstreamLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BundleBitstreamLinkRepository.java
+index 3893ef561b..ab3992101a 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BundleBitstreamLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/BundleBitstreamLinkRepository.java
+@@ -45,7 +45,7 @@ public class BundleBitstreamLinkRepository extends AbstractDSpaceRestRepository
+                                              @Nullable Pageable optionalPageable,
+                                              Projection projection) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             Bundle bundle = bundleService.find(context, bundleId);
+             if (bundle == null) {
+                 throw new ResourceNotFoundException("No such bundle: " + bundleId);
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CollectionMappedItemLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CollectionMappedItemLinkRepository.java
+index 892130239e..70f08f7b10 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CollectionMappedItemLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CollectionMappedItemLinkRepository.java
+@@ -48,7 +48,7 @@ public class CollectionMappedItemLinkRepository extends AbstractDSpaceRestReposi
+                                          @Nullable Pageable optionalPageable,
+                                          Projection projection) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             Collection collection = collectionService.find(context, collectionId);
+             if (collection == null) {
+                 throw new ResourceNotFoundException("No such collection: " + collectionId);
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityCollectionLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityCollectionLinkRepository.java
+index 1fa3468a51..e08003268c 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityCollectionLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityCollectionLinkRepository.java
+@@ -56,7 +56,7 @@ public class CommunityCollectionLinkRepository extends AbstractDSpaceRestReposit
+                                                @Nullable Pageable optionalPageable,
+                                                Projection projection) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             Community community = communityService.find(context, communityId);
+             if (community == null) {
+                 throw new ResourceNotFoundException("No such community: " + communityId);
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityRestRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityRestRepository.java
+index d3e156eece..8b1280d94b 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityRestRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunityRestRepository.java
+@@ -198,7 +198,7 @@ public class CommunityRestRepository extends DSpaceObjectRestRepository<Communit
+     @SearchRestMethod(name = "top")
+     public Page<CommunityRest> findAllTop(Pageable pageable) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             List<Community> topLevelCommunities = new LinkedList<Community>();
+             DiscoverQuery discoverQuery = new DiscoverQuery();
+             discoverQuery.setQuery("*:*");
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunitySubcommunityLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunitySubcommunityLinkRepository.java
+index e47e684080..a229710285 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunitySubcommunityLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/CommunitySubcommunityLinkRepository.java
+@@ -54,7 +54,7 @@ public class CommunitySubcommunityLinkRepository extends AbstractDSpaceRestRepos
+                                                  @Nullable Pageable optionalPageable,
+                                                  Projection projection) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             Community community = communityService.find(context, communityId);
+             if (community == null) {
+                 throw new ResourceNotFoundException("No such community: " + communityId);
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/DiscoveryRestRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/DiscoveryRestRepository.java
+index ef07c0cbb9..727d01fd29 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/DiscoveryRestRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/DiscoveryRestRepository.java
+@@ -94,7 +94,7 @@ public class DiscoveryRestRepository extends AbstractDSpaceRestRepository {
+                                               final String configuration,
+                                               final List<SearchFilter> searchFilters, final Pageable page,
+                                               final Projection projection) {
+-        Context context = obtainContext();
++        Context context = obtainReadOnlyContext();
+         IndexableObject scopeObject = scopeResolver.resolveScope(context, dsoScope);
+         DiscoveryConfiguration discoveryConfiguration = searchConfigurationService
+             .getDiscoveryConfigurationByNameOrIndexableObject(context, configuration, scopeObject);
+@@ -141,7 +141,7 @@ public class DiscoveryRestRepository extends AbstractDSpaceRestRepository {
+             String dsoScope, final String configuration, List<SearchFilter> searchFilters, Pageable page)
+                     throws SearchServiceException {
+ 
+-        Context context = obtainContext();
++        Context context = obtainReadOnlyContext();
+ 
+         IndexableObject scopeObject = scopeResolver.resolveScope(context, dsoScope);
+         DiscoveryConfiguration discoveryConfiguration = searchConfigurationService
+@@ -173,7 +173,7 @@ public class DiscoveryRestRepository extends AbstractDSpaceRestRepository {
+     public SearchResultsRest getAllFacets(String query, List<String> dsoTypes, String dsoScope, String configuration,
+                                           List<SearchFilter> searchFilters) {
+ 
+-        Context context = obtainContext();
++        Context context = obtainReadOnlyContext();
+         Pageable page = PageRequest.of(1, 1);
+         IndexableObject scopeObject = scopeResolver.resolveScope(context, dsoScope);
+         DiscoveryConfiguration discoveryConfiguration = searchConfigurationService
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemBundleLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemBundleLinkRepository.java
+index a6089c2331..c24be958af 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemBundleLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemBundleLinkRepository.java
+@@ -41,7 +41,7 @@ public class ItemBundleLinkRepository extends AbstractDSpaceRestRepository
+                                        @Nullable Pageable optionalPageable,
+                                        Projection projection) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             Item item = itemService.find(context, itemId);
+             if (item == null) {
+                 throw new ResourceNotFoundException("No such item: " + itemId);
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemRelationshipLinkRepository.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemRelationshipLinkRepository.java
+index 5ae8179d0b..12ee6ee588 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemRelationshipLinkRepository.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/repository/ItemRelationshipLinkRepository.java
+@@ -47,7 +47,7 @@ public class ItemRelationshipLinkRepository extends AbstractDSpaceRestRepository
+                                                    @Nullable Pageable optionalPageable,
+                                                    Projection projection) {
+         try {
+-            Context context = obtainContext();
++            Context context = obtainReadOnlyContext();
+             Item item = itemService.find(context, itemId);
+             if (item == null) {
+                 throw new ResourceNotFoundException("No such item: " + itemId);
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/utils/ContextUtil.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/utils/ContextUtil.java
+index 3ba853dbd6..e18cf17e23 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/utils/ContextUtil.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/utils/ContextUtil.java
+@@ -106,6 +106,30 @@ public class ContextUtil {
+         return context;
+     }
+ 
++    /**
++     * Similar to {@link #obtainCurrentRequestContext()} but returns a READ_ONLY context if the current
++     * request is a GET
++     *
++     * @return the DSpace Context associated with the current thread-bound request in READ_ONLY mode
++     * if the request is a GET
++     */
++    public static Context obtainCurrentRequestContextAsReadOnly() {
++        Context context = null;
++        RequestService requestService = new DSpace().getRequestService();
++        Request currentRequest = requestService.getCurrentRequest();
++        if (currentRequest != null) {
++            context = ContextUtil.obtainContext(currentRequest.getHttpServletRequest());
++            // Only set the context to READ_ONLY if this is a GET request
++            if (currentRequest.getHttpServletRequest().getMethod().equals("GET")) {
++                if (context != null && !context.isReadOnly()) {
++                    context.setMode(Context.Mode.READ_ONLY);
++                }
++            }
++        }
++
++        return context;
++    }
++
+     private static Locale getLocale(Context context, HttpServletRequest request) {
+         Locale userLocale = null;
+         Locale supportedLocale = null;

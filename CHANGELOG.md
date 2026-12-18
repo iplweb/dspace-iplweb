@@ -15,6 +15,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   linked from the report and from the item's statistics page
   ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
 
+### Changed
+
+- Backend: search, facet and browse requests and the lists of collections,
+  sub-communities, bundles, files and relationships use a read-only database
+  context (upstream [PR 10076](https://github.com/DSpace/DSpace/pull/10076),
+  approved, not yet merged; `images/backend/patches/10076-readonly-context-get.patch`).
+  Pages of 100 results are several times faster, most of all for logged-in
+  users. Answers are unchanged.
+
 ### Security
 
 - Backend: tokens in registration and password reset e-mails and in
