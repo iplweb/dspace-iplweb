@@ -168,16 +168,22 @@ FROM docker.io/eclipse-temurin:${JDK_VERSION}
 # DSpace (im4java) runs "magick" with -auto-orient before the input file,
 # which ImageMagick 7's magick refuses ("no images found"); its search path is
 # a directory where magick and convert run convert, which still takes the
-# ImageMagick 6 argument order.
+# ImageMagick 6 argument order. Each run is stopped after
+# IMAGEMAGICK_TIMEOUT seconds (default 300; killed 10 s later if it ignores
+# TERM), together with the Ghostscript it started: timeout signals its whole
+# process group. filter-media then logs an error for that file and goes on
+# with the next one instead of hanging on one broken PDF.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends host curl imagemagick ghostscript \
     && rm -rf /var/lib/apt/lists/* \
-    && convert -version >/dev/null && gs --version >/dev/null \
+    && convert -version >/dev/null && gs --version >/dev/null && timeout --version >/dev/null \
     && mkdir /usr/local/lib/dspace-imagemagick \
     && for n in convert magick; do \
-        printf '#!/bin/sh\nexec /usr/bin/convert "$@"\n' > /usr/local/lib/dspace-imagemagick/$n; \
+        printf '#!/bin/sh\nexec timeout -k 10 "${IMAGEMAGICK_TIMEOUT:-300}" /usr/bin/convert "$@"\n' > /usr/local/lib/dspace-imagemagick/$n; \
         chmod 755 /usr/local/lib/dspace-imagemagick/$n; \
-    done
+    done \
+    && /usr/local/lib/dspace-imagemagick/convert -version >/dev/null \
+    && grep -q '^exec timeout -k 10 ' /usr/local/lib/dspace-imagemagick/magick
 ARG DSPACE_VERSION
 ARG STACK_VERSION
 LABEL org.opencontainers.image.title="dspace-iplweb backend" \

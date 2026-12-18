@@ -15,6 +15,22 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   linked from the report and from the item's statistics page
   ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
 
+### Security
+
+- Backend: tokens in registration and password reset e-mails and in
+  request-a-copy links are made with `SecureRandom` instead of an MD5 of the
+  time, a counter and `java.util.Random` (upstream
+  [PR 12677](https://github.com/DSpace/DSpace/pull/12677), approved, not yet
+  merged; `images/backend/patches/12677-securerandom-keys.patch`). Same length
+  and format; tokens already sent keep working.
+
+### Fixed
+
+- Backend: an ImageMagick or Ghostscript run making a thumbnail is stopped
+  after 5 minutes (`IMAGEMAGICK_TIMEOUT` in the container environment changes
+  it), so one broken PDF no longer holds up `filter-media` for good; the file
+  gets an error in the log and the next one is processed.
+
 ## [0.5.7] - 2026-12-18
 
 ### Added

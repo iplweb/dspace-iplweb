@@ -422,7 +422,9 @@ the unmodified upstream release tags, and everything below is added on top.
   ImageMagick and Ghostscript (installed in the backend image) at 144 dpi, up
   to 600 × 800 px, instead of upstream's PDFBox thumbnails of 175 × 175 px,
   which are blurry once a page shows them larger than a list icon. Older
-  thumbnails are replaced by `dspace filter-media -f`.
+  thumbnails are replaced by `dspace filter-media -f`. A thumbnail that takes
+  longer than 5 minutes is given up (with its Ghostscript), so one broken PDF
+  cannot hold up `filter-media`: it logs an error for that file and goes on.
 - **Hidden files stay hidden in search** (backend and cron, since 0.5.1):
   when an editor takes away public access to a file, the thumbnail
   filter-media made of it follows within 5 minutes (the Cronicle task
@@ -511,6 +513,11 @@ instead of drifting. A patch is removed once a DSpace release contains its fix.
   mixed-case MIME Type such as `Text/Html` no longer bypasses the deny-list that
   keeps HTML, SVG and XML from being served inline (and running scripts on the
   repository's origin). Behaviour only, more restrictive, no setting.
+- **Unpredictable tokens** (backend, security hardening,
+  [PR 12677](https://github.com/DSpace/DSpace/pull/12677), approved, not yet
+  merged): the tokens in registration and password reset e-mails and in
+  request-a-copy links come from `SecureRandom` instead of an MD5 of the time,
+  a counter and `java.util.Random`. Same length and format, no setting.
 
 - **OpenAIRE v4 records that pass validation** (backend, not yet proposed
   upstream): in the `oai_openaire` format (`/server/oai/openaire4`) every
