@@ -2,7 +2,7 @@
 // stylesheet imports Nunito from Google Fonts, a third-party request on every
 // page. Point it to the bundled copy (assets/appearance/fonts/nunito-legacy.css,
 // written by build.js, same family name). Done on the built CSS because the
-// Sass/webpack build would try to resolve a local @import itself.
+// Sass build would try to resolve a local @import itself.
 //
 // Usage: node post-build.js <dspace-angular source dir>
 'use strict';

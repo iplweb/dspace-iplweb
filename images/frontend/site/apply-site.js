@@ -25,7 +25,6 @@ const zlib = require('zlib');
 const APP = '/app';
 const SITE = process.env.SITE_MOUNT || '/site';
 const BROWSER = 'dist/browser';
-const SERVER = 'dist/server';
 const ORIG = path.join(APP, '.site-orig');
 const CREATED = path.join(ORIG, '.created.json');
 const TOOLS = path.dirname(__filename);
@@ -299,9 +298,10 @@ function applyI18n() {
   }
 
   for (const [lang, entries] of Object.entries(perLang)) {
-    // The SSR server reads dist/server/assets/i18n, browsers download the
-    // same file from dist/browser/assets/i18n (when switching language).
-    for (const dir of [`${SERVER}/assets/i18n`, `${BROWSER}/assets/i18n`]) {
+    // The SSR server and the browsers (when switching language) read the
+    // same file, dist/browser/assets/i18n (the esbuild build copies the
+    // assets to dist/browser only, images/frontend/esbuild/convert.js).
+    for (const dir of [`${BROWSER}/assets/i18n`]) {
       const rel = hashedI18n(dir, lang);
       if (!rel) {
         error(`no translation file for language "${lang}" in ${dir}, overrides skipped`);

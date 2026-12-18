@@ -132,9 +132,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # The frontend first and alone: the Angular SSR build takes about 4 GB
-      # (NODE_OPTIONS=--max_old_space_size=4096 in its Dockerfile), and should
-      # not share the runner's 16 GB with the Maven build. The second bake
+      # The frontend first and alone: the Angular SSR build (esbuild) uses
+      # several GB while it compiles in parallel, and should not share the
+      # runner's 16 GB with the Maven build. The second bake
       # reuses it from the builder's cache as the configurator's context.
       - name: Build and push frontend
         id: frontend

@@ -124,9 +124,11 @@ pre-release version or retag `latest` afterwards in that case.
 ## Runner limits
 
 GitHub's standard runners for public repositories have 4 CPUs and 16 GB of
-memory, on both architectures. The frontend build (Angular SSR, about 4 GB with
-`NODE_OPTIONS=--max_old_space_size=4096` from its Dockerfile) runs alone to keep
-memory well below that; the jobs free unused preinstalled SDKs for disk space.
+memory, on both architectures. The frontend build (Angular SSR with esbuild,
+Node's default heap, several GB in all while it compiles in parallel;
+[upstream differences](upstream-differences.md#built-with-esbuild)) runs alone
+to keep memory well below that; the jobs free unused preinstalled SDKs for disk
+space.
 A cold build (no cache) takes roughly an hour per architecture; the jobs time
 out after three hours. The GitHub Actions cache (10 GB per repository) holds
 the layers per image and architecture; when it is evicted, builds are only

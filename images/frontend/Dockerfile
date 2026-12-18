@@ -116,13 +116,34 @@ RUN node /tmp/statistics-downloads/build.js /app
 # its dependencies are installed above).
 COPY error-reporting/ /tmp/error-reporting/
 RUN node /tmp/error-reporting/build.js /app
-# Around 4 GB of memory is needed for the production build. Angular's build
-# cache (.angular/cache) is kept between builds in a cache mount, so a rebuild
-# after a small change compiles only what changed.
-ENV NODE_OPTIONS="--max_old_space_size=4096"
+# Build with Angular's esbuild-based application builder instead of
+# upstream's custom webpack configuration (esbuild/convert.js, run last, on
+# the tree as every step above left it; docs/upstream-differences.md#built-with-esbuild):
+# about 8 times faster, and Node's default heap is enough (no NODE_OPTIONS).
+# Measured on a 32-thread machine, empty build cache: webpack 234 s, and its
+# server build ran out of memory with a 3072 MB heap (4096 MB was set here);
+# esbuild 33 s, passing with 1536 MB (not with 1024 MB). The total memory is
+# not lower, 8.3 GB at the peak against webpack's 7.6 GB on 32 threads (less
+# with fewer CPUs): the builder runs its work in parallel.
+COPY esbuild/ /tmp/esbuild/
+RUN node /tmp/esbuild/convert.js /app
+# Angular's build cache (.angular/cache) is kept between builds in a cache
+# mount, so a rebuild after a small change compiles only what changed. After
+# the build: server-side rendering waits for lazily loaded chunks (as with
+# webpack, esbuild/zone-imports.js), the bundled Nunito instead of Google
+# Fonts (appearance), a check of the output, and pre-compressed .br/.gz copies
+# (what webpack's compression plugin made; the server sends them).
+# NG_BUILD_OPTIMIZE_CHUNKS: the builder merges its small chunks (Angular's
+# option, not yet on by default), so a first visit loads 3 initial files as
+# with webpack instead of about 300; without it one page view made over 350
+# requests, and the UI server's rate limit (500 per minute and address)
+# answered the second view with 429. Same build time.
 RUN --mount=type=cache,target=/app/.angular/cache \
-    npm run build:prod \
-    && node /tmp/appearance/post-build.js /app
+    NG_BUILD_OPTIMIZE_CHUNKS=1 npm run build:prod \
+    && node /tmp/esbuild/zone-imports.js /app/dist/server \
+    && node /tmp/appearance/post-build.js /app \
+    && node /tmp/esbuild/check-dist.js /app \
+    && node /tmp/esbuild/compress.js /app/dist/browser
 # The proxy's Content-Security-Policy allows only the inline event handlers
 # listed in csp/inline-handlers.json (script-src-attr in proxy/Caddyfile); fail
 # here rather than ship a UI whose handler the browser would block.

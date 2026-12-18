@@ -553,6 +553,11 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **Versioned releases** of the whole stack, with images for `linux/amd64`
   on ghcr.io (0.4.0 and earlier also for `linux/arm64`; on arm64 hosts
   `make build`).
+- **The Angular UI image builds with esbuild** instead of upstream's webpack:
+  about 8 times faster (half a minute instead of four on 32 threads) and with
+  Node's default heap (1.5 GB is enough, webpack needed over 3 GB). Visitors
+  see the same interface and server-rendered pages
+  ([docs/upstream-differences.md](docs/upstream-differences.md#built-with-esbuild)).
 - **HTTPS out of the box** (Caddy) or behind your own proxy.
 - **Security headers on the web interface.** The proxy sends a
   Content-Security-Policy that keeps the interface's scripts, styles, fonts and
