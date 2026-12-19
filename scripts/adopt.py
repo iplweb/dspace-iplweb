@@ -626,18 +626,37 @@ def site_config_destination(rel):
     return os.path.join("dspace-config", rel + ".example"), False, "inactive (.example): review, then rename"
 
 
+def handle_server_wanted(handle):
+    """Whether the stack runs a handle server for the old one: it was running, or it is set up
+    (config.dct with the DSpace plugin) for a real prefix. A server that is down when the report
+    is made (crashed, or stopped by an update and never started again) is not a reason to stop
+    resolving the prefix."""
+    if not handle.get("server_dir"):
+        return False
+    if handle.get("running"):
+        return True
+    conf = handle.get("config") or {}
+    return conf.get("storage_class") == "org.dspace.handle.HandlePlugin" and handle.get("prefix") not in (
+        None,
+        "",
+        "123456789",
+    )
+
+
 def handle_settings(handle):
     """.env settings for the stack's handle server taken over from the old one: [(key, value, comment)]."""
     if not handle.get("server_dir"):
         return []
     conf = handle.get("config") or {}
-    result = [
-        (
-            "HANDLE_SERVER_ENABLED",
-            "1" if handle.get("running") else "0",
-            "Handle server: the old one was {}".format("running" if handle.get("running") else "not running"),
+    if handle.get("running"):
+        why = "the old one was running"
+    elif handle_server_wanted(handle):
+        why = "the old one was set up for prefix {} but NOT running: check it was not down by accident".format(
+            handle.get("prefix")
         )
-    ]
+    else:
+        why = "the old one was not running"
+    result = [("HANDLE_SERVER_ENABLED", "1" if handle_server_wanted(handle) else "0", "Handle server: " + why)]
     if conf.get("tcp_port") and conf["tcp_port"] != "2641":
         result.append(("HANDLE_PORT", conf["tcp_port"], "Port of the old handle server (in its site record)"))
     if conf.get("http_port") and conf["http_port"] != "8000":
@@ -1300,9 +1319,18 @@ class Discovery:
                     h["server_dir"],
                     conf.get("tcp_port") or "?",
                     conf.get("http_port") or "?",
-                    1 if h["running"] else 0,
+                    1 if handle_server_wanted(h) else 0,
                 ),
             )
+            if not h["running"] and handle_server_wanted(h):
+                self.add(
+                    Finding.DECISION,
+                    "handle",
+                    "The handle server is set up for prefix {} but is not running now: HANDLE_SERVER_ENABLED=1 "
+                    "all the same, so hdl.handle.net/{}/... keeps resolving after the move. Find out why it is "
+                    "down (an update that moved [dspace] away stops it: delete_this_to_stop_server); set 0 only "
+                    "if the prefix is not used any more.".format(h["prefix"], h["prefix"]),
+                )
             if conf.get("storage_class") != "org.dspace.handle.HandlePlugin":
                 self.add(
                     Finding.DECISION,
@@ -1602,7 +1630,19 @@ class Discovery:
         for n in names:
             for pattern, what in kinds:
                 if re.search(pattern, n, re.I):
-                    stop.append({"unit": n, "what": what, "command": "systemctl stop " + n})
+                    if what == "handle server":
+                        # Disabled too: at the next boot it would take port 2641 from the
+                        # stack's handle server (a unit with Restart= keeps trying).
+                        stop.append(
+                            {
+                                "unit": n,
+                                "what": what,
+                                "command": "systemctl disable --now " + n,
+                                "start": "systemctl enable --now " + n,
+                            }
+                        )
+                    else:
+                        stop.append({"unit": n, "what": what, "command": "systemctl stop " + n})
                     break
         units_text = " ".join(names)
         if processes["tomcat"] and not re.search(r"tomcat|dspace", units_text, re.I):

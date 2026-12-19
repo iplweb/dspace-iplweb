@@ -6,6 +6,25 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- Handle server: a watchdog in its entrypoint restarts it after 6 failed health
+  checks in a row (3 minutes; `HANDLE_WATCHDOG_FAILURES`, `_INTERVAL`, `_GRACE`,
+  `0` = off). Docker only marked the container `unhealthy` and left a hung
+  server as it was
+  ([docs/handle-server.md](docs/handle-server.md#keeping-it-running)).
+
+### Fixed
+
+- `make adopt`: an old handle server that is set up for a real prefix but not
+  running at the time of the report (crashed, or stopped by an update that
+  moved `[dspace]` away) gets `HANDLE_SERVER_ENABLED=1` with a warning, instead
+  of 0, which stopped the prefix from resolving after the move. Its systemd unit
+  is disabled as well as stopped, so it cannot take port 2641 from the stack's
+  server at the next boot.
+- docs/handle-server.md: restore the handle server directory with the service
+  stopped; one that found its directory empty generated new, unregistered keys.
+
 ## [0.5.8] - 2026-12-19
 
 ### Added

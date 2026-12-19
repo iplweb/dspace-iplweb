@@ -5,6 +5,7 @@ python3 -m unittest discover -s tests
 
 import contextlib
 import io
+import json
 import os
 import re
 import sys
@@ -207,6 +208,14 @@ class HandleServerTest(unittest.TestCase):
         )
         settings = adopt.handle_settings({"server_dir": "/dspace/handle-server", "running": False, "config": {}})
         self.assertEqual([(k, v) for k, v, _ in settings], [("HANDLE_SERVER_ENABLED", "0")])
+        # set up for a real prefix but down when the report is made (e.g. an update moved
+        # [dspace] away and the old server stopped): still enabled, with a warning
+        down = {"server_dir": "/dspace/handle-server", "running": False, "config": conf, "prefix": "11199"}
+        settings = adopt.handle_settings(down)
+        self.assertEqual(settings[0][:2], ("HANDLE_SERVER_ENABLED", "1"))
+        self.assertIn("NOT running", settings[0][2])
+        settings = adopt.handle_settings(dict(down, prefix="123456789"))
+        self.assertEqual(settings[0][:2], ("HANDLE_SERVER_ENABLED", "0"))
 
     def test_propose_copies_running_handle_server(self):
         with tempfile.TemporaryDirectory() as root:
@@ -250,6 +259,46 @@ class HandleServerTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(forms + ".example"))
             self.assertIn("customised submission forms are NOT enabled", buf.getvalue())
             self.assertIn("mv site/dspace-config/submission-forms.xml.example", buf.getvalue())
+
+
+    def test_stopped_handle_server_with_a_unit(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(
+                root,
+                "/srv/ds/config/dspace.cfg",
+                "dspace.dir = /srv/ds\ndspace.server.url = https://r.example.test/server\n"
+                "dspace.ui.url = https://r.example.test\ndb.url = jdbc:postgresql://127.0.0.1:1/dspace\n"
+                "solr.server = http://127.0.0.1:1/solr\nhandle.prefix = 12345\n",
+            )
+            write(root, "/srv/ds/lib/dspace-api-8.1.jar")
+            write(root, "/srv/ds/handle-server/config.dct", HANDLE_CONFIG_DCT)
+            write(
+                root,
+                "/etc/systemd/system/handle-server.service",
+                "[Service]\nUser=dspace\nExecStart=/usr/local/sbin/dspace-handle-server\nRestart=always\n",
+            )
+            write(root, "/etc/passwd", "root:x:0:0::/root:/bin/sh\n")
+            proc = os.path.join(root, "fakeproc")
+            os.makedirs(proc)
+            out = os.path.join(root, "proposal")
+            report = os.path.join(root, "discovery.json")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                code = adopt.main(
+                    ["propose", "--root", root, "--proc", proc, "--dspace-dir", "/srv/ds", "--offline", "--out", out]
+                )
+                adopt.main(["report", "--root", root, "--proc", proc, "--dspace-dir", "/srv/ds", "--offline",
+                            "--json", report])
+            self.assertEqual(code, 0, buf.getvalue())
+            with open(os.path.join(out, ".env"), encoding="utf-8") as fh:
+                self.assertIn("\nHANDLE_SERVER_ENABLED=1\n", fh.read())
+            self.assertIn("is not running now: HANDLE_SERVER_ENABLED=1", buf.getvalue())
+            with open(report, encoding="utf-8") as fh:
+                services = json.load(fh)["services"]
+            handle = [s for s in services["stop_commands"] if s["what"] == "handle server"]
+            # disabled as well: at the next boot it would take port 2641 from the stack
+            self.assertEqual([s["command"] for s in handle], ["systemctl disable --now handle-server.service"])
+            self.assertIn("systemctl enable --now handle-server.service", services["start_commands"])
 
 
 class SiteFilesTest(unittest.TestCase):
