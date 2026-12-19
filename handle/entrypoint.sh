@@ -8,6 +8,14 @@
 #   dspace-handle-server          start the server (the default command)
 #   dspace-handle-server health   healthcheck: resolve the Site handle <prefix>/0
 #
+# Watchdog: Docker only marks a container "unhealthy", it does not restart it.
+# So the server runs under this script, which asks it the health question every
+# HANDLE_WATCHDOG_INTERVAL s (default 30) after HANDLE_WATCHDOG_GRACE s (default
+# 180) and stops it after HANDLE_WATCHDOG_FAILURES failures in a row (default 6,
+# 3 min; 0 = no watchdog): the container exits and restart: unless-stopped
+# starts it again. A server that exits by itself (also when its
+# delete_this_to_stop_server is removed) ends the container the same way.
+#
 # The server directory (/dspace/handle-server = HANDLE_SERVER_DIR on the host)
 # holds config.dct, siteinfo.json (or siteinfo.bin), sitebndl.zip and the
 # private keys. Without config.dct it is generated once, non-interactively,
@@ -25,7 +33,7 @@ set -euo pipefail
 DIR=/dspace/handle-server
 HANDLE_PORT="${HANDLE_PORT:-2641}"
 HANDLE_HTTP_PORT="${HANDLE_HTTP_PORT:-8000}"
-HEALTH_FILE=/tmp/handle-health-handle
+HEALTH_FILE="${HANDLE_HEALTH_FILE:-/tmp/handle-health-handle}"
 
 log() { echo "handle-server: $*" >&2; }
 die() {
@@ -35,12 +43,69 @@ die() {
 
 dsprop() { /dspace/bin/dspace dsprop --property "$1"; }
 
-if [ "${1:-}" = health ]; then
-    [ -s "$HEALTH_FILE" ] || exit 1
-    # The Site object's handle (<prefix>/0) exists in every DSpace database:
-    # this goes through the HTTP interface, the plugin and the database.
-    exec curl -fsS -o /dev/null --max-time 8 "http://127.0.0.1:${HANDLE_HTTP_PORT}/api/handles/$(cat "$HEALTH_FILE")"
-fi
+# The Site object's handle (<prefix>/0) exists in every DSpace database:
+# this goes through the HTTP interface, the plugin and the database.
+health() {
+    [ -s "$HEALTH_FILE" ] || return 1
+    curl -fsS -o /dev/null --max-time 8 "http://127.0.0.1:${HANDLE_HTTP_PORT}/api/handles/$(cat "$HEALTH_FILE")"
+}
+
+# supervise CMD...: run the server, pass SIGTERM/SIGINT on, stop it when the
+# health check fails HANDLE_WATCHDOG_FAILURES times in a row; exit with its status
+# (1 after a watchdog stop).
+supervise() {
+    local interval="${HANDLE_WATCHDOG_INTERVAL:-30}" limit="${HANDLE_WATCHDOG_FAILURES:-6}"
+    local grace="${HANDLE_WATCHDOG_GRACE:-180}" failures=0 stopping=0 code=0 pid nap
+    case "$interval$limit$grace" in
+        *[!0-9]*) die "HANDLE_WATCHDOG_INTERVAL, _FAILURES and _GRACE must be whole numbers" ;;
+    esac
+    [ "$interval" -gt 0 ] || interval=30
+    "$@" &
+    pid=$!
+    trap 'stopping=1; kill -TERM "$pid" 2>/dev/null || true' TERM INT
+    local started=$SECONDS
+    while [ "$stopping" = 0 ] && kill -0 "$pid" 2>/dev/null; do
+        sleep "$interval" &
+        nap=$!
+        # Returns when the server exits, the nap ends or a signal comes.
+        wait -n "$pid" "$nap" 2>/dev/null || true
+        kill "$nap" 2>/dev/null || true
+        if [ "$stopping" != 0 ] || ! kill -0 "$pid" 2>/dev/null; then break; fi
+        [ "$limit" -gt 0 ] && [ $((SECONDS - started)) -ge "$grace" ] || continue
+        if health; then
+            [ "$failures" = 0 ] || log "health check passes again"
+            failures=0
+            continue
+        fi
+        failures=$((failures + 1))
+        log "health check failed ($failures/$limit)"
+        if [ "$failures" -ge "$limit" ]; then
+            log "ERROR: no answer for $((failures * interval)) s: stopping the server, Docker starts it again"
+            kill -TERM "$pid" 2>/dev/null || true
+            for _ in $(seq 30); do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 1
+            done
+            kill -KILL "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            exit 1
+        fi
+    done
+    # After a signal the first wait returns early: wait until it has exited.
+    while :; do
+        code=0
+        wait "$pid" || code=$?
+        kill -0 "$pid" 2>/dev/null || break
+    done
+    log "server exited (status $code)"
+    exit "$code"
+}
+
+case "${1:-}" in
+    health) health; exit ;;
+    # supervise CMD...: only the watchdog (tests)
+    supervise) shift; supervise "$@" ;;
+esac
 
 case "$HANDLE_PORT$HANDLE_HTTP_PORT" in
     *[!0-9]*) die "HANDLE_PORT and HANDLE_HTTP_PORT must be port numbers (got '$HANDLE_PORT', '$HANDLE_HTTP_PORT')" ;;
@@ -175,7 +240,7 @@ log "starting (prefix $prefix, ports $HANDLE_PORT/tcp+udp, $HANDLE_HTTP_PORT/htt
 # The DSpace plugin logs to the console (LOGGING_CONFIG), not to [dspace]/log.
 # JAVA_OPTS is intentionally unquoted: it holds several JVM flags.
 # shellcheck disable=SC2086
-exec java ${JAVA_OPTS:-} -cp "$(/dspace/bin/dspace classpath)" \
+supervise java ${JAVA_OPTS:-} -cp "$(/dspace/bin/dspace classpath)" \
     -Ddspace.log.init.disable=true \
     -Dlog4j2.configurationFile="${LOGGING_CONFIG:-/dspace/config/log4j2-container.xml}" \
     net.handle.server.Main "$DIR"

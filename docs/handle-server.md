@@ -210,6 +210,32 @@ or open `https://hdl.handle.net/<prefix>/<n>?noredirect` in a browser. Check
 `http://<public address>:8000/api/handles/<prefix>/<n>` from outside too: it
 shows whether the firewall lets the ports through.
 
+## Keeping it running
+
+A handle server that is down is easy to miss: the repository itself works, only
+`hdl.handle.net/<prefix>/...` links (in citations, OpenAIRE, Google Scholar,
+older papers) stop resolving.
+
+- **Restart**: `restart: unless-stopped`. The server also stops by itself when
+  the file `delete_this_to_stop_server` in its directory disappears (e.g. the
+  directory is moved or replaced during a restore); the container then exits and
+  Docker starts it again.
+- **Watchdog**: Docker only *marks* a container `unhealthy`, it does not restart
+  it. So the entrypoint asks the server the healthcheck question itself, every
+  `HANDLE_WATCHDOG_INTERVAL` seconds (default 30) once
+  `HANDLE_WATCHDOG_GRACE` seconds (default 180) have passed since the start, and
+  stops it after `HANDLE_WATCHDOG_FAILURES` failures in a row (default 6, i.e.
+  3 minutes; `0` turns the watchdog off). The container exits with status 1 and
+  Docker starts it again; `docker compose logs handle` shows
+  `health check failed (n/6)` before that.
+- **From outside**: the healthcheck runs inside the server's container, so it
+  does not see a closed firewall, a changed public address or a broken site
+  record. Add a monitor that asks the global resolver for a handle of a real
+  item, e.g. in Uptime Kuma a keyword monitor on
+  `https://hdl.handle.net/api/handles/<prefix>/<n>` with the keyword
+  `"responseCode":1,"handle"`. Not just `"responseCode":1`: that also matches
+  `"responseCode":100` (not found).
+
 ## Adopting an existing handle server
 
 `make adopt-propose` (see [Taking over an existing DSpace](adopt.md)) finds the
@@ -221,8 +247,14 @@ old `[dspace]/handle-server/` (`handle.dir`) and whether the server runs, and:
 - sets `HANDLE_SERVER_ENABLED=1` if the old server was running (else `0`), and
   `HANDLE_PORT` / `HANDLE_HTTP_PORT` when `config.dct` uses other ports;
 - `make adopt` stops the old handle server with the other old services (its
-  systemd unit, or `kill <pid>` for one started with `bin/start-handle-server`),
+  systemd unit is stopped **and disabled**, so that it cannot take port 2641 at
+  the next boot; `kill <pid>` for one started with `bin/start-handle-server`),
   and `verify` checks that the stack's handle server resolves the sample handles.
+- an old server that is set up (`config.dct` with the DSpace plugin, a real
+  prefix) but not running when the report is made gets
+  `HANDLE_SERVER_ENABLED=1` all the same, with a warning in the report: a server
+  that crashed, or that an update stopped by moving `[dspace]` away, is not a
+  reason to stop resolving the prefix.
 
 The old configuration is used as it is: same keys, same site record, same
 prefix, so nothing has to be re-registered as long as the server keeps its
@@ -259,9 +291,14 @@ automate that.)
 **including the unencrypted private keys**: keep backups private (the file is
 mode 600). Restore:
 
+    docker compose stop handle
     sudo mkdir -p handle-server
     sudo tar -C handle-server -xzf backups/handle-server-<date>.tar.gz
     docker compose up -d handle
+
+Stop the service first: a handle server that finds its directory empty (Docker
+creates a missing bind-mount directory as an empty one) generates **new keys**
+that are not registered at handle.net.
 
 ## Logs
 

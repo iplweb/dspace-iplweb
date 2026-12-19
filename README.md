@@ -589,7 +589,11 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **Database tuning** with `make db-autotune`.
 - **Scheduled tasks** in Cronicle, a web UI for DSpace administrators.
 - **Optional handle server** in the stack, switched on in the configurator;
-  or no public handles at all (`HANDLE_INTERNAL_ONLY`, above).
+  or no public handles at all (`HANDLE_INTERNAL_ONLY`, above). It restarts
+  itself when it stops answering (Docker alone only marks it unhealthy), and
+  `make adopt` keeps an old server's prefix resolving even when that server
+  happens to be down
+  ([docs/handle-server.md](docs/handle-server.md#keeping-it-running)).
 - **Optional error reporting** to GlitchTip or Sentry for the REST API,
   scheduled tasks, the browser and server-side rendering. It stays off until a
   DSN is pasted in the configurator, and personal data is removed
