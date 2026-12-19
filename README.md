@@ -595,9 +595,12 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   `make adopt` keeps an old server's prefix resolving even when that server
   happens to be down
   ([docs/handle-server.md](docs/handle-server.md#keeping-it-running)).
-- **Optional error reporting** to GlitchTip or Sentry for the REST API,
-  scheduled tasks, the browser and server-side rendering. It stays off until a
-  DSN is pasted in the configurator, and personal data is removed
+- **Error reporting to GlitchTip or Sentry built in**, for the backend and
+  for both front ends: the REST API and scheduled tasks, and the web interface
+  on the server and in the browser, with dspace-plain (the default) as with
+  Angular. Nothing to install or build: paste a DSN in the configurator (one
+  for everything, or one for the backend and one for the front end) and it
+  starts; without a DSN nothing is sent. Personal data is removed
   ([docs/error-reporting.md](docs/error-reporting.md)). Backend errors are
   grouped by where they come from, not by the object or URL they hit.
 - **MCP server** for AI clients, acting as the logged-in DSpace user; it
