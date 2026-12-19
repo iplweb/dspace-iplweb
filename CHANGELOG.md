@@ -6,6 +6,17 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-12-19
+
+### Changed
+
+- dspace-plain-frontend 0.1.36: on `/statistics` the lists beside the map follow
+  the view shown (Poland: voivodeships and Polish cities; Europe: European
+  countries and cities; World: all), and below the map come the most viewed
+  items with views from that view's countries. The statistics maps show the
+  name and views of the place under the pointer (`STATISTICS_MAP_TOOLTIPS=false`
+  turns this off).
+
 ### Added
 
 - Handle server: a watchdog in its entrypoint restarts it after 6 failed health
