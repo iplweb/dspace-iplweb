@@ -211,8 +211,21 @@ Refresh by hand: `docker compose exec backend dspace-geoip-update`, then
 backend log has no `GeoLite Database file is missing` error, and new records
 in the `statistics` core have `countryCode` and `city`.
 
-Records made before the database was installed keep no country or city (the
-IP address is looked up only when the view is recorded).
+Records made before the database was installed have no country or city
+(DSpace looks the IP address up only when the view is recorded). Add them
+afterwards with
+
+    docker compose exec backend dspace-geoip-backfill [--dry-run]
+
+It reads every event of the `statistics` core that has an `ip` and no
+`countryCode`, looks the address up in the same database with the same library
+as DSpace, and writes the event back with the fields DSpace sets (`countryCode`,
+`continent`, `city`, `latitude`, `longitude`); nothing else changes, as every
+field of the statistics schema is stored. Addresses the database does not know
+are left as they are. Run again, it continues with the events still without a
+country. `scripts/import.sh` (and so `make adopt`) runs it after importing
+statistics, once the site is up again. Measured: 8.7 million events, 260,000
+distinct addresses, about 25 minutes for the reading alone.
 
 ## Authors with authority keys (BPP)
 

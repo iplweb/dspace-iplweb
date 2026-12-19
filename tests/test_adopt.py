@@ -269,5 +269,40 @@ class SiteFilesTest(unittest.TestCase):
         self.assertFalse(adopt.site_config_destination("spring/api/core-services.xml")[1])
 
 
+class StatisticsExportTest(unittest.TestCase):
+    HEADER = "uid,time,ip,type,id\n"
+
+    def csv(self, root, name, uids):
+        lines = ['{},2024-05-0{}T10:00:00Z,"10.0.0.1",2,"a\nb"\n'.format(u, i % 9 + 1) for i, u in enumerate(uids)]
+        return write(root, name, self.HEADER + "".join(lines))
+
+    def test_overlapping_yearly_cores_counted_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            written = {
+                "statistics": [self.csv(root, "statistics_export_2026-01.csv", ["n1", "n2"])],
+                "statistics-2024": [self.csv(root, "statistics_export_2024-05_2024.csv", ["a", "b", "c"])],
+                # the 2025 core also holds the 2024 events (same uid), as at WSB-NLU
+                "statistics-2025": [
+                    self.csv(root, "statistics_export_2024-05_2025.csv", ["a", "b", "c"]),
+                    self.csv(root, "statistics_export_2025-02_2025_0000.csv", ["d"]),
+                ],
+            }
+            s = adopt.summarize_statistics_export(written)
+            # multi-line values ("a\nb") count as one row
+            self.assertEqual(s["rows"], {"statistics": 2, "statistics-2024": 3, "statistics-2025": 4})
+            self.assertEqual(s["unique_events"], 6)
+
+    def test_short_cores(self):
+        summary = {"rows": {"statistics": 0, "statistics-2024": 3}, "unique_events": 3}
+        old = {"statistics": 7073528, "statistics-2024": 3, "authority": None}
+        self.assertEqual(
+            adopt.short_statistics_cores(["statistics", "statistics-2024", "authority"], old, summary), ["statistics"]
+        )
+
+    def test_empty_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(adopt.csv_rows(write(root, "x.csv", ""), "uid"), (0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

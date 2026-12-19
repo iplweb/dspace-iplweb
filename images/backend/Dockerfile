@@ -225,6 +225,9 @@ COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh
 COPY seed-site-texts.sh /usr/local/bin/dspace-seed-site-texts
 COPY geoip-update.sh /usr/local/bin/dspace-geoip-update
+COPY geoip-backfill.sh /usr/local/bin/dspace-geoip-backfill
+COPY GeoipBackfill.java /tmp/geoip/
+RUN javac -cp '/dspace/lib/*' -d /usr/local/lib/dspace-iplweb /tmp/geoip/GeoipBackfill.java && rm -rf /tmp/geoip
 COPY entrypoint.sh /usr/local/bin/dspace-entrypoint
 EXPOSE 8080 8000
 ENTRYPOINT ["/usr/local/bin/dspace-entrypoint"]

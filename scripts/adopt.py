@@ -24,6 +24,7 @@ services are stopped (migrate, after confirmation), and it can be started again.
 
 import argparse
 import concurrent.futures
+import csv
 import datetime
 import difflib
 import glob
@@ -2371,9 +2372,13 @@ def stack_exec(service, shell_cmd):
 
 
 def export_statistics_http(solr_url, cores, out_dir):
-    """Same CSV files as solr-export-statistics (one file per month and core, 10000 rows each)."""
-    total = 0
+    """Same CSV files as solr-export-statistics (one file per month and core, 10000 rows each).
+
+    Returns the files written, per core: {"statistics-2024": [path, ...]}.
+    """
+    written = {}
     for core in cores:
+        written[core] = []
         base = solr_url.rstrip("/") + "/" + core
         index = core.split("-")[0]  # statistics-2019 is imported into statistics
         suffix = "" if core == index else "_" + core.split("-", 1)[1]
@@ -2414,11 +2419,12 @@ def export_statistics_http(solr_url, cores, out_dir):
                     index, month[:7], suffix, "_{:04d}".format(start // 10000) if count > 10000 else ""
                 )
                 data = http_get(base + "/select?" + params, timeout=600, binary=True)
-                with open(os.path.join(out_dir, name), "wb") as fh:
+                path = os.path.join(out_dir, name)
+                with open(path, "wb") as fh:
                     fh.write(data)
-            total += count
+                written[core].append(path)
         print("  {}: exported".format(core))
-    return total
+    return written
 
 
 def export_statistics_cli(disc, d, cores, out_dir, old_cmd):
@@ -2435,18 +2441,68 @@ def export_statistics_cli(disc, d, cores, out_dir, old_cmd):
                 )
             )
     src = disc.hp(export_dir)
-    copied = 0
+    written = {}
     for core in cores:
+        written[core] = []
         index = core.split("-")[0]
         suffix = "" if core == index else "_" + core.split("-", 1)[1]
         for f in sorted(glob.glob(os.path.join(src, core + "_export_*.csv"))):
             rest = os.path.basename(f)[len(core + "_export_") : -4]
             name = "{}_export_{}{}.csv".format(index, rest, suffix)
             shutil.copyfile(f, os.path.join(out_dir, name))
-            copied += 1
-    if not copied and any((d["solr"]["cores"].get(c) or {}).get("docs") for c in cores):
-        raise AdoptError("solr-export-statistics wrote no files into {}".format(src))
-    print("  {} files from {}".format(copied, export_dir))
+            written[core].append(os.path.join(out_dir, name))
+    print("  {} files from {}".format(sum(len(v) for v in written.values()), export_dir))
+    return written
+
+
+def csv_rows(path, key=None):
+    """Rows of an exported CSV file (values may span lines), and the values of column `key` if given."""
+    csv.field_size_limit(1 << 30)
+    rows, keys = 0, []
+    with open(path, newline="", encoding="utf-8") as fh:
+        reader = csv.reader(fh)
+        header = next(reader, None)
+        if header is None:
+            return 0, keys
+        i = header.index(key) if key and key in header else None
+        for row in reader:
+            rows += 1
+            if i is not None and i < len(row):
+                keys.append(row[i])
+    return rows, keys
+
+
+def summarize_statistics_export(written):
+    """Rows per core and the number of distinct usage events (uid) over all statistics cores.
+
+    Yearly shards (statistics-YYYY) of some installations overlap: the same event
+    (same uid) is in two cores, and the new single statistics core keeps it once.
+    An event keeps its time, so its copies are in files of the same month: the
+    distinct events are counted month by month.
+    """
+    rows = {core: 0 for core in written}
+    by_month = {}  # "2024-05" -> [(core, file), ...]
+    for core, files in written.items():
+        for f in files:
+            if core.startswith("statistics"):
+                m = re.search(r"_export_(\d{4}-\d{2})", os.path.basename(f))
+                by_month.setdefault(m.group(1) if m else "", []).append((core, f))
+            else:
+                rows[core] += csv_rows(f)[0]
+    unique = 0
+    for files in by_month.values():
+        uids = set()
+        for core, f in files:
+            n, keys = csv_rows(f, "uid")
+            rows[core] += n
+            uids.update(keys)
+        unique += len(uids)
+    return {"rows": rows, "unique_events": unique}
+
+
+def short_statistics_cores(cores, old_docs, summary):
+    """Cores whose export has fewer rows than the core had documents when it was inspected."""
+    return [c for c in cores if (old_docs.get(c) or 0) > summary["rows"].get(c, 0)]
 
 
 def default_old_cmd(disc, d):
@@ -2561,6 +2617,7 @@ def migrate(args, disc, d):
                 raise AdoptError("stop the old services first")
 
     stats_dir = os.path.join(work, "solr-export")
+    summary = None
     if not args.skip_statistics and stats_cores:
         print("\n==> 2. Exporting usage statistics ({})".format(method))
         if os.path.isdir(stats_dir):
@@ -2568,16 +2625,44 @@ def migrate(args, disc, d):
         os.makedirs(stats_dir)
         old_docs = {c: (solr["cores"].get(c) or {}).get("docs") for c in stats_cores}
         if method == "cli":
-            export_statistics_cli(disc, d, stats_cores, stats_dir, old_cmd)
+            written = export_statistics_cli(disc, d, stats_cores, stats_dir, old_cmd)
         else:
-            export_statistics_http(solr["url"], stats_cores, stats_dir)
-        rows = 0
-        for f in glob.glob(os.path.join(stats_dir, "statistics_export_*.csv")):
-            with open(f, "rb") as fh:
-                rows += max(sum(1 for _ in fh) - 1, 0)
+            written = export_statistics_http(solr["url"], stats_cores, stats_dir)
+        summary = summarize_statistics_export(written)
+        short = short_statistics_cores(stats_cores, old_docs, summary)
+        if short and method == "cli":
+            # The old CLI can exit 0 and write nothing for a core (e.g. when it cannot
+            # write its log file): read those cores from Solr directly instead.
+            print(
+                "  WARNING: solr-export-statistics exported fewer rows than Solr has for {}; "
+                "exporting them over HTTP instead".format(
+                    ", ".join("{} ({} of {})".format(c, summary["rows"].get(c, 0), old_docs.get(c)) for c in short)
+                )
+            )
+            for c in short:
+                for f in written.pop(c, []):
+                    os.remove(f)
+            written.update(export_statistics_http(solr["url"], short, stats_dir))
+            summary = summarize_statistics_export(written)
+            short = short_statistics_cores(stats_cores, old_docs, summary)
+        if short:
+            raise AdoptError(
+                "the statistics export is incomplete: {} (rows exported / documents in Solr). The old "
+                "installation is untouched.".format(
+                    ", ".join("{} {}/{}".format(c, summary["rows"].get(c, 0), old_docs.get(c)) for c in short)
+                )
+            )
+        stats_rows = sum(n for c, n in summary["rows"].items() if c.startswith("statistics"))
         print(
-            "  {} CSV files, ~{} rows (multi-line values make this approximate); Solr had {}".format(
-                len(os.listdir(stats_dir)), rows, old_docs
+            "  {} CSV files; rows per core {}; {} distinct usage events{}".format(
+                sum(len(v) for v in written.values()),
+                summary["rows"],
+                summary["unique_events"],
+                " ({} are copies of the same event in two yearly cores, kept once)".format(
+                    stats_rows - summary["unique_events"]
+                )
+                if stats_rows > summary["unique_events"]
+                else "",
             )
         )
         os.chmod(stats_dir, 0o755)
@@ -2586,6 +2671,7 @@ def migrate(args, disc, d):
 
     print("\n==> 3. Counting objects in the old database")
     old = {
+        "statistics_events": summary["unique_events"] if summary else None,
         "counts": db_counts(disc.old_db.scalar),
         "solr": {c: (solr["cores"].get(c) or {}).get("docs") for c in (solr.get("cores") or {})},
         "statistics_docs": solr.get("statistics_docs"),
@@ -2703,11 +2789,21 @@ def verify(args, disc, d):
         n_stats = json.loads(new_stats.stdout)["response"]["numFound"]
     except (ValueError, KeyError):
         n_stats = None
-    o_stats = old.get("statistics_docs")
+    # Distinct events of the export (overlapping yearly shards hold some events
+    # twice; the new core keeps them once); older old-counts.json: Solr's sum.
+    o_stats = old.get("statistics_events")
+    if o_stats is None:
+        o_stats = old.get("statistics_docs")
     check(
         "statistics documents",
         o_stats is None or n_stats is not None and n_stats >= o_stats,
-        "old {} / new {}".format(o_stats, n_stats),
+        "old {} / new {}{}".format(
+            o_stats,
+            n_stats,
+            " (old cores held {} documents, copies of an event counted once)".format(old["statistics_docs"])
+            if old.get("statistics_events") is not None and old.get("statistics_docs") not in (None, o_stats)
+            else "",
+        ),
     )
     if (old.get("solr") or {}).get("authority"):
         r = stack_exec("solr", "curl -fsS 'http://localhost:8983/solr/authority/select?q=*:*&rows=0&wt=json'")

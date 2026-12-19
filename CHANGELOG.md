@@ -8,12 +8,32 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- `dspace-geoip-backfill` (backend): country, city and coordinates for usage
+  statistics events recorded without them, e.g. those of a migrated
+  installation that had no GeoIP database, so that the statistics maps and the
+  country and city reports cover the whole history. Run by `scripts/import.sh`
+  (and `make adopt`) after the statistics import
+  ([docs/configuration.md](docs/configuration.md#usage-statistics-country-and-city-geoip)).
+
 - Angular UI, file downloads report: pages of 25, 50 or 100 files, fixed
   columns with long texts cut ("…"), and an item's downloads over time
   (`/statistics/downloads/items/<uuid>`: last month, 3, 6, 12 months or since
   the start, a bar chart per day, week, month or year, its files, XLSX/CSV),
   linked from the report and from the item's statistics page
   ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
+
+### Fixed
+
+- `scripts/import.sh` (and `make adopt`) writes the sitemaps again after the
+  reindex: those written meanwhile listed only part of the repository until the
+  nightly task.
+- `make adopt`: the statistics export is checked per core (rows exported against
+  documents in Solr). The old `solr-export-statistics` can exit without an error
+  and write nothing for a core; such cores are now exported over HTTP, and an
+  export still short stops the migration before anything changes.
+- `make adopt` and `make adopt-verify` count the distinct usage events: when
+  yearly statistics shards overlap (the same event in two cores), the new single
+  core keeps one copy and the check no longer reports it as missing.
 
 ### Changed
 

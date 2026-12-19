@@ -576,7 +576,9 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
 - **Usage statistics with countries and cities.** The stack downloads and
   refreshes an IP geolocation database (DB-IP City Lite, or MaxMind GeoLite2
   with a key), which upstream leaves to the administrator, so the country and
-  city reports are not empty. Lookups stay on the server.
+  city reports are not empty. Lookups stay on the server. Events recorded
+  without a location (a migrated installation that had no database) get one
+  afterwards with `dspace-geoip-backfill`, run by the import.
 - **One address for the web interface.** Pages asked for under another host
   name (an alias in `CADDY_HOST_ALIASES`, the server's IP address) are
   redirected with 301 to `DSPACE_PUBLIC_URL`. Upstream renders pages on the
