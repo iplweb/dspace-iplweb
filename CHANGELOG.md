@@ -6,6 +6,18 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-19
+
+### Changed
+
+- dspace-plain-frontend 0.1.37: the statistics maps can be zoomed and panned
+  (buttons, ctrl/⌘ + mouse wheel, double click, two fingers;
+  `STATISTICS_MAP_ZOOM=false` turns it off); zoomed in, the Poland view shows
+  the county borders and the names of larger places from OpenStreetMap, served
+  by the site itself. On `/statistics` the map takes the whole width, with the
+  lists of the view shown and its most viewed items side by side below it. Also
+  the accessibility fixes of the WCAG 2.1 AA audit of dspace-plain.
+
 ## [0.5.9] - 2026-12-19
 
 ### Changed

@@ -26,15 +26,15 @@ Windows). In the directory you cloned the stack into
 
 Linux, macOS (bash, zsh):
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.9-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.10-dspace10.2
 
 Windows PowerShell:
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "${PWD}:/project" ghcr.io/iplweb/dspace-configurator:0.5.9-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "${PWD}:/project" ghcr.io/iplweb/dspace-configurator:0.5.10-dspace10.2
 
 Windows cmd.exe:
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "%cd%:/project" ghcr.io/iplweb/dspace-configurator:0.5.9-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "%cd%:/project" ghcr.io/iplweb/dspace-configurator:0.5.10-dspace10.2
 
 (The tag is the stack's `VERSION` and DSpace version, as in `docker-compose.yml`.)
 It prints the address to open:
