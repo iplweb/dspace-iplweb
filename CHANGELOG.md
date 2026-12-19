@@ -6,6 +6,8 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-19
+
 ### Added
 
 - `dspace-geoip-backfill` (backend): country, city and coordinates for usage
