@@ -6,6 +6,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Fixed
+
+- With `FRONTEND=plain` the `CADDY_CSP_*_EXTRA` origins of `.env` had no
+  effect: dspace-plain-frontend sends its own Content-Security-Policy, which
+  the proxy does not override. They now reach it as its `CSP_EXTRA`, each
+  directive only when set; `CSP_EXTRA` in `.env` adds more in plain's syntax.
+
 ## [0.5.10] - 2026-12-19
 
 ### Changed

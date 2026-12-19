@@ -161,6 +161,26 @@ class ComposeConfigTest(unittest.TestCase):
         # DSpace's dspace.ui.url stays the public address either way.
         self.assertEqual(services["backend"]["environment"]["dspace__P__ui__P__url"], "https://repo.example.org")
 
+    def test_plain_gets_the_proxy_csp_extras(self):
+        # plain sends its own CSP, so the proxy's never applies to its pages.
+        _, services = self.replicas(OVERLAYS[""], FRONTEND="plain")
+        self.assertEqual(services["plain"]["environment"]["CSP_EXTRA"], "")
+        _, services = self.replicas(
+            OVERLAYS[""],
+            FRONTEND="plain",
+            CADDY_CSP_CONNECT_EXTRA="https://glitchtip.example.org",
+            CADDY_CSP_STYLE_EXTRA="https://cdn.example.org",
+            CADDY_CSP_FRAME_EXTRA="https://www.youtube-nocookie.com https://player.vimeo.com",
+            CSP_EXTRA="img-src http://tiles.example.org",
+        )
+        self.assertEqual(
+            services["plain"]["environment"]["CSP_EXTRA"],
+            "connect-src https://glitchtip.example.org;"
+            "style-src https://cdn.example.org; style-src-elem https://cdn.example.org;"
+            "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com;"
+            "img-src http://tiles.example.org",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

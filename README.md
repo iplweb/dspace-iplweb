@@ -571,7 +571,8 @@ can be removed: [docs/upstream-differences.md](docs/upstream-differences.md).
   connections on its own origin (so injected markup, an inline event handler
   such as `onerror=` or a `javascript:` link cannot run), plus `X-Frame-Options`, `X-Content-Type-Options` and a
   `Referrer-Policy`. Extra origins (a CDN, an off-site error reporter) are added
-  per directive with `CADDY_CSP_*_EXTRA` in `.env`. The REST API and OAI-PMH are
+  per directive with `CADDY_CSP_*_EXTRA` in `.env`, for either frontend
+  (dspace-plain-frontend sends its own policy and gets them as `CSP_EXTRA`). The REST API and OAI-PMH are
   unaffected, so harvesters see a normal DSpace.
 - **Usage statistics with countries and cities.** The stack downloads and
   refreshes an IP geolocation database (DB-IP City Lite, or MaxMind GeoLite2

@@ -314,6 +314,16 @@ services:
       # and cities of the whole repository from its statistics core (DSpace's
       # reports have none for the Site). Empty in .env = off.
       - STATISTICS_SOLR=${STATISTICS_SOLR-http://solr:8983/solr}
+      # plain sends its own Content-Security-Policy (the proxy's applies only
+      # when the UI sends none), so the proxy's CADDY_CSP_*_EXTRA origins are
+      # handed to it here as plain's CSP_EXTRA, each directive only when set
+      # (an empty "frame-src" would block every frame). STYLE goes to
+      # style-src-elem too: plain hashes its <style> elements there, and
+      # browsers ignore style-src for elements when it is present. frame-src
+      # keeps 'self' (plain sets none, so frames fall back to default-src
+      # 'self': the IIIF viewer is framed by item pages). CSP_EXTRA in .env
+      # (plain's own syntax, "img-src http://x; frame-src y") is added last.
+      - CSP_EXTRA=${CADDY_CSP_CONNECT_EXTRA:+connect-src ${CADDY_CSP_CONNECT_EXTRA};}${CADDY_CSP_SCRIPT_EXTRA:+script-src ${CADDY_CSP_SCRIPT_EXTRA};}${CADDY_CSP_STYLE_EXTRA:+style-src ${CADDY_CSP_STYLE_EXTRA}; style-src-elem ${CADDY_CSP_STYLE_EXTRA};}${CADDY_CSP_FONT_EXTRA:+font-src ${CADDY_CSP_FONT_EXTRA};}${CADDY_CSP_IMG_EXTRA:+img-src ${CADDY_CSP_IMG_EXTRA};}${CADDY_CSP_MEDIA_EXTRA:+media-src ${CADDY_CSP_MEDIA_EXTRA};}${CADDY_CSP_FRAME_EXTRA:+frame-src 'self' ${CADDY_CSP_FRAME_EXTRA};}${CSP_EXTRA:-}
     # The same site/ directory as the Angular frontend (logo, favicon, texts,
     # translations, appearance seed).
     volumes:
