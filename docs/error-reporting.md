@@ -14,8 +14,8 @@ What is reported:
 |---|---|---|
 | DSpace server (REST API) | every `ERROR` log line (with its exception), uncaught exceptions; the request method and URL are attached | `rest` |
 | Scheduled tasks and the `dspace` command line (Cronicle jobs, `make dspace`) | `ERROR` log lines, uncaught exceptions; the script name as tag `dspace.script` | `cli` |
-| Web interface in the browser | errors Angular catches, uncaught errors and promise rejections | `browser` |
-| Web interface on the server (SSR) | failed server-side renders, errors during rendering, crashes of the Node process | `ssr` |
+| Web interface in the browser | Angular: errors Angular catches, uncaught errors and promise rejections; dspace-plain: uncaught errors and promise rejections, sent through its server (rate limited) | `browser` |
+| Web interface on the server (SSR) | failed server-side renders, errors during rendering, crashes of the Node process (Angular and dspace-plain) | `ssr` |
 
 Each report carries the **release** `dspace-iplweb@<stack version>-dspace<DSpace version>`
 (e.g. `dspace-iplweb@0.1.0-dspace10.1`), the **environment** (`SENTRY_ENVIRONMENT`,
