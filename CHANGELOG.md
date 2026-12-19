@@ -37,6 +37,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Changed
 
+- dspace-plain-frontend 0.1.35 (was 0.1.34): the repository's statistics page
+  (`/statistics`) shows the map first, beside the countries and the cities,
+  10 of each by default (25, 50 or all to choose); the form also shows views
+  from Poland only, or leaves out chosen countries (e.g. a crawler's). The
+  countries and cities come from one JSON facet query instead of a pivot over
+  latitude and longitude (2 s instead of 19 s on 8.7 million events, where the
+  page gave up after 3 s and showed no map); a slow answer finishes in the
+  background for the next pages.
+
 - Backend: search, facet and browse requests and the lists of collections,
   sub-communities, bundles, files and relationships use a read-only database
   context (upstream [PR 10076](https://github.com/DSpace/DSpace/pull/10076),
