@@ -8,6 +8,13 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ### Added
 
+- `dspace-geoip-backfill` (backend): country, city and coordinates for usage
+  statistics events recorded without them, e.g. those of a migrated
+  installation that had no GeoIP database, so that the statistics maps and the
+  country and city reports cover the whole history. Run by `scripts/import.sh`
+  (and `make adopt`) after the statistics import
+  ([docs/configuration.md](docs/configuration.md#usage-statistics-country-and-city-geoip)).
+
 - Angular UI, file downloads report: pages of 25, 50 or 100 files, fixed
   columns with long texts cut ("…"), and an item's downloads over time
   (`/statistics/downloads/items/<uuid>`: last month, 3, 6, 12 months or since
@@ -15,7 +22,29 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
   linked from the report and from the item's statistics page
   ([docs/statistics-downloads.md](docs/statistics-downloads.md)).
 
+### Fixed
+
+- `scripts/import.sh` (and `make adopt`) writes the sitemaps again after the
+  reindex: those written meanwhile listed only part of the repository until the
+  nightly task.
+- `make adopt`: the statistics export is checked per core (rows exported against
+  documents in Solr). The old `solr-export-statistics` can exit without an error
+  and write nothing for a core; such cores are now exported over HTTP, and an
+  export still short stops the migration before anything changes.
+- `make adopt` and `make adopt-verify` count the distinct usage events: when
+  yearly statistics shards overlap (the same event in two cores), the new single
+  core keeps one copy and the check no longer reports it as missing.
+
 ### Changed
+
+- dspace-plain-frontend 0.1.35 (was 0.1.34): the repository's statistics page
+  (`/statistics`) shows the map first, beside the countries and the cities,
+  10 of each by default (25, 50 or all to choose); the form also shows views
+  from Poland only, or leaves out chosen countries (e.g. a crawler's). The
+  countries and cities come from one JSON facet query instead of a pivot over
+  latitude and longitude (2 s instead of 19 s on 8.7 million events, where the
+  page gave up after 3 s and showed no map); a slow answer finishes in the
+  background for the next pages.
 
 - Backend: search, facet and browse requests and the lists of collections,
   sub-communities, bundles, files and relationships use a read-only database

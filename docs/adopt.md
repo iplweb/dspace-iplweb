@@ -120,7 +120,14 @@ Shows the report and the plan, asks, then:
    the CLI's default directory), all `statistics*` cores and `authority` if it has
    documents. `--stats-export http` reads the old Solr directly instead (the same
    CSV format; for when the old CLI no longer starts), `--old-dspace-cmd` gives
-   another way to run the old CLI;
+   another way to run the old CLI. The rows exported are counted per core
+   against the documents of the core: the old CLI can exit without an error and
+   write nothing for a core (seen when it could not write its log file), and such
+   cores are exported again over HTTP; an export still short stops the migration
+   before anything is changed. Yearly shards (`statistics-YYYY`) of some
+   installations overlap (the same event, the same `uid`, in two cores): the
+   distinct events are counted too, and those are what the new single
+   `statistics` core holds;
 3. counts objects in the old database (`adopt/work/old-counts.json`, also a random
    sample of handles and files for step 6);
 4. `pg_dump -Fc` of the old database into `adopt/work/` (the password goes through
@@ -129,11 +136,16 @@ Shows the report and the plan, asks, then:
 5. `scripts/import.sh --skip-assetstore --statistics adopt/work/solr-export`:
    replaces the stack's database with the dump, starts the backend (Flyway
    migrates the schema to DSpace 10), rebuilds the search and OAI indexes, imports
-   the statistics, starts everything. With `--copy-assetstore` the assetstore is
+   the statistics, writes the sitemaps again (those written during the reindex
+   list only part of the repository), starts everything, then adds country and
+   city to statistics events recorded without them (`dspace-geoip-backfill`,
+   [configuration](configuration.md#usage-statistics-country-and-city-geoip)).
+   With `--copy-assetstore` the assetstore is
    copied into the `assetstore` volume instead of being bind-mounted;
 6. **verifies** (also on its own: `make adopt-verify`): numbers of items
    (archived, withdrawn, all), communities, collections, files and their total
-   size, handles, users, groups — old vs new; statistics documents; items in the
+   size, handles, users, groups — old vs new; statistics documents (the
+   distinct events of the export); items in the
    search index; a sample of 20 handles resolving through the REST API
    (`/server/api/pid/find`) and, with `HANDLE_SERVER_ENABLED=1`, through the
    stack's handle server; md5 of 20 random files in the assetstore against the
