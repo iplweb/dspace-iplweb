@@ -4,7 +4,7 @@ One version for the whole stack; every image of a release is tagged
 `<version>-dspace<DSpace version>`. The section of a version becomes the notes of
 its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
-## [Unreleased]
+## [0.5.11] - 2026-12-23
 
 ### Added
 
@@ -18,7 +18,15 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 - **MCP with dspace-plain**: the consent page recognises users logged in to
   dspace-plain, also through OIDC (before, they had to type a password, which
   such accounts do not have), and its login form asks for the second step of
-  the two-factor login. Needs newer releases of dspace-plain and dspace-mcp.
+  the two-factor login (dspace-mcp 0.5.0).
+
+### Changed
+
+- dspace-plain-frontend 0.1.40: the two-factor login; accessibility fixes from
+  a test with the NVDA screen reader; no inline scripts, so its
+  Content-Security-Policy is `script-src 'self'` without hashes; `CSP_EXTRA`
+  for a directive the policy does not set keeps the site's own sources; a
+  download the visitor stops is no longer reported as an error.
 
 ### Fixed
 
