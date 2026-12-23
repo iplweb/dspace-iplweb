@@ -151,4 +151,4 @@ shows "DSpace repository". `MCP_SERVER_TITLE` in `.env` sets the name explicitly
 The technical name (`serverInfo.name`) stays `dspace`. The server is a separate project with its own releases and documentation of every
 `MCP_*` setting: [iplweb/dspace-mcp](https://github.com/iplweb/dspace-mcp). The stack
 uses its published image `ghcr.io/iplweb/dspace-mcp`, version `MCP_VERSION` (default
-`0.4.0`).
+`0.5.0`).
