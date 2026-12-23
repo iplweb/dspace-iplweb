@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "Name of a DSpace group every user logged in through OIDC belongs to for the session (e.g. \"Staff\").",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: text of the login button",
   "featured.stack.LOGIN_LABEL_OIDC.help": "dspace-plain only: text of the \"Log in with OIDC\" button on the login page and in the header menu, e.g. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. One text without \"lang=\" is used for every language; empty = \"Log in with OIDC\". See docs/frontend.md#text-of-the-oidc-login-button.",
+  "featured.stack.TWO_FACTOR_KEY.label": "Two-factor login: key",
+  "featured.stack.TWO_FACTOR_KEY.help": "With this key set, users can turn on the two-factor login (authenticator app, security keys) in their profile. Empty = not offered. At least 32 random characters (openssl rand -hex 32). Keep it and never change it: apps already set up would stop working. See docs/two-factor.md.",
   "featured.backend.orcid.domain-url.label": "ORCID: environment",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Test (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Production",

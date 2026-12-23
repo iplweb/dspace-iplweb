@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "OIDC でログインしたユーザーがセッション中に所属する DSpace グループの名前（例：「職員」）。",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: ログインボタンの文言",
   "featured.stack.LOGIN_LABEL_OIDC.help": "dspace-plain のみ: ログインページとヘッダーメニューの「OIDC でログイン」ボタンの文言。例: pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365。「言語=」のない文言はすべての言語で使われます。空 =「OIDC でログイン」。docs/frontend.md#text-of-the-oidc-login-button を参照。",
+  "featured.stack.TWO_FACTOR_KEY.label": "二要素ログイン：キー",
+  "featured.stack.TWO_FACTOR_KEY.help": "このキーを設定すると、利用者は自分のプロフィールで二要素ログイン（認証アプリ、セキュリティキー）を有効にできます。空欄 = 提供しません。32 文字以上のランダムな文字列（openssl rand -hex 32）。保管し、変更しないでください。設定済みのアプリが使えなくなります。docs/two-factor.md を参照。",
   "featured.backend.orcid.domain-url.label": "ORCID：環境",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "テスト（サンドボックス）",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "本番",

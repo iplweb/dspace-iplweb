@@ -133,6 +133,7 @@ def test_featured_stack_keys_exist_in_env_example(project, catalog):
         ("orcid.application-client-secret", True),
         ("POSTGRES_PASSWORD", True),
         ("MCP_SECRET_KEY", True),
+        ("TWO_FACTOR_KEY", True),
         ("MCP_ACCESS_TOKEN_TTL", False),
         ("jwt.login.encryption.enabled", False),
         ("mail.server", False),

@@ -3,7 +3,7 @@ DSPACE_VERSION := 10.2
 TAG := $(VERSION)-dspace$(DSPACE_VERSION)
 # Release of dspace-plain-frontend (FRONTEND=plain) this stack is tested with:
 # the default of PLAIN_IMAGE in docker-compose.yml (make check-version).
-PLAIN_VERSION := 0.1.37
+PLAIN_VERSION := 0.1.40
 COMPOSE := docker compose
 
 .PHONY: help init check-version build push pull up down ps logs dspace create-admin reseed-texts backup import web-configure configure config-history config-diff config-restore configurator-image config-reference db-autotune adopt-report adopt-propose adopt adopt-verify error-reporting-test
@@ -39,6 +39,7 @@ init:
 	     -e "s|^CRON_ADMIN_PASSWORD=$$|CRON_ADMIN_PASSWORD=$$(openssl rand -hex 12)|" \
 	     -e "s|^CRON_SECRET_KEY=$$|CRON_SECRET_KEY=$$(openssl rand -hex 32)|" \
 	     -e "s|^MCP_SECRET_KEY=$$|MCP_SECRET_KEY=$$(openssl rand -hex 32)|" \
+	     -e "s|^TWO_FACTOR_KEY=$$|TWO_FACTOR_KEY=$$(openssl rand -hex 32)|" \
 	     .env.example > .env
 	@chmod 600 .env
 	@case "$$(uname -m)" in aarch64|arm64) sed -i 's/^FRONTEND=plain$$/FRONTEND=angular/' .env; \

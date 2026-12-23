@@ -1,0 +1,36 @@
+h1:focus {
+  outline: none; // focused by the page itself when its content changes
+}
+
+.two-factor-narrow {
+  max-width: 30rem;
+}
+
+.two-factor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.two-factor-qr {
+  display: block;
+  width: 15rem;
+  max-width: 100%;
+  margin-bottom: 1rem;
+}
+
+.two-factor-manual,
+.two-factor-codes {
+  font-family: var(--bs-font-monospace);
+}
+
+.two-factor-manual {
+  overflow-wrap: anywhere;
+}
+
+.two-factor-codes {
+  columns: 16rem 2;
+  max-width: 36rem;
+  white-space: nowrap;
+  font-size: 1.125rem;
+}

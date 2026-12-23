@@ -4,7 +4,29 @@ One version for the whole stack; every image of a release is tagged
 `<version>-dspace<DSpace version>`. The section of a version becomes the notes of
 its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
-## [Unreleased]
+## [0.5.11] - 2026-12-23
+
+### Added
+
+- **Two-factor login** (dspace-plain, Angular and the REST API): users turn it
+  on in their profile: an authenticator app (6-digit codes), security keys
+  (WebAuthn/FIDO2) and ten recovery codes. Offered when `TWO_FACTOR_KEY` is set
+  in `.env`; `make init` generates it, an existing installation adds it by hand
+  (`openssl rand -hex 32`). An administrator can turn it off for somebody who
+  lost the phone. Not in dspace-cli: an account with the second step cannot log
+  in there with a password. See docs/two-factor.md.
+- **MCP with dspace-plain**: the consent page recognises users logged in to
+  dspace-plain, also through OIDC (before, they had to type a password, which
+  such accounts do not have), and its login form asks for the second step of
+  the two-factor login (dspace-mcp 0.5.0).
+
+### Changed
+
+- dspace-plain-frontend 0.1.40: the two-factor login; accessibility fixes from
+  a test with the NVDA screen reader; no inline scripts, so its
+  Content-Security-Policy is `script-src 'self'` without hashes; `CSP_EXTRA`
+  for a directive the policy does not set keeps the site's own sources; a
+  download the visitor stops is no longer reported as an error.
 
 ### Fixed
 

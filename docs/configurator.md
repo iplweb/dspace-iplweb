@@ -26,15 +26,15 @@ Windows). In the directory you cloned the stack into
 
 Linux, macOS (bash, zsh):
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.10-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "$PWD:/project" ghcr.io/iplweb/dspace-configurator:0.5.11-dspace10.2
 
 Windows PowerShell:
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "${PWD}:/project" ghcr.io/iplweb/dspace-configurator:0.5.10-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "${PWD}:/project" ghcr.io/iplweb/dspace-configurator:0.5.11-dspace10.2
 
 Windows cmd.exe:
 
-    docker run --rm -it -p 127.0.0.1:8765:8765 -v "%cd%:/project" ghcr.io/iplweb/dspace-configurator:0.5.10-dspace10.2
+    docker run --rm -it -p 127.0.0.1:8765:8765 -v "%cd%:/project" ghcr.io/iplweb/dspace-configurator:0.5.11-dspace10.2
 
 (The tag is the stack's `VERSION` and DSpace version, as in `docker-compose.yml`.)
 It prints the address to open:
@@ -62,7 +62,8 @@ starts it with the new settings.
 
 - **No `.env` yet**: the start page offers to create it, as `make init` does —
   from `.env.example` with newly generated `POSTGRES_PASSWORD`,
-  `CRON_ADMIN_PASSWORD`, `CRON_SECRET_KEY` and `MCP_SECRET_KEY` (mode 600), and
+  `CRON_ADMIN_PASSWORD`, `CRON_SECRET_KEY`, `MCP_SECRET_KEY` and `TWO_FACTOR_KEY`
+  (mode 600), and
   `site/` from `site.example/`. Both examples are also bundled in the image,
   for a directory that lacks them. The same without the browser:
   `docker run --rm -v "$PWD:/project" IMAGE init`. An empty directory (or none

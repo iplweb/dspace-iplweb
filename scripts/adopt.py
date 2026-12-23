@@ -2110,7 +2110,7 @@ def propose(args, disc, d):
 
     with open(os.path.join(REPO, ".env.example"), encoding="utf-8") as fh:
         lines = fh.read().splitlines()
-    for key in ("POSTGRES_PASSWORD", "CRON_SECRET_KEY", "MCP_SECRET_KEY"):
+    for key in ("POSTGRES_PASSWORD", "CRON_SECRET_KEY", "MCP_SECRET_KEY", "TWO_FACTOR_KEY"):
         set_env_line(lines, key, secrets.token_hex(32 if key != "POSTGRES_PASSWORD" else 24))
     set_env_line(lines, "CRON_ADMIN_PASSWORD", secrets.token_hex(12))
     # The old site ran dspace-angular and its UI settings are Angular's: keep

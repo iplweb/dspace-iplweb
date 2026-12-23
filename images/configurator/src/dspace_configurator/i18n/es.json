@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "Nombre de un grupo de DSpace al que pertenece durante la sesión toda persona conectada por OIDC (p. ej. «Personal»).",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: texto del botón de inicio de sesión",
   "featured.stack.LOGIN_LABEL_OIDC.help": "Solo dspace-plain: texto del botón «Iniciar sesión con OIDC» en la página de inicio de sesión y en el menú de la cabecera, p. ej. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. Un texto sin «idioma=» vale para todos los idiomas; vacío = «Iniciar sesión con OIDC». Véase docs/frontend.md#text-of-the-oidc-login-button.",
+  "featured.stack.TWO_FACTOR_KEY.label": "Inicio de sesión en dos pasos: clave",
+  "featured.stack.TWO_FACTOR_KEY.help": "Con esta clave definida, los usuarios pueden activar en su perfil el inicio de sesión en dos pasos (aplicación de autenticación, llaves de seguridad). Vacío = no se ofrece. Al menos 32 caracteres aleatorios (openssl rand -hex 32). Consérvela y no la cambie nunca: las aplicaciones ya configuradas dejarían de funcionar. Véase docs/two-factor.md.",
   "featured.backend.orcid.domain-url.label": "ORCID: entorno",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Pruebas (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Producción",
