@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "Назва групи DSpace, до якої на час сеансу належить кожен, хто увійшов через OIDC (напр. «Працівники»).",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: напис на кнопці входу",
   "featured.stack.LOGIN_LABEL_OIDC.help": "Лише dspace-plain: напис на кнопці «Увійти через OIDC» на сторінці входу та в меню заголовка, напр. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. Один текст без «мова=» діє для всіх мов; порожньо = «Увійти через OIDC». Див. docs/frontend.md#text-of-the-oidc-login-button.",
+  "featured.stack.TWO_FACTOR_KEY.label": "Двофакторний вхід: ключ",
+  "featured.stack.TWO_FACTOR_KEY.help": "Якщо цей ключ задано, користувачі можуть увімкнути у своєму профілі двофакторний вхід (застосунок з кодами, апаратні ключі). Порожньо = не пропонується. Щонайменше 32 випадкові символи (openssl rand -hex 32). Зберігайте його й ніколи не змінюйте: уже налаштовані застосунки перестануть працювати. Див. docs/two-factor.md.",
   "featured.backend.orcid.domain-url.label": "ORCID: середовище",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Тестове (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Робоче",

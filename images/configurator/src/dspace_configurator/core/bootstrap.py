@@ -24,6 +24,7 @@ SECRETS = {
     "CRON_ADMIN_PASSWORD": 12,
     "CRON_SECRET_KEY": 32,
     "MCP_SECRET_KEY": 32,
+    "TWO_FACTOR_KEY": 32,
 }
 
 

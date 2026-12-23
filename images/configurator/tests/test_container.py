@@ -192,7 +192,7 @@ def _checkout(tmp_path: Path) -> Path:
     (tmp_path / "docker-compose.yml").write_text("services: {}\n")
     (tmp_path / ".env.example").write_text(
         "DSPACE_PUBLIC_URL=https://repo.example.edu.pl\nPOSTGRES_PASSWORD=\nCRON_ADMIN_PASSWORD=\n"
-        "CRON_SECRET_KEY=\nMCP_SECRET_KEY=\n# MCP_SECRET_KEY=keep-commented\n"
+        "CRON_SECRET_KEY=\nMCP_SECRET_KEY=\nTWO_FACTOR_KEY=\n# MCP_SECRET_KEY=keep-commented\n"
     )
     example = tmp_path / "site.example" / "texts"
     example.mkdir(parents=True)

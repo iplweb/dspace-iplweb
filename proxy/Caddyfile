@@ -162,7 +162,7 @@ Sitemap: {$DSPACE_PUBLIC_URL}/server/sitemaps/sitemap_index.xml
 		}
 	}
 
-	# dspace-plain's session-info is for cron-auth inside the network only
+	# dspace-plain's session-info is for cron-auth and mcp inside the network only
 	# (plain also refuses requests that come through a proxy).
 	respond /_iplweb/session-info* 404
 

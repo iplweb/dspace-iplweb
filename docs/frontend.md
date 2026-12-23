@@ -276,7 +276,7 @@ upgraded installation has them. While nothing is published the site shows
 whole. `PORTAL_EDITOR=false` hides the editor; `PORTAL_EDITOR=content` keeps it to the content (texts, links, chips, cards, counters, which parts show) and leaves the look as it is (page width, style and size of the top bar and the menu, the phone header, colours: as in `site/portal.json`), for a site whose look is fixed, e.g. with the appearance designer off (`APPEARANCE_DESIGNER=0`). Details: dspace-plain's
 `docs/portal.md`.
 
-## The scheduled tasks panel with plain
+## Cronicle and MCP with plain
 
 Administrators logged in through plain open `/cronicle/` as with Angular. The
 login bridge (cron-auth, [Scheduled tasks](cronicle.md)) cannot read plain's
@@ -287,7 +287,7 @@ cookie, and nothing else, to plain's `GET /_iplweb/session-info` (plugin
 plain checks the session's token with DSpace, as cron-auth does for Angular
 (the logged-in user, and `administratorOf` on the Site object, fresh on each
 call), and answers with the e-mail, name and whether the user is a site
-administrator; the token never leaves plain. cron-auth then issues its own
+administrator, without the token. cron-auth then issues its own
 panel cookie as before.
 
 - Not an administrator, not logged in or a stale cookie: refused as with
@@ -298,6 +298,13 @@ panel cookie as before.
   `X-Forwarded-For`).
 - The *Log in* link of the panel's login page goes to plain's login with a
   return address, so after logging in the browser comes back to `/cronicle/`.
+
+The [MCP server](mcp.md) acts in DSpace as the user, so it needs the token
+itself: its consent page sends the same cookie to
+`/_iplweb/session-info/token` (plain's `SESSION_TOKEN_HANDOVER=1`, set by the
+stack) and then gets a token of its own from DSpace. That address is refused to
+browsers as well as through the proxy, so a script in a page cannot read the
+token, and it gives none while an administrator impersonates another user.
 
 
 ## What dspace-plain does differently, and its limits

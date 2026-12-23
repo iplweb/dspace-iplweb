@@ -69,6 +69,9 @@ jobs:
       - name: file downloads report (unit tests of the dates, the report address and answer, export file names)
         working-directory: images/frontend/statistics-downloads
         run: npm ci --no-audit --no-fund && npm test
+      - name: two-factor login (unit tests of the server's answer, the security key data, the QR code)
+        working-directory: images/frontend/two-factor
+        run: npm ci --no-audit --no-fund && npm test
       - name: error reporting (unit tests of the scrubbing, noise filters and settings)
         working-directory: images/frontend/error-reporting
         run: npm ci --no-audit --no-fund && npm test

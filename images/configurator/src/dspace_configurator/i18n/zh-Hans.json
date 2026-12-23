@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "通过 OIDC 登录的每个用户在会话期间所属的 DSpace 组名称（例如“员工”）。",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC：登录按钮文字",
   "featured.stack.LOGIN_LABEL_OIDC.help": "仅 dspace-plain：登录页面和页眉菜单中“使用 OIDC 登录”按钮的文字，例如 pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365。不带“语言=”的文字用于所有语言；留空 =“使用 OIDC 登录”。参见 docs/frontend.md#text-of-the-oidc-login-button。",
+  "featured.stack.TWO_FACTOR_KEY.label": "双因素登录：密钥",
+  "featured.stack.TWO_FACTOR_KEY.help": "设置此密钥后，用户可以在个人资料中启用双因素登录（身份验证器应用、安全密钥）。留空 = 不提供。至少 32 个随机字符（openssl rand -hex 32）。请妥善保存且不要更改，否则已设置的应用将失效。参见 docs/two-factor.md。",
   "featured.backend.orcid.domain-url.label": "ORCID：环境",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "测试（沙盒）",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "生产",

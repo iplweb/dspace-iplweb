@@ -182,6 +182,7 @@ GROUPS: tuple[Group, ...] = (
             F(BACKEND, "authentication-oidc.can-self-register"),
             F(BACKEND, "authentication-oidc.login.specialgroup"),
             F(STACK, "LOGIN_LABEL_OIDC"),
+            F(STACK, "TWO_FACTOR_KEY"),
             F(
                 BACKEND,
                 "orcid.domain-url",
@@ -492,7 +493,7 @@ _STACK_RULES = (
     (re.compile(r"^(HANDLE_\w+|AUTHOR_AUTHORITY_KEYS|AUTHOR_SUGGEST(_\w+)?|BPP_URL)$"), "identifiers"),
     (re.compile(r"^(SITE_DIR|HIDE_RESULT_ABSTRACTS)$"), "appearance"),
     (re.compile(r"^(SUBJECT_VOCABULARY|SUBJECT_DBN|COLLECTION_SORT|SEARCH_VIEWS|COVERS_COLUMNS(_DEFAULT)?)$"), "search"),
-    (re.compile(r"^(ADMIN_\w+|LOGIN_LABEL_OIDC)$"), "accounts"),
+    (re.compile(r"^(ADMIN_\w+|LOGIN_LABEL_OIDC|TWO_FACTOR_KEY)$"), "accounts"),
     (re.compile(r"^(UI_(DEFAULT_)?LANGUAGES?|MAIL_LANGUAGE)$"), "languages"),
     (re.compile(r"^(\w+_JAVA_OPTS|UI_INSTANCES|\w+_MEM_LIMIT|\w+_CPU_LIMIT)$"), "resources"),
     (re.compile(r"^CRON_\w+$"), "tasks"),
@@ -531,7 +532,7 @@ def source(setting: Setting) -> str:
     return f".env · {setting.group}" if setting.group else ".env"
 
 
-_SECRET = re.compile(r"(password|secret|passwd|token|credentials|secretkey|api[-_.]?key)", re.IGNORECASE)
+_SECRET = re.compile(r"(password|secret|passwd|token|credentials|secretkey|api[-_.]?key|two_factor_key)", re.IGNORECASE)
 _NOT_SECRET = re.compile(r"(TTL|expiration|enabled|encryption|compression|refresh|_AGE)", re.IGNORECASE)
 
 

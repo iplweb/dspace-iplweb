@@ -1,0 +1,141 @@
+<div class="container">
+  <h1 #heading tabindex="-1">{{ title() | translate }}</h1>
+  @if (done(); as message) {
+    <div class="alert alert-success" role="status">{{ message | translate }}</div>
+  }
+  @if (error(); as message) {
+    <div class="alert alert-danger" role="alert" id="two-factor-error">{{ message | translate }}</div>
+  }
+
+  @let v = view();
+  @let s = state();
+  @switch (v.kind) {
+    @case ('unavailable') {
+      <p>{{ 'iplweb.two-factor.unavailable' | translate }}</p>
+      <a class="btn btn-outline-secondary" routerLink="/profile">{{ 'iplweb.two-factor.back' | translate }}</a>
+    }
+    @case ('state') {
+      <p>{{ 'iplweb.two-factor.about' | translate }}</p>
+      @if (!s.passwordLogin) {
+        <div class="alert alert-info">{{ 'iplweb.two-factor.external' | translate }}</div>
+      }
+      <p><strong>{{ (s.active ? 'iplweb.two-factor.on' : 'iplweb.two-factor.off') | translate }}</strong></p>
+      @if (!s.active) {
+        @if (s.passwordLogin) {
+          <h2 class="h4">{{ 'iplweb.two-factor.choose' | translate }}</h2>
+          <p class="two-factor-buttons">
+            <button type="button" class="btn btn-primary" data-action="app" (click)="start('app')">{{ label('app') | translate }}</button>
+            <button type="button" class="btn btn-primary" data-action="key" (click)="start('key')">{{ label('key') | translate }}</button>
+          </p>
+        }
+      } @else {
+        <section class="card mb-4">
+          <h2 class="card-header h5">{{ 'iplweb.two-factor.app' | translate }}</h2>
+          <div class="card-body">
+            <p>{{ (s.totp ? 'iplweb.two-factor.app.on' : 'iplweb.two-factor.app.none') | translate }}</p>
+            <div class="two-factor-buttons">
+              <button type="button" class="btn btn-outline-primary" data-action="app" (click)="start('app')">{{ label('app') | translate }}</button>
+              @if (s.totp) {
+                <button type="button" class="btn btn-outline-danger" data-action="app-remove" (click)="start('app-remove')">{{ label('app-remove') | translate }}</button>
+              }
+            </div>
+          </div>
+        </section>
+        <section class="card mb-4">
+          <h2 class="card-header h5">{{ 'iplweb.two-factor.keys' | translate }}</h2>
+          <div class="card-body">
+            @for (key of s.keys; track key.id) {
+              <div class="mb-3">
+                <p class="mb-1"><strong>{{ key.name }}</strong>&ngsp;
+                  <span class="text-muted">({{ 'iplweb.two-factor.keys.added' | translate: { date: (date(key.created) | date: 'yyyy-MM-dd') } }}@if (key.lastUsed) {, {{ 'iplweb.two-factor.keys.used' | translate: { date: (date(key.lastUsed) | date: 'yyyy-MM-dd') } }}})</span></p>
+                <button type="button" class="btn btn-outline-danger" data-action="key-remove" (click)="start('key-remove', key)"
+                  [attr.aria-label]="(label('key-remove') | translate) + ': ' + key.name">{{ label('key-remove') | translate }}</button>
+              </div>
+            } @empty {
+              <p>{{ 'iplweb.two-factor.keys.none' | translate }}</p>
+            }
+            <button type="button" class="btn btn-outline-primary" data-action="key" (click)="start('key')">{{ label('key') | translate }}</button>
+          </div>
+        </section>
+        <section class="card mb-4">
+          <h2 class="card-header h5">{{ 'iplweb.two-factor.recovery' | translate }}</h2>
+          <div class="card-body">
+            <p>{{ 'iplweb.two-factor.recovery.left' | translate: { n: s.recoveryCodes } }}</p>
+            <button type="button" class="btn btn-outline-primary" data-action="codes" (click)="start('codes')">{{ label('codes') | translate }}</button>
+          </div>
+        </section>
+        <p><button type="button" class="btn btn-danger" data-action="off" (click)="start('off')">{{ label('off') | translate }}</button></p>
+      }
+      <a class="btn btn-outline-secondary" routerLink="/profile">{{ 'iplweb.two-factor.back' | translate }}</a>
+    }
+    @case ('confirm') {
+      <div class="two-factor-narrow">
+        @if (v.key) {
+          <p><strong>{{ v.key.name }}</strong></p>
+        }
+        @if (note(v.action); as text) {
+          <p>{{ text | translate }}</p>
+        }
+        @if (!s.active) {
+          <p>{{ 'iplweb.two-factor.confirm.password' | translate }}</p>
+          <form (ngSubmit)="confirm({ password })" novalidate>
+            <label for="two-factor-password">{{ 'login.form.password' | translate }}</label>
+            <input id="two-factor-password" type="password" name="password" class="form-control mb-3" [(ngModel)]="password"
+              autocomplete="current-password" required [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? 'two-factor-error' : null">
+            <button type="submit" class="btn btn-primary" [disabled]="busy() || !password">{{ 'iplweb.two-factor.continue' | translate }}</button>
+          </form>
+        } @else if (step(); as current) {
+          <p>{{ 'iplweb.two-factor.confirm.step' | translate }}</p>
+          <ds-iplweb-second-step [step]="current" [busy]="busy()" submitLabel="iplweb.two-factor.continue" (answered)="confirm($event)"></ds-iplweb-second-step>
+        }
+        <button type="button" class="btn btn-outline-secondary mt-3" (click)="cancel()">{{ 'form.cancel' | translate }}</button>
+      </div>
+    }
+    @case ('app') {
+      <div class="two-factor-narrow">
+        <p>{{ 'iplweb.two-factor.app.scan' | translate }}</p>
+        @if (qr(); as code) {
+          <svg class="two-factor-qr" [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size" role="img"
+            [attr.aria-label]="'iplweb.two-factor.app.qr' | translate" shape-rendering="crispEdges">
+            <rect fill="#fff" [attr.width]="code.size" [attr.height]="code.size"></rect>
+            <path fill="#000" [attr.d]="code.path"></path>
+          </svg>
+        }
+        <p>{{ 'iplweb.two-factor.app.secret' | translate }} <span class="two-factor-manual">{{ grouped(v.started.secret) }}</span></p>
+        <form (ngSubmit)="finishApp(v.started.ticket)" novalidate>
+          <label for="two-factor-first-code">{{ 'iplweb.two-factor.app.first-code' | translate }}</label>
+          <input id="two-factor-first-code" type="text" name="code" class="form-control mb-3" [(ngModel)]="code" inputmode="numeric"
+            autocomplete="one-time-code" maxlength="10" required [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? 'two-factor-error' : null">
+          @if (error()) {
+            <p>{{ 'iplweb.two-factor.app.retry' | translate }}</p>
+          }
+          <div class="two-factor-buttons">
+            <button type="submit" class="btn btn-primary" [disabled]="busy() || !code.trim()">{{ 'iplweb.two-factor.app.finish' | translate }}</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="cancel()">{{ 'form.cancel' | translate }}</button>
+          </div>
+        </form>
+      </div>
+    }
+    @case ('key') {
+      <form class="two-factor-narrow" (ngSubmit)="finishKey(v.started)" novalidate>
+        <label for="two-factor-name">{{ 'iplweb.two-factor.key.name' | translate }}</label>
+        <input id="two-factor-name" type="text" name="name" class="form-control" [(ngModel)]="keyName" maxlength="60" aria-describedby="two-factor-name-hint">
+        <p class="form-text" id="two-factor-name-hint">{{ 'iplweb.two-factor.key.name-hint' | translate }}</p>
+        <p>{{ 'iplweb.two-factor.key.create-intro' | translate }}</p>
+        <div class="two-factor-buttons">
+          <button type="submit" class="btn btn-primary" data-key="create" [disabled]="busy()">{{ 'iplweb.two-factor.key.create' | translate }}</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cancel()">{{ 'form.cancel' | translate }}</button>
+        </div>
+      </form>
+    }
+    @case ('codes') {
+      <p>{{ 'iplweb.two-factor.codes.intro' | translate }}</p>
+      <ul class="two-factor-codes">
+        @for (recovery of v.codes; track recovery) {
+          <li>{{ recovery }}</li>
+        }
+      </ul>
+      <button type="button" class="btn btn-primary" (click)="saved()">{{ 'iplweb.two-factor.codes.done' | translate }}</button>
+    }
+  }
+</div>

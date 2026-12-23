@@ -39,6 +39,7 @@ init:
 	     -e "s|^CRON_ADMIN_PASSWORD=$$|CRON_ADMIN_PASSWORD=$$(openssl rand -hex 12)|" \
 	     -e "s|^CRON_SECRET_KEY=$$|CRON_SECRET_KEY=$$(openssl rand -hex 32)|" \
 	     -e "s|^MCP_SECRET_KEY=$$|MCP_SECRET_KEY=$$(openssl rand -hex 32)|" \
+	     -e "s|^TWO_FACTOR_KEY=$$|TWO_FACTOR_KEY=$$(openssl rand -hex 32)|" \
 	     .env.example > .env
 	@chmod 600 .env
 	@case "$$(uname -m)" in aarch64|arm64) sed -i 's/^FRONTEND=plain$$/FRONTEND=angular/' .env; \

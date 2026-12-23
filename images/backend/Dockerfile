@@ -36,6 +36,28 @@ COPY --exclude=dspace/config overlay/ /app/
 ARG SENTRY_JAVA_VERSION=8.67.0
 COPY patch-error-reporting.sh /tmp/
 RUN bash /tmp/patch-error-reporting.sh pom /app "${SENTRY_JAVA_VERSION}"
+# dspace-iplweb: two-factor login (docs/two-factor.md, overlay .../pl/iplweb/dspace/twofactor):
+# the check of security keys (WebAuthn) and the QR code for authenticator apps.
+# Yubico's library asks for version ranges (Maven would try snapshots and take
+# alphas, and another build could get other versions), so its dependencies are
+# excluded and listed here: Jackson in DSpace's version; slf4j, Guava,
+# jackson-databind and -jsr310 come with DSpace; httpclient5 is not used.
+ARG WEBAUTHN_SERVER_VERSION=2.10.1
+ARG CBOR_VERSION=4.5.6
+ARG ZXING_VERSION=3.6.0
+RUN pom=/app/dspace/modules/additions/pom.xml \
+    && [ "$(grep -c '^   </dependencies>$' "$pom")" = 1 ] \
+    && none='<exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>' \
+    && dep() { printf '      <dependency><groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version>%s</dependency>\\n' "$1" "$2" "$3" "${4:-}"; } \
+    && deps="$(dep com.yubico webauthn-server-core "${WEBAUTHN_SERVER_VERSION}" "$none"; \
+               dep com.yubico yubico-util "${WEBAUTHN_SERVER_VERSION}" "$none"; \
+               dep com.fasterxml.jackson.dataformat jackson-dataformat-cbor '${jackson.version}'; \
+               dep com.fasterxml.jackson.datatype jackson-datatype-jdk8 '${jackson.version}'; \
+               dep com.upokecenter cbor "${CBOR_VERSION}"; \
+               dep com.google.zxing core "${ZXING_VERSION}")" \
+    && sed -i "s|^   </dependencies>\$|${deps}   </dependencies>|" "$pom" \
+    && [ "$(grep -c '<groupId>com.yubico</groupId>' "$pom")" = 2 ] \
+    && grep -q '<artifactId>jackson-datatype-jdk8</artifactId><version>${jackson.version}<' "$pom"
 # No parallel build (-T): the assembly module (dspace) packs server-boot without
 # depending on it, so in parallel it can run before server-boot is packaged.
 ENV MAVEN_FLAGS="-P-test-environment -Denforcer.skip=true -Dcheckstyle.skip=true -Dlicense.skip=true -Dxml.skip=true"
@@ -82,6 +104,11 @@ RUN grep -q '<bean class="org.dspace.core.LicenseServiceImpl"/>' spring/api/core
         dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-cms-types.xml$' dspace.cfg \
     && grep -q '^registry.metadata.load = iplweb-types.xml$' dspace.cfg
+# dspace-iplweb: two-factor login (docs/two-factor.md): the authentication service
+# that asks for the second step. A build without it would let passwords alone in.
+RUN grep -q '<bean class="org.dspace.authenticate.AuthenticationServiceImpl"/>' spring/api/core-services.xml \
+    && sed -i 's|<bean class="org.dspace.authenticate.AuthenticationServiceImpl"/>|<bean class="pl.iplweb.dspace.twofactor.TwoFactorAuthenticationServiceImpl"/>|' \
+        spring/api/core-services.xml
 # dspace-iplweb: hidden news items (Site field dspace.cms.news-hidden,
 # docs/news.md#storage) are returned by the REST API to site administrators
 # only; everyone else gets the Site object without them.
@@ -212,14 +239,17 @@ WORKDIR /dspace
 # dspace-iplweb: DBN descriptors best match first (overlay .../pl/iplweb/dspace/authority/DbnIndex.java,
 # docs/site.md#descriptors-of-the-national-library-dbn), on a small list and the built-in file
 # (test/DbnIndexTest.java).
+# dspace-iplweb: two-factor login (test/TwoFactorTest.java): codes, encryption, wiring.
 COPY test/EmailTemplatesTest.java test/AuthorSuggesterTest.java test/DerivativeAccessTest.java \
-     test/HiddenNewsTest.java test/DownloadsReportTest.java test/DbnIndexTest.java /tmp/test/
+     test/HiddenNewsTest.java test/DownloadsReportTest.java test/DbnIndexTest.java \
+     test/TwoFactorTest.java /tmp/test/
 RUN java -cp '/dspace/lib/*' /tmp/test/EmailTemplatesTest.java /dspace/config/emails \
     && java -cp '/dspace/lib/*' /tmp/test/AuthorSuggesterTest.java \
     && java -cp '/dspace/lib/*' /tmp/test/DerivativeAccessTest.java /dspace/config/dspace.cfg \
     && java -cp '/dspace/lib/*' /tmp/test/HiddenNewsTest.java /dspace/config \
     && java -cp '/dspace/lib/*' /tmp/test/DownloadsReportTest.java \
     && java -cp '/dspace/lib/*' /tmp/test/DbnIndexTest.java /dspace/config/dbn/dbn.tsv \
+    && java -cp '/dspace/lib/*' /tmp/test/TwoFactorTest.java /dspace/config \
     && rm -rf /tmp/test
 COPY apply-site.sh /usr/local/bin/dspace-apply-site
 COPY site-env.sh /usr/local/lib/dspace-site-env.sh

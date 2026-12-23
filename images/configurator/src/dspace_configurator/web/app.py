@@ -1272,7 +1272,7 @@ async def init_page(request: Request) -> Response:
         bundled=bundled,
         has_site=(project / "site").exists(),
         site_example=site_example is not None,
-        secrets=["POSTGRES_PASSWORD", "CRON_ADMIN_PASSWORD", "CRON_SECRET_KEY", "MCP_SECRET_KEY"],
+        secrets=["POSTGRES_PASSWORD", "CRON_ADMIN_PASSWORD", "CRON_SECRET_KEY", "MCP_SECRET_KEY", "TWO_FACTOR_KEY"],
     )
     return HTMLResponse(html, 400 if error else 200)
 

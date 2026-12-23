@@ -71,7 +71,8 @@ the unmodified upstream release tags, and everything below is added on top.
   code, instead of silently drifting. The same holds for the upstream fixes we
   apply before they are released (see [below](#fixes-from-upstream-not-yet-released)).
 - **Same data.** The database schema is the upstream one, migrated by DSpace
-  itself. Our settings and texts are ordinary DSpace metadata on the Site object
+  itself (the [two-factor login](docs/two-factor.md#data), when `TWO_FACTOR_KEY` is
+  set, keeps its data in separate `iplweb_two_factor*` tables beside it). Our settings and texts are ordinary DSpace metadata on the Site object
   (`dspace.cms.*` fields from an extra registry file). One extra item field,
   `dc.identifier.bpp` (link to the work in the BPP bibliography), comes from
   another registry file; harvesters see it like any other `dc.identifier`.
@@ -86,7 +87,9 @@ the unmodified upstream release tags, and everything below is added on top.
   standard DSpace. Another: with `rest.authn.login.allow-auth-cookie = true` a
   login through the REST API may also return the auth token in a cookie when
   the client asks for it (`setCookie=true`); without that parameter the login
-  is the standard one. And one change on by default: facet value search
+  is the standard one. With `TWO_FACTOR_KEY` set, a password login of a user who
+  turned on the two-factor login needs a second request with a code; other
+  users' logins are the standard ones. And one change on by default: facet value search
   (`/api/discover/facets/<facet>?prefix=`) and browse "starts with"
   (`/api/discover/browses/<index>/entries?startsWith=`) ignore diacritics, so
   they return more matches than standard DSpace (*lodz* finds *Łódź*) and sort
@@ -452,6 +455,12 @@ the unmodified upstream release tags, and everything below is added on top.
   (`CREDIT_VERSIONS`, on by default; plain since 0.4.4, Angular and the
   DSpace version since 0.5.3). "Insert the standard bar" in *Site texts* includes it;
   a custom bottom bar replaces the whole line, as before.
+- **Two-factor login** (both interfaces): each user can turn it on in the profile —
+  codes of an authenticator app (Google Authenticator and others), security
+  keys (YubiKey and other FIDO2 keys) and recovery codes. Checked by the
+  backend, so it also holds for the REST API. Available when `TWO_FACTOR_KEY`
+  is set (`make init` generates it;
+  [docs/two-factor.md](docs/two-factor.md)).
 - **Admin sidebar** styled like the site, neutral, dark, DSpace navy or custom,
   with hover, focus and the current page marked. Header menus (language,
   login) open where there is room in every layout, browse lists by subject or

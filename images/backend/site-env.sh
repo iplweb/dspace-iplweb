@@ -38,3 +38,8 @@ if [ -z "${iplweb__P__handle__P__internal__D__only:-}" ]; then
         1|true|yes|on) export iplweb__P__handle__P__internal__D__only=true ;;
     esac
 fi
+
+# Two-factor login (docs/two-factor.md): offered when TWO_FACTOR_KEY is set.
+if [ -n "${TWO_FACTOR_KEY:-}" ] && [ -z "${iplweb__P__two__D__factor__P__key:-}" ]; then
+    export iplweb__P__two__D__factor__P__key="$TWO_FACTOR_KEY"
+fi

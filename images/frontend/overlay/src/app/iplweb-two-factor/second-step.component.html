@@ -1,0 +1,19 @@
+<form (ngSubmit)="submit()" class="two-factor-form" novalidate>
+  @if (error(); as message) {
+    <div class="alert alert-danger" role="alert" [id]="id + '-error'">{{ message | translate }}</div>
+  }
+  @if (step().publicKey) {
+    <p>{{ 'iplweb.two-factor.key.intro' | translate }}</p>
+    <button type="button" class="btn btn-lg btn-primary w-100" data-key="get" [disabled]="busy() || touching()" (click)="useKey()">
+      <i class="fas fa-key" aria-hidden="true"></i> {{ 'iplweb.two-factor.key.use' | translate }}
+    </button>
+    <p class="text-center my-2">{{ 'iplweb.two-factor.or' | translate }}</p>
+  }
+  <label [for]="id">{{ (app ? 'iplweb.two-factor.code' : 'iplweb.two-factor.code.recovery') | translate }}</label>
+  <input [id]="id" type="text" name="code" class="form-control form-control-lg" [(ngModel)]="code"
+    autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="40" required
+    [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="(error() ? id + '-error ' : '') + id + '-hint'">
+  <p class="form-text" [id]="id + '-hint'">{{ (app ? 'iplweb.two-factor.code.hint' : 'iplweb.two-factor.code.recovery-hint') | translate }}</p>
+  <button type="submit" class="btn btn-lg w-100" [class]="step().publicKey ? 'btn-outline-primary' : 'btn-primary'"
+    [disabled]="busy() || touching() || !code.trim()">{{ submitLabel() | translate }}</button>
+</form>

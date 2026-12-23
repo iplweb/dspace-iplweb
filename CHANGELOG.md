@@ -6,6 +6,20 @@ its GitHub release (see [docs/releasing.md](docs/releasing.md)).
 
 ## [Unreleased]
 
+### Added
+
+- **Two-factor login** (dspace-plain, Angular and the REST API): users turn it
+  on in their profile: an authenticator app (6-digit codes), security keys
+  (WebAuthn/FIDO2) and ten recovery codes. Offered when `TWO_FACTOR_KEY` is set
+  in `.env`; `make init` generates it, an existing installation adds it by hand
+  (`openssl rand -hex 32`). An administrator can turn it off for somebody who
+  lost the phone. Not in dspace-cli: an account with the second step cannot log
+  in there with a password. See docs/two-factor.md.
+- **MCP with dspace-plain**: the consent page recognises users logged in to
+  dspace-plain, also through OIDC (before, they had to type a password, which
+  such accounts do not have), and its login form asks for the second step of
+  the two-factor login. Needs newer releases of dspace-plain and dspace-mcp.
+
 ### Fixed
 
 - With `FRONTEND=plain` the `CADDY_CSP_*_EXTRA` origins of `.env` had no

@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "Nom d'un groupe DSpace auquel appartient, pendant la session, toute personne connectée par OIDC (p. ex. « Personnel »).",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC : texte du bouton de connexion",
   "featured.stack.LOGIN_LABEL_OIDC.help": "dspace-plain uniquement : texte du bouton « Se connecter avec OIDC » sur la page de connexion et dans le menu de l’en-tête, p. ex. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. Un texte sans « langue= » vaut pour toutes les langues ; vide = « Se connecter avec OIDC ». Voir docs/frontend.md#text-of-the-oidc-login-button.",
+  "featured.stack.TWO_FACTOR_KEY.label": "Connexion à deux facteurs : clé",
+  "featured.stack.TWO_FACTOR_KEY.help": "Si cette clé est définie, les utilisateurs peuvent activer la connexion à deux facteurs dans leur profil (application d'authentification, clés de sécurité). Vide = non proposée. Au moins 32 caractères aléatoires (openssl rand -hex 32). Conservez-la et ne la changez jamais : les applications déjà configurées cesseraient de fonctionner. Voir docs/two-factor.md.",
   "featured.backend.orcid.domain-url.label": "ORCID : environnement",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Test (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Production",

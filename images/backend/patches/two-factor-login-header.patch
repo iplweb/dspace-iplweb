@@ -1,0 +1,28 @@
+From: Michał Pasternak <m@iplweb.pl>
+Subject: [PATCH] Tell the client when a login needs a second step
+
+Not for upstream: part of the two-factor login of dspace-iplweb
+(docs/two-factor.md). When the password was right but the account has the
+second step turned on, the authentication service (overlay
+.../pl/iplweb/dspace/twofactor) refuses the login and leaves a ticket in the
+request attribute "iplweb.two-factor"; the 401 answer of POST /api/authn/login
+passes it on in the header X-DSpace-Two-Factor. Without the attribute the
+answer is the standard one.
+
+---
+diff --git a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
+index 8c68376..9ed2a21 100644
+--- a/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
++++ b/dspace-server-webapp/src/main/java/org/dspace/app/rest/security/StatelessLoginFilter.java
+@@ -177,6 +177,11 @@ public class StatelessLoginFilter extends AbstractAuthenticationProcessingFilter
+         String authenticateHeaderValue = restAuthenticationService.getWwwAuthenticateHeaderValue(request, response);
+ 
+         response.setHeader("WWW-Authenticate", authenticateHeaderValue);
++        // dspace-iplweb: a right password of an account with the two-factor login; the header carries the
++        // ticket for the second step (pl.iplweb.dspace.twofactor.TwoFactorAuthenticationServiceImpl)
++        if (request.getAttribute("iplweb.two-factor") instanceof String twoFactor) {
++            response.setHeader("X-DSpace-Two-Factor", twoFactor);
++        }
+         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Authentication failed!");
+         log.error("Authentication failed (status:{})",
+                   HttpServletResponse.SC_UNAUTHORIZED, failed);

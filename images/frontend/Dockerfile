@@ -109,6 +109,13 @@ RUN node /tmp/citation/build.js /app
 COPY statistics-downloads/build.js /tmp/statistics-downloads/build.js
 COPY statistics-downloads/i18n/ /tmp/statistics-downloads/i18n/
 RUN node /tmp/statistics-downloads/build.js /app
+# Two-factor login (docs/two-factor.md; code in overlay src/app/iplweb-two-factor):
+# the second step in the login form, /profile/two-factor and its card in the
+# profile, the administrators' button on the page of an account, and its
+# translations (two-factor/build.js).
+COPY two-factor/build.js /tmp/two-factor/build.js
+COPY two-factor/i18n/ /tmp/two-factor/i18n/
+RUN node /tmp/two-factor/build.js /app
 # Optional error reporting to Sentry/GlitchTip (docs/error-reporting.md; code in
 # overlay src/app/iplweb-error-reporting; @sentry/angular is installed above):
 # the error handler and SSR hooks in upstream files, and the SSR instrumentation

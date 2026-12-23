@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "Nazwa grupy DSpace, do której należy każdy zalogowany przez OIDC na czas sesji (np. „Pracownicy”).",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: napis na przycisku logowania",
   "featured.stack.LOGIN_LABEL_OIDC.help": "Tylko dspace-plain: napis na przycisku „Zaloguj za pomocą OIDC” na stronie logowania i w menu nagłówka, np. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. Jeden tekst bez „język=” obowiązuje we wszystkich językach; puste = „Zaloguj za pomocą OIDC”. Zob. docs/frontend.md#text-of-the-oidc-login-button.",
+  "featured.stack.TWO_FACTOR_KEY.label": "Logowanie dwuskładnikowe: klucz",
+  "featured.stack.TWO_FACTOR_KEY.help": "Gdy ten klucz jest ustawiony, użytkownicy mogą włączyć w swoim profilu logowanie dwuskładnikowe (aplikacja z kodami, klucze sprzętowe). Puste = funkcja niedostępna. Co najmniej 32 losowe znaki (openssl rand -hex 32). Zachowaj go i nie zmieniaj: ustawione już aplikacje przestałyby działać. Zob. docs/two-factor.md.",
   "featured.backend.orcid.domain-url.label": "ORCID: środowisko",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Testowe (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Produkcyjne",

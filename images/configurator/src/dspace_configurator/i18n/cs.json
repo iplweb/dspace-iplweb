@@ -454,6 +454,8 @@
   "featured.backend.authentication-oidc.login.specialgroup.help": "Název skupiny DSpace, do které po dobu relace patří každý přihlášený přes OIDC (např. „Zaměstnanci“).",
   "featured.stack.LOGIN_LABEL_OIDC.label": "OIDC: text přihlašovacího tlačítka",
   "featured.stack.LOGIN_LABEL_OIDC.help": "Jen dspace-plain: text tlačítka „Přihlásit se přes OIDC“ na přihlašovací stránce a v nabídce záhlaví, např. pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365. Jeden text bez „jazyk=“ platí pro všechny jazyky; prázdné = „Přihlásit se přes OIDC“. Viz docs/frontend.md#text-of-the-oidc-login-button.",
+  "featured.stack.TWO_FACTOR_KEY.label": "Dvoufázové přihlášení: klíč",
+  "featured.stack.TWO_FACTOR_KEY.help": "Je-li tento klíč nastaven, mohou si uživatelé ve svém profilu zapnout dvoufázové přihlášení (ověřovací aplikace, bezpečnostní klíče). Prázdné = nenabízí se. Alespoň 32 náhodných znaků (openssl rand -hex 32). Uschovejte jej a nikdy neměňte: již nastavené aplikace by přestaly fungovat. Viz docs/two-factor.md.",
   "featured.backend.orcid.domain-url.label": "ORCID: prostředí",
   "featured.backend.orcid.domain-url.choice:https://sandbox.orcid.org": "Testovací (sandbox)",
   "featured.backend.orcid.domain-url.choice:https://orcid.org": "Produkční",

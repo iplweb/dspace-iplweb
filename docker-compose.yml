@@ -225,6 +225,9 @@ services:
       - THEME=${PLAIN_THEME:-iplweb}
       # iplweb-session-info: who is logged in, for cron-auth (the /cronicle/ login)
       - PLUGINS=${PLAIN_PLUGINS:-iplweb-site,iplweb-site-texts,iplweb-news,iplweb-quick-search,iplweb-share,iplweb-follow,iplweb-citation,iplweb-session-info}
+      # iplweb-session-info also gives the user's DSpace token to the MCP server's consent
+      # page (docs/mcp.md), inside the network only: Caddy and plain refuse others
+      - SESSION_TOKEN_HANDOVER=1
       - WORKERS=${UI_INSTANCES:-2}
       # X-Forwarded-* come from Caddy, on the stack's network.
       - TRUST_PROXY=private
@@ -412,6 +415,9 @@ services:
       DSPACE_PUBLIC_URL: ${DSPACE_PUBLIC_URL}
       DSPACE_REST_URL: http://backend:8080/server
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-${DSPACE_PUBLIC_URL}/mcp}
+      # Users logged in to dspace-plain (FRONTEND=plain), asked only when the browser
+      # has its session cookie; Angular's login is read from its own cookie.
+      PLAIN_SESSION_TOKEN_URL: http://plain:4000/_iplweb/session-info/token
       MCP_ACCESS_TOKEN_TTL: ${MCP_ACCESS_TOKEN_TTL:-3600}
       MCP_REFRESH_TOKEN_TTL: ${MCP_REFRESH_TOKEN_TTL:-2592000}
       MCP_GRANT_MAX_AGE: ${MCP_GRANT_MAX_AGE:-7776000}
